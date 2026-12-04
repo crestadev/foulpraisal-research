@@ -1,0 +1,33 @@
+# Development roadmap
+
+## Phase 2 · Recover a defensible baseline
+
+1. **Preserve provenance.** Use the recovery inventory to fingerprint private copies. Search backups for epoch 31 and retain embedded config, checkpoint hash, dataset revision and producing log together. Record reimplementations or replacement runs under new IDs. Resolve transfer rights before importing legacy code.
+2. **Build the incident manifest.** Store release, split, source match, source incident/time, view, clip checksum, label, ambiguity, inclusion decision and exclusion reason. Compare every recovered cache key with authorized annotations. Split-local action numbers recur and cannot establish global identity. Group related views and replay segments, check shared matches, clip hashes, near duplicates and overlapping time windows across partitions. Quarantine unresolved overlap and report counts. Preserve both the legacy binary and VARS eligibility policies as named versions.
+3. **Recover validation predictions.** Start with the local features and four checkpoint hashes. Test dtype conversion, shape, view order, masked padding, zero valid views and all-four-view batches. Recover raw annotations before declaring parity. Compare the historical policy against a corrected pipeline, logging every changed input or exclusion. Evaluate VARS and V7c on the same eligible IDs. Report coverage on the full intended cohort and paired results on common successes. Emit one row per incident and model, including failures. Require all four distinct heads.
+4. **Rebuild raw-video parity.** Retrieve the exact encoder initializer, pin decoder and transforms, compare features recomputed from representative clips and regenerate missing test features after the protocol is frozen. Log tolerance, platform and any mismatch. Establish a CPU smoke run and a pinned GPU environment. Record replay, retraining and reconstruction as different activities.
+5. **Freeze evaluation.** Choose thresholds, augmentation, architecture and stopping rules on training/validation only. Historical seed scripts already examined the original test set. Document that exposure and obtain a fresh held-out match/competition cohort for strong generalization claims. Record balanced accuracy, macro F1, per-class precision/recall/F1 and support, confusion matrix, ROC-AUC and PR metrics with the positive label explicit. Define average precision versus trapezoidal PR-AUC. Report minority-positive PR alongside foul-positive PR. Report undefined metrics explicitly.
+
+### Proposed software boundaries
+
+Add Python modules only as their Phase 2 contracts become testable. A data module owns stable incident IDs, grouping, masks and eligibility. Preprocessing owns frame sampling, normalization and content-addressed feature caches. A PyTorch model module owns the encoder, fusion and head with independent parameter counts. A training entry point consumes a versioned config and writes an immutable run. Evaluation consumes incident-keyed scores to compare models without decoding video again. An inference entry point uses the same preprocessing contract as extraction. Keep candidate detection separate so evaluation on trimmed clips has a clear denominator.
+
+Plan config-driven commands for extracting features, training a head, predicting and evaluating saved scores. Add package metadata, dependency locks and tests with the first executable baseline. Synthetic fixtures should detect incident leakage, cache/config mismatches, invalid masks, threshold leakage and faulty confusion-matrix orientation without requiring SoccerNet access.
+
+### Run record
+
+Allocate a new run ID and fail on collision. Save resolved machine-readable configuration, code revision, research question, hypothesis, dataset release and partition hashes, cohort and exclusion policy, model/weight hashes, hyperparameters, seeds, loss, optimizer, software and hardware, start/end and training duration, threshold choice, keyed predictions, metric definitions and resource measurements. Append observations, limitations and conclusion to a human-readable experiment log, including failed and negative results. Link reruns to their parent. Keep restricted payloads in private storage.
+
+## Phase 3 · Controlled experiments
+
+Compare one V7c head with the four-head ensemble on the same encoder features to isolate the gain and incremental cost of ensembling. Vary one of BCE/standard cross-entropy, weighted loss, focal loss, class-balanced loss, sampling, feature augmentation or fusion at a time. Test whether gains in no-foul recall survive at comparable foul precision. Begin with frozen features where compute is limited. Profile the encoder before selecting a lightweight 3D CNN, temporal shift or temporal aggregation alternative. Document hardware budget and literature justification before expanding the model set.
+
+Measure total/trainable parameters, deployment bytes, MACs with counting convention, memory peak, training time, throughput and median/tail latency. Fix device, precision, resolution, clip duration, views, batch size and preprocessing; record warmup, repetitions and GPU synchronization. Time the cached head, the classifier including its encoder, and end-to-end video processing separately.
+
+## Phase 4 · Validate robustness
+
+Repeat critical comparisons across declared seeds. Present paired changes and uncertainty, bootstrapping by match where IDs and sample counts support it. Distinguish seed variation from sampling uncertainty. Stratify by view, ambiguity, occlusion and held-out competition. Apply controlled blur, compression, lighting and resolution changes to held-out clips. Record severity, counts, PR/ROC curves and categorized errors. Small no-foul strata need their denominators alongside scores.
+
+## Phase 5 · Scientific output
+
+After reproduction, build a literature review and gap analysis, a two-page research summary, architecture figure and manuscript around the evidence, including unsuccessful experiments. The provisional aspirations of 75–80% balanced accuracy, 80%+ ROC-AUC, 75%+ no-foul recall and 0.50+ no-foul F1 are planning targets. Revisit them after a common-cohort baseline and literature review.

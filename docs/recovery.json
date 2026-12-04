@@ -1,0 +1,278 @@
+{
+  "audit_date": "2026-12-03",
+  "upstream_commit": "add04ea2852cb462e064c3cb51e3edb79fde5ca7",
+  "path_base": "Local AI archive root, equivalent to upstream ai/",
+  "files": [
+    {
+      "path": "foul/configs/v7_r2plus1d.yaml",
+      "bytes": 2367,
+      "sha256": "f389739028868b476c7ed4c2c4b14169b754f54c1df7e90413ca60775f9b107b"
+    },
+    {
+      "path": "foul/configs/v7b_attn.yaml",
+      "bytes": 1923,
+      "sha256": "435f30ead5c5dadbfdaf03bed8cb1f18af1ab315c1f5b0e0c4720d59dc3c459b"
+    },
+    {
+      "path": "foul/configs/v7c_enhanced.yaml",
+      "bytes": 1877,
+      "sha256": "85af8b51b6ca16885e5315b4bb0a23888164bd7c83343ba68446f58600f87e6f"
+    },
+    {
+      "path": "foul/outputs/compare_cache/ours_preds.npz",
+      "bytes": 7858,
+      "sha256": "b42484a51bf40a18748feb158cdac4f325f0adf260952fab2fbba41ca4981bf9"
+    },
+    {
+      "path": "foul/outputs/compare_cache/vars_preds.npz",
+      "bytes": 8458,
+      "sha256": "3820681ae102cf660135285a9b8895dd8ddee94bfcca45529b91139634da8403"
+    },
+    {
+      "path": "foul/outputs/compare_log.txt",
+      "bytes": 4326,
+      "sha256": "b942aae89d52ccc91024c4c7cc2d2e17cf14d7dda3e78c29b7dfa7c539c82786"
+    },
+    {
+      "path": "foul/outputs/manifests/blacklist.json",
+      "bytes": 9797,
+      "sha256": "a24280cc7655c1dfc04b47b3b30e6cd5d4e05d2adbb8fbc23a31cfc305dc8fbb"
+    },
+    {
+      "path": "foul/outputs/manifests/scan_report.json",
+      "bytes": 1275,
+      "sha256": "a0c63dfe6e508fe5cd47814c8e091cfc9c95bcdfab05b9ee60cfecacbe04fa04"
+    },
+    {
+      "path": "foul/outputs/manifests/test_manifest.json",
+      "bytes": 198658,
+      "sha256": "d2b178c04e09a0b14276ddac94353be0c9404a9b56721515d66e3a11c6f20055"
+    },
+    {
+      "path": "foul/outputs/manifests/train_manifest.json",
+      "bytes": 1890488,
+      "sha256": "cd9f28ac37938fdf5fcedfa18dbb8096c4bfe6e19a14790892176ec5a95b9b56"
+    },
+    {
+      "path": "foul/outputs/manifests/valid_manifest.json",
+      "bytes": 276226,
+      "sha256": "130ca8cd588c98a3e23879d0f2b0a309008656fca7e058b5ec363fdce1bbd11f"
+    },
+    {
+      "path": "foul/outputs_v7/checkpoints/best.pt",
+      "bytes": 4764145,
+      "sha256": "309a7bd5a88b7bc3cc908a1ce6dab6f4508422fdf6153e36f82850c58f21c673",
+      "checkpoint_metadata": {
+        "epoch": 20,
+        "name": "foul_detector_v7c",
+        "seed": 42,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/checkpoints/best_v7b_backup.pt",
+      "bytes": 4764145,
+      "sha256": "0770559eb4cb9b75a409b731947a5da8a5857fcddf595eea8852693ee736edbb",
+      "checkpoint_metadata": {
+        "epoch": 20,
+        "name": "foul_detector_v7b",
+        "seed": 42,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/checkpoints/last.pt",
+      "bytes": 4764145,
+      "sha256": "36e5758eae170e8498c8aa39433d9926570e8b7d81a6d3d0b4e0fc41b34ef1c0",
+      "checkpoint_metadata": {
+        "epoch": 21,
+        "name": "foul_detector_v7b",
+        "seed": 42,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/checkpoints_v7c/best.pt",
+      "bytes": 4764145,
+      "sha256": "309a7bd5a88b7bc3cc908a1ce6dab6f4508422fdf6153e36f82850c58f21c673",
+      "checkpoint_metadata": {
+        "epoch": 20,
+        "name": "foul_detector_v7c",
+        "seed": 42,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/checkpoints_v7c/last.pt",
+      "bytes": 4764145,
+      "sha256": "84d5a269388e1f105dfb80cca11ebbd05edb774af790e6ad543d806c1312e468",
+      "checkpoint_metadata": {
+        "epoch": 40,
+        "name": "foul_detector_v7c",
+        "seed": 42,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/eval_results.json",
+      "bytes": 926,
+      "sha256": "0b14ec59814dc7a447e9f2d5034c63ab908da7a9ac596913219a4596bcd715d0"
+    },
+    {
+      "path": "foul/outputs_v7/seed_runs/aggregate_results.json",
+      "bytes": 3669,
+      "sha256": "6704f2f5837ff797bc5b5ebf43aef07223724c8be4c27241d8a6cdd1324289ad"
+    },
+    {
+      "path": "foul/outputs_v7/seed_runs/seed_123/checkpoints/best.pt",
+      "bytes": 4764209,
+      "sha256": "8d69159e95e9a9a14708075fecdca0bcbe9f8c9d4faa5d5c46b273e5bed166fd",
+      "checkpoint_metadata": {
+        "epoch": 26,
+        "name": "foul_detector_v7c",
+        "seed": 123,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/seed_runs/seed_123/checkpoints/last.pt",
+      "bytes": 4764209,
+      "sha256": "f66df37b9e0e926e50598406b3a083a692346396311c7ba2a012e3470438c9de",
+      "checkpoint_metadata": {
+        "epoch": 46,
+        "name": "foul_detector_v7c",
+        "seed": 123,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/seed_runs/seed_3407/checkpoints/best.pt",
+      "bytes": 4764209,
+      "sha256": "5ee3c7c24bfc88f6198d18a66fe5554b66dbe0bccd07c4c6dc80f2fb024cb1a2",
+      "checkpoint_metadata": {
+        "epoch": 40,
+        "name": "foul_detector_v7c",
+        "seed": 3407,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/seed_runs/seed_3407/checkpoints/last.pt",
+      "bytes": 4764209,
+      "sha256": "d73c8eb4c22003ae0cf48b3217e61bca455c9846c7c669c0e83edf3069616c43",
+      "checkpoint_metadata": {
+        "epoch": 60,
+        "name": "foul_detector_v7c",
+        "seed": 3407,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/seed_runs/seed_7/checkpoints/best.pt",
+      "bytes": 4764145,
+      "sha256": "81eb36d696cce5e7c19bbe50fe469235748a93b8ee25cc3ad80091bc30a3f7a1",
+      "checkpoint_metadata": {
+        "epoch": 17,
+        "name": "foul_detector_v7c",
+        "seed": 7,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/outputs_v7/seed_runs/seed_7/checkpoints/last.pt",
+      "bytes": 4764145,
+      "sha256": "80cb4900b51eea43d912cf3780a20b428f5c55598c4ee92bb0de96ea1d89ebb2",
+      "checkpoint_metadata": {
+        "epoch": 37,
+        "name": "foul_detector_v7c",
+        "seed": 7,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "foul/soccernet_baseline/14_model.pth.tar",
+      "bytes": 424703526,
+      "sha256": "deee5d350d899897545e229aeeadbc893a441bf4b5fc91420d2be69a20e09b32"
+    },
+    {
+      "path": "using_models/foul/ensemble/seed_123_best.pt",
+      "bytes": 4764209,
+      "sha256": "8d69159e95e9a9a14708075fecdca0bcbe9f8c9d4faa5d5c46b273e5bed166fd",
+      "checkpoint_metadata": {
+        "epoch": 26,
+        "name": "foul_detector_v7c",
+        "seed": 123,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "using_models/foul/ensemble/seed_3407_best.pt",
+      "bytes": 4764209,
+      "sha256": "5ee3c7c24bfc88f6198d18a66fe5554b66dbe0bccd07c4c6dc80f2fb024cb1a2",
+      "checkpoint_metadata": {
+        "epoch": 40,
+        "name": "foul_detector_v7c",
+        "seed": 3407,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "using_models/foul/ensemble/seed_42_best.pt",
+      "bytes": 4764145,
+      "sha256": "309a7bd5a88b7bc3cc908a1ce6dab6f4508422fdf6153e36f82850c58f21c673",
+      "checkpoint_metadata": {
+        "epoch": 20,
+        "name": "foul_detector_v7c",
+        "seed": 42,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "using_models/foul/ensemble/seed_7_best.pt",
+      "bytes": 4764145,
+      "sha256": "81eb36d696cce5e7c19bbe50fe469235748a93b8ee25cc3ad80091bc30a3f7a1",
+      "checkpoint_metadata": {
+        "epoch": 17,
+        "name": "foul_detector_v7c",
+        "seed": 7,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "using_models/foul/soccernet_baseline/14_model.pth.tar",
+      "bytes": 424703526,
+      "sha256": "deee5d350d899897545e229aeeadbc893a441bf4b5fc91420d2be69a20e09b32"
+    },
+    {
+      "path": "using_models/foul/v7c_best.pt",
+      "bytes": 4764145,
+      "sha256": "309a7bd5a88b7bc3cc908a1ce6dab6f4508422fdf6153e36f82850c58f21c673",
+      "checkpoint_metadata": {
+        "epoch": 20,
+        "name": "foul_detector_v7c",
+        "seed": 42,
+        "loss_type": "bce"
+      }
+    },
+    {
+      "path": "using_models/jersey/jersey_efficientnet_b0.pth",
+      "bytes": 16846881,
+      "sha256": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d"
+    },
+    {
+      "path": "using_models/reid/osnet_x0_25_soccernet.pth",
+      "bytes": 9710063,
+      "sha256": "9a5a69b76f6164ed1b5fb87553b6899e88f617b3c6d4c1a3c7a3e9c2e9b1ec09"
+    },
+    {
+      "path": "using_models/yolo_detection/best.pt",
+      "bytes": 20298437,
+      "sha256": "31754d7dcf84bdf3ad2717e9756bb2d4545df48daaa2592f18db3737b8c61879"
+    },
+    {
+      "path": "using_models/yolo_detection/yolo26s.pt",
+      "bytes": 20422725,
+      "sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b"
+    }
+  ]
+}
