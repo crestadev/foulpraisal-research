@@ -1,0 +1,9 @@
+# Direct dependencies for the CPU validation replay, analysis and VARS adapter.
+# See README for installing the CPU-specific PyTorch wheels first.
+torch==2.7.0
+torchvision==0.22.0
+numpy==2.3.5
+scikit-learn==1.8.0
+matplotlib==3.10.8
+av==16.0.1
+imageio==2.37.0
