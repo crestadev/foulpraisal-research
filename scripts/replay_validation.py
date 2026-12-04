@@ -80,6 +80,23 @@ def metrics(rows: list[dict]) -> dict:
                 roc_auc=auc/(len(positives)*len(negatives)))
 
 
+def score_views(features: list[torch.Tensor], heads: list) -> tuple[str, list[float]]:
+    """Retain the legacy dtype diagnostic and normalize every scored input."""
+    if not 1 <= len(features) <= 4:
+        raise ValueError("Expected one to four real camera views")
+    mask = (torch.arange(4) < len(features))[None]
+    padding = [torch.zeros_like(features[0], dtype=torch.float32)
+               for _ in range(4 - len(features))]
+    batch = torch.stack([*features, *padding])[None]
+    try:
+        heads[0](batch, mask)
+        legacy_status = "ok"
+    except RuntimeError as exc:
+        legacy_status = str(exc)
+    batch = batch.float()
+    return legacy_status, [head(batch, mask).sigmoid().item() for head in heads]
+
+
 @torch.inference_mode()
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -121,15 +138,7 @@ def main() -> None:
                 if x.shape != (512,) or not x.is_floating_point() or not x.isfinite().all():
                     raise ValueError(f"Invalid feature {key}")
                 features.append(x)
-            features.extend(torch.zeros(512) for _ in range(4-len(clips)))
-            x = torch.stack(features)[None]
-            mask = (torch.arange(4) < len(clips))[None]
-            try:
-                heads[0](x, mask)
-                row["legacy_status"] = "ok"
-            except RuntimeError as exc:
-                row["legacy_status"] = str(exc)
-            scores = [head(x.float(), mask).sigmoid().item() for head in heads]
+            row["legacy_status"], scores = score_views(features, heads)
             if not all(math.isfinite(s) for s in scores):
                 raise ValueError("Non-finite head output")
             row.update({f"p_seed_{s}": p for s, p in zip(SEEDS, scores)})
