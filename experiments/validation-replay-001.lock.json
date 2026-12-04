@@ -1,0 +1,11 @@
+{
+  "run_id": "validation-replay-001",
+  "archive_sha256": "0985707e248f18ba38f00642898fd1a6455b30a25d52fe76403b879b617e582e",
+  "files": {
+    "feature_hashes.json": "372bfc498b23b5caa609574ad38aafa81f01d860fc7f90117e543a197e7ec0f3",
+    "incidents.csv": "c7775f97cbdc3001b171361f1316036bf40d61c6aa0e511de61a8a99cecdaf2f",
+    "summary.json": "7b0cfe9a4f0b67227a853f7cbc7e8b8dcd6e33ded773dc2471c3955d04cfca9d",
+    "replay_validation.py": "88e04dac27a7bbf60cab37fe5fb86792bee397767613f0a4379515a065ce6d63",
+    "recovery.json": "63078655c4796c80085d5afe4b6cb79569f4b81fc406f8f17a65ffad456db5ad"
+  }
+}
