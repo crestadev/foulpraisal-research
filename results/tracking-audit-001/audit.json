@@ -1,0 +1,38 @@
+{
+  "official_revision": "3777f456d908570e10b19e7354744640e77c351e",
+  "record_type": "geometry audit and historical scalar arithmetic",
+  "sequences": 57,
+  "detection_boxes": 733002,
+  "gt_boxes": 733002,
+  "exact_frame_box_matches": 733002,
+  "anonymous_ids_all": true,
+  "confidence_one_all": true,
+  "default_split_games": {
+    "train": [
+      "4",
+      "6",
+      "9"
+    ],
+    "query_gallery": [
+      "4",
+      "6",
+      "9"
+    ]
+  },
+  "shared_game_ids": [
+    "4",
+    "6",
+    "9"
+  ],
+  "historical_50_50_ft_counts": {
+    "gt_boxes": 733002,
+    "mota_percent": 95.49782947386228,
+    "idf1_percent": 84.13334662175907
+  },
+  "input_sha256": {
+    "outputs/soccernet_results/ARTIFACTS/PROD_METRICS.json": "2df5fbad5cfad1b5da43760c99c8ac17b25ba9a91118528fffc41f423245e42c",
+    "outputs/soccernet_results/deepreid_results.json": "cb36fb13db9a4ce0c15123b1fd3466703a4008c92626626295832b6b732d78bd",
+    "TrackEval/data/seqmaps/soccernet_train.txt": "1e3660e1ff0b3afc8cbfc4ae4ba24350632d731d5d2783e7014768fb7c5b88b8",
+    "outputs/w55_45_ft_log.txt": "5fa17653c0fa3145189d0141cb342fe550a8f9d4a7baee799ffa678088492c70"
+  }
+}

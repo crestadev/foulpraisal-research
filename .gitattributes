@@ -1,0 +1,8 @@
+# Preserve original bytes for inputs to the tracking and jersey readback checks.
+/results/tracking-audit-001/sequence-audit.csv -text whitespace=cr-at-eol
+/results/jersey-validation-001/replay.json -text whitespace=cr-at-eol
+/results/jersey-validation-001/budget-replay.json -text whitespace=cr-at-eol
+# These drivers record a SHA-256 of their source at execution time.
+/scripts/replay_motion_tracking.py text eol=lf
+/scripts/replay_jersey.py text eol=lf
+/scripts/replay_detection.py text eol=lf
