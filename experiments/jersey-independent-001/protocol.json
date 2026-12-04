@@ -1,0 +1,47 @@
+{
+  "id": "jersey-independent-001",
+  "recovery_commit": "e3882ba4698e55e839e115c8a44ff1b8351e2e9c",
+  "checkpoint_sha256": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d",
+  "split_seed": "foulpraisal-jersey-independent-001",
+  "sample_per_game": {
+    "known": 40,
+    "unreadable": 24
+  },
+  "timing_per_game": {
+    "known": 8,
+    "unreadable": 4
+  },
+  "decisions": {
+    "unknown_below": 0.35,
+    "number_at_least": 0.6,
+    "stop_confidence": 0.9,
+    "stop_min_frames": 3,
+    "stop_consecutive": 2
+  },
+  "criteria": {
+    "accuracy_loss_margin": 0.02,
+    "coverage_min": 0.9,
+    "known_numeric_coverage_min": 0.85,
+    "unreadable_recall_min": 0.5,
+    "five_median_latency_ratio_max": 0.5,
+    "early_median_latency_ratio_max": 0.8,
+    "alpha": 0.05
+  },
+  "execution": {
+    "cpu_threads": 6,
+    "interop_threads": 1,
+    "batch_limit": 32,
+    "timing_repetitions": 3
+  },
+  "arms": [
+    "one",
+    "five",
+    "full",
+    "prefix5",
+    "early5"
+  ],
+  "aggregators": [
+    "mean",
+    "plurality"
+  ]
+}

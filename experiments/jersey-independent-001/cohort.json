@@ -1,0 +1,99 @@
+{
+  "archive_sha256": {
+    "test": "113e1186a4cac197193487da3f76ed85c671199a7e0330581ef7c29c7d71f1d9",
+    "train": "3af2f15150bac924e9c40d2d01c864ee95da581b1ff13beb3ac38dd6d67972f1"
+  },
+  "evaluation_tracklets": 128,
+  "exclusions": {
+    "other_role": 173
+  },
+  "jersey_revision": "c33a74e58d41d9fc931810cd40aecd4adea822d6",
+  "labels_sha256": "9f257b76a0b266e8875bcd00c28cea355ae7680b065fee6567857f59f9156844",
+  "linkage": {
+    "test": {
+      "crops": 564547,
+      "tracklets": 1211
+    },
+    "train": {
+      "crops": 733001,
+      "tracklets": 1427
+    }
+  },
+  "matches": {
+    "development": [
+      "8"
+    ],
+    "evaluation": [
+      "7",
+      "11"
+    ],
+    "exposed": [
+      "4",
+      "6",
+      "9"
+    ]
+  },
+  "omitted_empty_boxes": {
+    "test": 0,
+    "train": 1
+  },
+  "protocol_content_sha256": "bbdb930a10ef8d44c39bc8abacf7383b283cc1298de057bfcb9f9a8fe61a9050",
+  "quarantined_eligible_by_partition": {},
+  "roster_sha256": "421806a6645218450eaced533689673c2d671c14f6bce671d4a03b78cd391929",
+  "shared_distinct_crop_hashes": {
+    "development/evaluation": 0,
+    "exposed/development": 0,
+    "exposed/evaluation": 0
+  },
+  "strata": [
+    {
+      "eligible": 321,
+      "enrolled": 0,
+      "game": "8",
+      "stratum": "known"
+    },
+    {
+      "eligible": 75,
+      "enrolled": 0,
+      "game": "8",
+      "stratum": "unreadable"
+    },
+    {
+      "eligible": 242,
+      "enrolled": 40,
+      "game": "7",
+      "stratum": "known"
+    },
+    {
+      "eligible": 107,
+      "enrolled": 24,
+      "game": "7",
+      "stratum": "unreadable"
+    },
+    {
+      "eligible": 229,
+      "enrolled": 40,
+      "game": "11",
+      "stratum": "known"
+    },
+    {
+      "eligible": 64,
+      "enrolled": 24,
+      "game": "11",
+      "stratum": "unreadable"
+    }
+  ],
+  "study": "jersey-independent-001",
+  "test_roles": {
+    "ball": 65,
+    "goalkeeper team right": 35,
+    "goalkeepers team left": 28,
+    "other": 6,
+    "player team left": 487,
+    "player team right": 488,
+    "referee": 102
+  },
+  "timing_panel": 24,
+  "tracking_metadata_sha256": "10c3636fa2edd2f235ae458916e0bd6b23d32d8b10d2152ab623b12daa75e7e6",
+  "tracking_revision": "3777f456d908570e10b19e7354744640e77c351e"
+}
