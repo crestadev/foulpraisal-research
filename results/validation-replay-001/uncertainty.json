@@ -1,0 +1,81 @@
+{
+  "experiment": "validation-replay-001",
+  "input_csv_sha256": "c7775f97cbdc3001b171361f1316036bf40d61c6aa0e511de61a8a99cecdaf2f",
+  "method": "label-stratified incident percentile bootstrap, linear quantiles",
+  "confidence_level": 0.95,
+  "threshold": 0.5,
+  "draws": 10000,
+  "seed": 20261204,
+  "generator": "PCG64",
+  "numpy": "2.3.5",
+  "n_foul": 377,
+  "n_no_foul": 34,
+  "metrics": {
+    "balanced_accuracy": {
+      "estimate": 0.669449212045561,
+      "lower": 0.5826572008113591,
+      "upper": 0.7523794663754095,
+      "defined_draws": 10000
+    },
+    "macro_f1": {
+      "estimate": 0.5550164407731173,
+      "lower": 0.5079258656194626,
+      "upper": 0.6019308276314557,
+      "defined_draws": 10000
+    },
+    "roc_auc": {
+      "estimate": 0.709315025745046,
+      "lower": 0.6118719769074739,
+      "upper": 0.7966160867530035,
+      "defined_draws": 10000
+    },
+    "no_foul_precision": {
+      "estimate": 0.17543859649122806,
+      "lower": 0.12727272727272726,
+      "upper": 0.22429906542056074,
+      "defined_draws": 10000
+    },
+    "no_foul_recall": {
+      "estimate": 0.5882352941176471,
+      "lower": 0.4117647058823529,
+      "upper": 0.7352941176470589,
+      "defined_draws": 10000
+    },
+    "no_foul_f1": {
+      "estimate": 0.2702702702702703,
+      "lower": 0.19736842105263158,
+      "upper": 0.34210526315789475,
+      "defined_draws": 10000
+    },
+    "no_foul_average_precision": {
+      "estimate": 0.2518820005742253,
+      "lower": 0.15402759351473436,
+      "upper": 0.40517024558819736,
+      "defined_draws": 10000
+    },
+    "foul_precision": {
+      "estimate": 0.9528619528619529,
+      "lower": 0.9344262295081968,
+      "upper": 0.9704918032786886,
+      "defined_draws": 10000
+    },
+    "foul_recall": {
+      "estimate": 0.7506631299734748,
+      "lower": 0.7055702917771883,
+      "upper": 0.7931034482758621,
+      "defined_draws": 10000
+    },
+    "foul_f1": {
+      "estimate": 0.8397626112759644,
+      "lower": 0.8090909090909091,
+      "upper": 0.8671532846715329,
+      "defined_draws": 10000
+    },
+    "foul_average_precision": {
+      "estimate": 0.9603145707768607,
+      "lower": 0.9418259484912425,
+      "upper": 0.9757642547461534,
+      "defined_draws": 10000
+    }
+  }
+}
