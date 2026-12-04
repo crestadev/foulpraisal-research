@@ -8,6 +8,28 @@ The first validation replay scored all 411 incidents in the recovered manifest u
 
 ## Research approach
 
-First recover incident identity, preprocessing and model provenance. Then compare a frozen R(2+1)D encoder with one head against the same encoder with four heads on identical incidents. Report class-specific performance alongside the cost of processing an entire incident. Subsequent experiments will vary loss, sampling and temporal architecture under controlled conditions. [Development roadmap and experimental protocol](ROADMAP.md)
+### Completed validation work
+
+| Question | Evidence |
+|---|---|
+| Can the accepted predictions be recovered and checked? | [Tagged reference and private archive verification](docs/reference-preservation.md) |
+| Why did some view configurations fail? | [Dtype regression and full replay parity](docs/replay-dtype.md) |
+| Which incidents and classes were difficult? | [Classification report, figures, confidence, view counts, head disagreement and exploratory thresholds](experiments/validation-analysis-001.md) |
+| How uncertain are the estimates? | [Class-stratified incident bootstrap](docs/validation_uncertainty.md) |
+
+### Pending paired evaluation
+
+Does V7c outperform VARS on the same 411 incidents? The official VARS model and checkpoint passed a synthetic-video smoke test. The evaluation requires authorized footage and annotations before it can report a paired result. Both models must score every reference incident under the same binary label mapping. [Paired evaluation protocol](docs/vars-protocol.md) · [Development roadmap](ROADMAP.md)
 
 The [recovery inventory](docs/recovery.json) and [replay script](scripts/replay_validation.py) refer to a separate private AI archive. The repository includes the experimental protocol and aggregate findings. [Audited upstream tree](https://github.com/crestadev/Foulpraisal/tree/add04ea2852cb462e064c3cb51e3edb79fde5ca7)
+
+## Reproduce the checks
+
+In an activated Python 3.12 environment, install the CPU wheel pair and the direct dependencies below. Run the automated suite from the repository root. The reference verification command additionally requires the private run directory and its sealed archive on the research machine.
+
+```sh
+python -m pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python scripts/verify_reference.py
+```
