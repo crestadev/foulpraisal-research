@@ -1,0 +1,14 @@
+{
+  "crops_scanned": {
+    "train": 477509,
+    "validation": 83235
+  },
+  "shared_jpeg_hashes": 0,
+  "matching_files": {
+    "train": 0,
+    "validation": 0
+  },
+  "zip_sha256": "3af2f15150bac924e9c40d2d01c864ee95da581b1ff13beb3ac38dd6d67972f1",
+  "validation_tracklets": 153,
+  "training_tracklets": 871
+}

@@ -1,0 +1,167 @@
+{
+  "run": "detection-validation-001",
+  "weights_sha256": "31754d7dcf84bdf3ad2717e9756bb2d4545df48daaa2592f18db3737b8c61879",
+  "dataset": {
+    "splits": {
+      "train": {
+        "images": 612,
+        "boxes": {
+          "referee": 1401,
+          "player": 12228,
+          "goalkeeper": 435,
+          "ball": 519
+        },
+        "content_sha256": "fdd20a59652139b584242c24e3710486e6727740db9c1a7f237d597c25b25280",
+        "distinct": {
+          "image_sha256": 612,
+          "pre_export_stem": 204,
+          "filename_prefix": 15
+        }
+      },
+      "valid": {
+        "images": 38,
+        "boxes": {
+          "player": 754,
+          "referee": 89,
+          "ball": 35,
+          "goalkeeper": 27
+        },
+        "content_sha256": "a8c7af284d817444e89bae4cfa6841b609b2688f5be452551fc3bfb04e219885",
+        "distinct": {
+          "image_sha256": 38,
+          "pre_export_stem": 38,
+          "filename_prefix": 12
+        }
+      },
+      "test": {
+        "images": 13,
+        "boxes": {
+          "player": 259,
+          "referee": 29,
+          "goalkeeper": 11,
+          "ball": 11
+        },
+        "content_sha256": "66ed0e06af0b8d18824aef96978409be095fd0652bcafa8b4cc9661e29e05573",
+        "distinct": {
+          "image_sha256": 13,
+          "pre_export_stem": 13,
+          "filename_prefix": 7
+        }
+      }
+    },
+    "pairwise_intersections": {
+      "train/valid": {
+        "image_sha256": 0,
+        "pre_export_stem": 0,
+        "filename_prefix": 12
+      },
+      "train/test": {
+        "image_sha256": 0,
+        "pre_export_stem": 0,
+        "filename_prefix": 7
+      },
+      "valid/test": {
+        "image_sha256": 0,
+        "pre_export_stem": 0,
+        "filename_prefix": 7
+      }
+    }
+  },
+  "versions": {
+    "torch": "2.7.0+cpu",
+    "torchvision": "0.22.0+cpu",
+    "ultralytics": "8.4.12",
+    "python": "3.12.16"
+  },
+  "evaluation": {
+    "device": "cpu",
+    "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "threads_requested": 4,
+    "split": "valid",
+    "imgsz": 640,
+    "batch": 32,
+    "conf": 0.001,
+    "iou": 0.7
+  },
+  "overall": {
+    "precision": 0.9461061271692243,
+    "recall": 0.8114081907836288,
+    "mAP50": 0.8564010214112175,
+    "mAP50_95": 0.5990899457321608
+  },
+  "by_class": {
+    "ball": {
+      "precision": 0.9713360365625531,
+      "recall": 0.45714285714285713,
+      "mAP50": 0.49612010031901177,
+      "mAP50_95": 0.2384541747637079
+    },
+    "goalkeeper": {
+      "precision": 0.9261241394626024,
+      "recall": 0.9287009154393971,
+      "mAP50": 0.9748626373626375,
+      "mAP50_95": 0.7036442855636371
+    },
+    "player": {
+      "precision": 0.9722752524047655,
+      "recall": 0.9721485411140584,
+      "mAP50": 0.990386521781422,
+      "mAP50_95": 0.7964928077683233
+    },
+    "referee": {
+      "precision": 0.9146890802469759,
+      "recall": 0.8876404494382022,
+      "mAP50": 0.9642348261817988,
+      "mAP50_95": 0.6577685148329749
+    }
+  },
+  "cpu_ms_per_image": {
+    "preprocess": 1.0649157897875596,
+    "inference": 51.14013421016831,
+    "loss": 8.947359961702635e-05,
+    "postprocess": 0.03907631617039442
+  },
+  "validation_wall_seconds": 5.176341000013053,
+  "size_recall_hits_and_support_at_conf25_iou50": {
+    "ball": {
+      "small": [
+        16,
+        35
+      ],
+      "larger": [
+        0,
+        0
+      ]
+    },
+    "goalkeeper": {
+      "small": [
+        5,
+        6
+      ],
+      "larger": [
+        19,
+        21
+      ]
+    },
+    "player": {
+      "small": [
+        254,
+        264
+      ],
+      "larger": [
+        483,
+        490
+      ]
+    },
+    "referee": {
+      "small": [
+        40,
+        46
+      ],
+      "larger": [
+        43,
+        43
+      ]
+    }
+  }
+}

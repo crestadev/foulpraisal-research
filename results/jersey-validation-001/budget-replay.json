@@ -1,0 +1,169 @@
+{
+  "dataset_revision": "c33a74e58d41d9fc931810cd40aecd4adea822d6",
+  "zip_sha256": "3af2f15150bac924e9c40d2d01c864ee95da581b1ff13beb3ac38dd6d67972f1",
+  "checkpoint_sha256": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d",
+  "checkpoint_epoch": 15,
+  "checkpoint_val_acc": 0.8466029915300054,
+  "private_frame_csv_sha256": "001f0b0178411dc1554eedc571f3ba2be5a93edc4e8a3127e46ab52dfc70f07d",
+  "code_sha256": "f93faec167e3b7bfb060c8d47ec7bc7307615bc759fedaa17a4c7ab0015b329c",
+  "train_gt_rows": 1427,
+  "excluded_unreadable": 403,
+  "known_training_rows": 871,
+  "validation_tracklets": 153,
+  "available_validation_frames": 83235,
+  "unique_evaluated_frames": 765,
+  "validation_ids_sha256": "a435bf8fe9347a67c4eb64250611cf0c6b725e0b8c1e9f8230386b286a03bea4",
+  "unique_frame_loop_seconds": 4.104372699992382,
+  "batch_size": 64,
+  "device": "cpu",
+  "threads": 6,
+  "input_memory_format": "channels_last",
+  "inference_dtype": "float32",
+  "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+  "python": "3.12.16",
+  "torch": "2.7.0+cpu",
+  "torchvision": "0.22.0+cpu",
+  "pillow": "13.0.0",
+  "results": [
+    {
+      "budget": "1",
+      "threshold": 0.0,
+      "correct": 126,
+      "accepted": 153,
+      "votes": 153,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.2,
+      "correct": 126,
+      "accepted": 152,
+      "votes": 152,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.3,
+      "correct": 126,
+      "accepted": 152,
+      "votes": 152,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.4,
+      "correct": 123,
+      "accepted": 142,
+      "votes": 142,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.5,
+      "correct": 118,
+      "accepted": 133,
+      "votes": 133,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.6,
+      "correct": 116,
+      "accepted": 130,
+      "votes": 130,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.7,
+      "correct": 112,
+      "accepted": 125,
+      "votes": 125,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.0,
+      "correct": 141,
+      "accepted": 153,
+      "votes": 765,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.2,
+      "correct": 141,
+      "accepted": 153,
+      "votes": 752,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.3,
+      "correct": 140,
+      "accepted": 153,
+      "votes": 732,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.4,
+      "correct": 140,
+      "accepted": 152,
+      "votes": 694,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.5,
+      "correct": 138,
+      "accepted": 151,
+      "votes": 665,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.6,
+      "correct": 137,
+      "accepted": 151,
+      "votes": 646,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.7,
+      "correct": 137,
+      "accepted": 151,
+      "votes": 614,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+# Jersey recognition on supplied player tracklets
+
+The research question is how many observations a fixed jersey classifier needs to recognize a number reliably, especially when few frames show it. The historical experiment predicts from SoccerNet-supplied person crops grouped into tracklets. Its result measures number recognition conditional on those crops and a known number. No detector or tracker produces boxes during that evaluation. The official benchmark includes a distinct outcome `-1` when no number is visible. Its published class range is 1–99, whereas the recovered classifier uses 100 output indices 0–99 and reserves no trained output for `-1`. [SoccerNet task](https://www.soccer-net.org/tasks/jersey-number-recognition) · [Official format and split description](https://github.com/SoccerNet/sn-jersey)
+
+## Source and asset inventory
+
+Paths are relative to the original repository's `ai/` directory. The audited snapshot is [add04ea](https://github.com/crestadev/Foulpraisal/tree/add04ea2852cb462e064c3cb51e3edb79fde5ca7/ai).
+
+| Evidence | Scope |
+|---|---|
+| [Classifier training](https://github.com/crestadev/Foulpraisal/blob/add04ea2852cb462e064c3cb51e3edb79fde5ca7/ai/scripts/train_jersey_classifier.py) | Torchvision EfficientNet-B0 with ImageNet initialization, dropout 0.4 and a 100-way linear head. RGB 256×128, ImageNet normalization. Per-epoch cap of 200 frames per training tracklet and inverse class-frequency frame sampling with replacement. Affine and perspective transforms, jitter, grayscale, blur and erasing. AdamW, label-smoothed cross entropy and cosine decay. Selection uses frame accuracy on this same validation holdout. |
+| [Voting evaluation](https://github.com/crestadev/Foulpraisal/blob/add04ea2852cb462e064c3cb51e3edb79fde5ca7/ai/scripts/eval_jersey_voting.py) | Uses the training release, removes unknown numbers, then shuffles numerically sorted folder keys with seed 42. The first floor(0.15 × known tracklets) form validation. Every JPEG receives its folder's number, including frames where the digits may be hidden. At each cutoff, the most frequent surviving frame prediction wins; the first encountered prediction breaks ties. Empty votes count as errors on the evaluated known-number cohort. The script skips folders without any JPEGs. |
+| [Inference module](https://github.com/crestadev/Foulpraisal/blob/add04ea2852cb462e064c3cb51e3edb79fde5ca7/ai/Jersey/jersey_recogniser.py) | In the deployed recognizer, BGR player boxes are clipped to bounds. Crops must exceed 15×40 pixels by default. Predictions below 0.7 are discarded; at least ten votes and a winning share of 0.4 are required. Historical voting evaluation did not apply these last two requirements. |
+| [Diagnostic](https://github.com/crestadev/Foulpraisal/blob/add04ea2852cb462e064c3cb51e3edb79fde5ca7/ai/scripts/diagnose_jersey.py) | Uses tracker boxes/stubs from a match video every fifth frame, measures prediction frequencies and confidence. This diagnostic has no linked ground truth for recognition accuracy. |
+| [Exploratory notebook](https://github.com/crestadev/Foulpraisal/blob/add04ea2852cb462e064c3cb51e3edb79fde5ca7/ai/Jersey/Analysis/jersey_dataset_exploration.ipynb) | Describes image size, label frequency and frames per tracklet. Counts 1,427 training folder IDs, including 403 unknowns. Compares jersey-number sets with tracking metadata, without establishing a mapping between source tracks, matches or physical identities. Both this notebook and the inference module were recoverable from Git even though absent from the local archive tree. |
+| [Historic voting record](https://github.com/crestadev/Foulpraisal/blob/add04ea2852cb462e064c3cb51e3edb79fde5ca7/ai/outputs/jersey_eval/voting_eval_results.json) | Aggregate threshold grid and 11 wrong tracklets at threshold zero. Local SHA-256 `37347ae4a58243b99c45ef43f41b41dc2f09657d5281bf719684dddf492786ea`. The original frame probabilities, validation roster and full tracklet outputs were unavailable in the archive. |
+| Private `using_models/jersey/jersey_efficientnet_b0.pth` | Strict loading recovered a 100-class head at epoch 15 with embedded validation accuracy 0.84660299153. SHA-256 `7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d`. Initializer bytes, training environment and run log have no verified provenance here. |
+| Official `train.zip` | Reacquired privately from the SoccerNet release. The replay verifies both the checkpoint and ZIP SHA-256 before reading crops. No dataset download is required to inspect the aggregate findings. [Pinned release](https://huggingface.co/datasets/SoccerNet/SN-Jersey-2023/tree/c33a74e58d41d9fc931810cd40aecd4adea822d6) |
+
+The historic record reports 84.66% best frame accuracy at training time and 84.64% from the voting evaluator over 83,235 frames. The former value is embedded in the weights; the latter was rounded for storage. Training evaluated with autocast and a different batch size. The reason for the small gap requires output-level evidence. At each cutoff from 0.0 through 0.7 on the recorded grid, 142/153 tracklets were correct (92.81%). Identical totals allow different individual predictions. Mean retained votes fell from 544.0 to 463.7 per tracklet. All crops were scored before thresholding, so discarding votes did not save backbone inference. Frame accuracy weights long tracklets more heavily than tracklet accuracy.
+
+Seven of the 11 recorded errors assign number 1 to a tracklet labeled 2. Six of those seven have at least 90% of frames voting for the wrong number. A further 75→15 error had a 99.6% winning share. Vote share measures agreement and is distinct from a calibrated probability of being correct. The archived summary provides no basis for identifying blur, poor cropping or identity swaps as causes.
+
+## Completed replay on the known-number holdout
+
+The frozen checkpoint classified 70,457 of 83,235 crops correctly (84.6483%). This rounds to 84.65%, compared with the historical 84.64%. The archived outputs cannot identify every frame-level difference. Full-tracklet plurality exactly recovered 142/153 (92.81%), all 11 historical error keys, their true and predicted numbers, and their crop counts. Every full-tracklet threshold reproduced its published correct total and rounded mean retained votes. [Replay counts and provenance](../results/jersey-validation-001/replay.json) · [Prediction readback and class reports](../results/jersey-validation-001/vote-analysis.json)
+
+| Maximum offline frame budget | Crops processed | Correct tracklets / 153 at cutoff 0 | Accuracy |
+|---:|---:|---:|---:|
+| 1 | 153 | 126 | 82.35% |
+| 5 | 765 | 141 | 92.16% |
+| 10 | 1,530 | 140 | 91.50% |
+| 25 | 3,825 | 142 | 92.81% |
+| 50 | 7,650 | 142 | 92.81% |
+| 100 | 15,245 | 142 | 92.81% |
+| All | 83,235 | 142 | 92.81% |
+
+Five and all frames were both correct on 139 tracklets and both wrong on nine. Five frames alone were correct on two, while all frames alone were correct on three. Five used 99.08% fewer classifier inputs. These validation observations do not establish equivalence or a latency speedup. The saved six-thread CPU budget run took 4.10 s to decode, transform, infer and write 765 unique crops. The resumed full run took 220.39 s for its new invocation, including copying saved scores and scoring its remaining 44,737 crops. Whole-run latency for uninterrupted full inference was unavailable.
+
+At frame cutoff 0.7, the one-frame policy accepted 125/153 tracklets and got 112/125 accepted decisions right. Five frames accepted 151/153 and got 137/151 right. All frames accepted 153/153 and got 142 right. The 49 budget/cutoff rows include coverage, abstention and selective accuracy. At cutoff zero the full replay reached macro F1 0.6488 per frame and 0.9077 per tracklet, averaging over the union of observed and predicted numbers. Ten-bin expected calibration error was 0.0269 for frame max softmax and 0.0977 for tracklet vote share. Both are descriptive on this reused split. With chronological, cumulative plurality, the median first prefix that kept its final decision was one frame, but one tracklet changed as late as observation 606. This retrospective statistic uses future observations and includes stable wrong predictions.
+
+The split audit found 477,509 training and 83,235 validation crops across 871 and 153 tracklets, with zero JPEG byte hashes shared between splits. Match and physical-player independence remain unverified. All 403 unknown-number tracklets were excluded by the historical protocol. The reports measure known-number recognition. The cached maximum score and winning class do not contain enough information for classifier top-k, probability averaging or a full multiclass calibration analysis. [Split audit](../results/jersey-validation-001/split-audit.json)
+
+### Recovery after interruption
+
+The two earlier private summaries named `jersey-budget-001` and `jersey-full-001` both contain the same 765-crop one/five-frame predictions. The `audit/jersey-recognition` branch preserves the original driver bytes matching that run's recorded code digest. The interrupted all-crop run had 38,498 valid rows. The resumed run checked their digest, order, uniqueness, labels and scores and carried them into a new directory. An independent readback confirmed that every saved prefix row was preserved, every eligible ZIP member appeared exactly once, and all 765 small-budget predictions agreed on the winning class (maximum softmax difference 3.88 × 10⁻⁷). Historical error matching used private tracklet IDs. The published reports contain aggregates. [Original five-frame run](../results/jersey-validation-001/budget-replay.json)
+
+## Evaluation protocol
+
+1. **Legacy reconstruction.** Use the pinned archive, original known-number split, frozen checkpoint and original lexically sorted JPEG order for full votes. Retain membership, crop keys, max softmax, decision and runtime privately. Keep cutoff zero as the primary comparison. Sweep the seven historical cutoffs descriptively on validation. The reused validation labels previously influenced epoch selection.
+2. **Sampling and cost.** Evaluate the same tracklet IDs at budgets 1, 5, 10, 25, 50, 100 and full. Select the middle observation for one frame and rank-uniform frames in numeric temporal order for larger budgets. Use all available frames of short tracklets once and record realized frame counts. These are offline budgets using known duration. For live early prediction use a separate causal prefix policy, measure stable predictions and time-to-decision, and report tracks that never stabilize. Compare on-tracklet decisions paired by ID. Measure model-only and end-to-end latency separately on fixed hardware with identical batches and preprocessing. The recorded shared inference pass measures total decode/transform/forward/write throughput and includes all selected crops once.
+3. **Unknowns and generalization.** Treat `-1` as a valid benchmark outcome. Score unreadability separately from an algorithm declining to predict. Report full-cohort accuracy including unanswered trials, coverage, selective accuracy, unknown detection, per-class precision/recall and macro F1. Report frame-level top-k separately from tracklet-level top-k, collect class distributions for proper calibration and describe the tracklet confidence statistic. A folder key isolates the provided tracklet; a globally distinct physical player or match is unverified. Resolve match/team/identity linkage where allowed, group related footage before fitting any new model or acceptance rule, preserve the official test split for final evaluation, and disclose residual linkage gaps.
+4. **Controlled extensions.** Compare uniform sampling and unweighted plurality with a fixed-frame probability-mean baseline before fitting additional rules. Tune confidence or minimum-vote rules on development tracks. Evaluate quality-aware frame selection or class-score weighting only if established baselines reveal a benefit worth their added cost. Review annotated footage for optical or tracking error categories. In a separate end-to-end detector/tracker study, count missing and mixed tracks, link boxes to ground truth and treat jersey number as ambiguous across teams. Report paired uncertainty by tracklet and, if metadata permit, by match.
+
+The recovered component combines established classification and voting techniques. A manuscript would need evidence of a reproducible accuracy–frame cost trade-off on independent matches, coverage of unreadables and comparison to stronger temporal baselines. The historical aggregate alone does not support a novelty claim.
+
+## Reproduction
+
+Use the existing CPU replay environment with Pillow and the PyTorch/Torchvision pair from the repository requirements. Supply the private training ZIP directly; extraction is unnecessary. Choose a fresh private output directory for each run.
+
+```sh
+python scripts/audit_jersey_split.py /private/train.zip runs/jersey-split-repeat.json
+python scripts/replay_jersey.py /private/train.zip /private/jersey_efficientnet_b0.pth runs/jersey-budget-repeat --threads 6
+python scripts/replay_jersey.py /private/train.zip /private/jersey_efficientnet_b0.pth runs/jersey-all-repeat --full --threads 6
+python scripts/analyze_jersey_votes.py /private/train.zip runs/jersey-all-repeat runs/jersey-analysis-repeat.json --historical /private/ai/outputs/jersey_eval/voting_eval_results.json
+python -m unittest discover -s tests -p test_replay_jersey.py
+```
