@@ -1,5 +1,17 @@
 # Development roadmap
 
+## Sports video research programme
+
+| Stage | Status on 4 December 2026 | Evidence or completion condition |
+|---|---|---|
+| Recover existing experiments | Completed for detection validation, given-box motion tracking, known-number jersey voting and cached foul decisions | [Detection](docs/detection-audit.md) · [Tracking](experiments/motion-control-002.md) · [Jersey](docs/jersey-audit.md) · [Foul recognition](experiments/validation-replay-001.md) |
+| Establish provenance of historical appearance results | Partial | Box identity, split overlap and one run's metric arithmetic are verified. Per-run image, detection and feature provenance remains incomplete. [Tracking and ReID audit](docs/tracking-reid-audit.md) |
+| Evaluate temporal jersey budgets independently | Next milestone | Freeze a match-disjoint cohort including unknowns, then compare five-frame and full decisions, coverage and timed cost. [Study design and ranked manuscripts](docs/research-priorities.md) |
+| Compare motion, HSV and learned association | Planned | Require identical boxes and pixels, verified loading, match-disjoint cohorts and a separate end-to-end detector condition. [Baselines and ablations](docs/tracking-reid-audit.md) |
+| Compare VARS and V7c | Blocked on authorized validation video and annotations | Require a complete one-to-one join on all 411 reference incidents. [Paired protocol](docs/vars-protocol.md) |
+
+The remaining phases below describe the established multi-view action-recognition stream.
+
 ## Phase 2 · Recover a defensible baseline
 
 **Status on 4 December 2026.** The cached V7c validation replay is sealed and its post-replay analyses are complete. The paired VARS comparison is pending authorized validation inputs. The comparison protocol now requires both models to score all 411 reference IDs with matching labels. Missing scores must appear in the coverage record and block the headline comparison.

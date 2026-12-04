@@ -1,8 +1,20 @@
-# Resource-Efficient and Robust Deep Learning for Video Action Recognition
+# Robust and Resource-Efficient Computer Vision for Player Tracking, Identity Preservation and Action Recognition in Sports Videos
 
-Foulpraisal Research is an independent, ongoing computer vision project. It asks how resource-efficient video architectures and class-aware learning strategies affect recognition of rare actions under difficult recording conditions. The first domain is binary foul recognition from multiple camera views of a SoccerNet football incident. The incident is the unit of prediction. Its camera views provide complementary evidence.
+Foulpraisal Research studies how reliably football video systems detect objects, preserve player identities and recognize actions on a limited compute budget. Each experiment identifies its unit of evaluation, inputs, split and runtime boundary. The first study reconstructs binary foul decisions from multiple camera views of an incident.
 
 ## Current evidence
+
+| Study | Completed evidence | Open question |
+|---|---|---|
+| Detection | Replayed the frozen four-class YOLO26s on 38 validation images and 905 boxes. Overall mAP50–95 was 0.599. [Detection audit](docs/detection-audit.md) | Match-disjoint small-object recall and downstream detection losses. |
+| Tracking | Audited 733,002 anonymous boxes. A fresh motion-only control on 57 sequences reached 72.67% HOTA and 78.91% IDF1. [Motion control](experiments/motion-control-002.md) | Matched appearance comparisons and end-to-end performance with detector errors. |
+| Player re-identification | Recovered the OSNet checkpoint and found all three source games on both sides of the default sequence split. Historical appearance sweeps are documented. [Tracking and ReID audit](docs/tracking-reid-audit.md) | Independent retrieval and tracking on unseen games. |
+| Jersey recognition | Recovered full-vote results and all 11 historical error identities. Five sampled crops gave 141/153 correct decisions, all crops gave 142/153. [Jersey audit](docs/jersey-audit.md) | Cost, coverage and accuracy on unseen matches including unreadable numbers. |
+| Foul recognition | Verified the accepted 411-incident V7c replay, uncertainty and class-specific errors. [Validation analysis](experiments/validation-analysis-001.md) | Same-incident VARS scores await authorized videos and annotations. |
+
+The next scientific milestone is a frozen jersey frame-budget comparison with unknown-number coverage on independent matches. [Research priorities](docs/research-priorities.md) · [Literature matrix](docs/literature-matrix.md) · [Roadmap](ROADMAP.md)
+
+## Multi-view foul recognition
 
 The first validation replay scored all 411 incidents in the recovered manifest using four V7c heads and cached clip features. Balanced accuracy was 66.94% and no-foul recall was 20/34. This is a manifest-based reconstruction. The historical VARS comparison used different incident sets. A paired raw-video evaluation remains open. [Replay record](experiments/validation-replay-001.md) · [Technical audit](docs/audit.md)
 
