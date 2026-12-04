@@ -1,12 +1,63 @@
 import unittest
 import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from scripts.replay_jersey import budget_frames, plurality, split_ids
+from scripts.replay_jersey import FRAME_FIELDS, budget_frames, plurality, recover_prefix, sha, split_ids
 from scripts.audit_jersey_split import cross_split_duplicates
+from scripts.analyze_jersey_votes import class_report, reliability, stable_from
 
 
 class TestJerseyProtocol(unittest.TestCase):
+    def test_published_readback_matches_full_replay_and_paired_denominators(self):
+        root = Path(__file__).resolve().parents[1] / "results/jersey-validation-001"
+        source = root / "replay.json"
+        run = json.loads(source.read_text())
+        readback = json.loads((root / "vote-analysis.json").read_text())
+        self.assertEqual(sha(source), readback["replay_summary_sha256"])
+        self.assertEqual(run["private_frame_csv_sha256"], readback["frame_sha256"])
+        self.assertEqual(run["reused_frame_scores"] + run["newly_scored_frames"], readback["frames"])
+        self.assertEqual(run["available_validation_frames"], readback["frames"])
+        self.assertEqual(sum(r["support"] for r in readback["frame_report"]["classes"]), readback["frames"])
+        paired = readback["five_vs_full"]
+        self.assertEqual(sum(paired.values()), readback["tracklets"])
+        totals = {r["budget"]:r["correct"] for r in run["results"] if r["threshold"] == 0}
+        self.assertEqual(totals["5"], paired["both_correct"] + paired["five_only"])
+        self.assertEqual(totals["full"], paired["both_correct"] + paired["full_only"])
+        self.assertTrue(readback["historical_readback"]["same_error_ids_labels_predictions_and_sizes"])
+
+    def test_prefix_stability_uses_first_observation_to_break_ties(self):
+        self.assertEqual(stable_from([1, 2, 2, 1, 2]), (2, 5))
+
+    def test_calibration_boundaries_and_unpredicted_classes(self):
+        bins = reliability([(0., False), (.1, True), (1., True)])
+        self.assertEqual([r["count"] for r in bins["bins"]], [1,1,0,0,0,0,0,0,0,1])
+        self.assertAlmostEqual(bins["ece"], .3)
+        report = class_report([(1,1),(2,1)])
+        self.assertIsNone(report["classes"][1]["precision"])
+        self.assertEqual(report["classes"][1]["recall"], 0)
+        self.assertAlmostEqual(report["macro_f1"], 1/3)
+
+    def test_resume_validates_content_order_labels_and_scores(self):
+        frames = ["train/images/1/1_1.jpg", "train/images/1/1_2.jpg"]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "frames.csv"
+            def write(rows):
+                path.write_text(",".join(FRAME_FIELDS) + "\n" + rows, encoding="utf-8")
+                return sha(path)
+
+            digest = write(f"{frames[0]},7,8,0.75\n")
+            self.assertEqual(recover_prefix(path, digest, frames, {"1":7}, 100), {frames[0]:(8, .75)})
+            with self.assertRaises(ValueError):
+                recover_prefix(path, "0"*64, frames, {"1":7}, 100)
+            for bad in [f"{frames[1]},7,8,0.75\n", f"{frames[0]},6,8,0.75\n",
+                        f"{frames[0]},7,100,0.75\n", f"{frames[0]},7,8,nan\n",
+                        (f"{frames[0]},7,8,0.75\n")*2]:
+                with self.subTest(row=bad), self.assertRaises(ValueError):
+                    recover_prefix(path, write(bad), frames, {"1":7}, 100)
+
     def test_exact_duplicate_across_tracklets_and_excluded_unknown(self):
         with ZipFile(io.BytesIO(), "w") as archive:
             for pid, contents in [("1",b"a"), ("2",b"a"), ("3",b"b")]:

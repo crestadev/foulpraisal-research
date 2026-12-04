@@ -1,0 +1,522 @@
+{
+  "dataset_revision": "c33a74e58d41d9fc931810cd40aecd4adea822d6",
+  "zip_sha256": "3af2f15150bac924e9c40d2d01c864ee95da581b1ff13beb3ac38dd6d67972f1",
+  "checkpoint_sha256": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d",
+  "checkpoint_epoch": 15,
+  "checkpoint_val_acc": 0.8466029915300054,
+  "private_frame_csv_sha256": "bb3559b83587dcc19befa3a4197b4f666010c9d49feeef5f8b0b22276c059a6d",
+  "code_sha256": "0d96e8cc2bd15d45318f4d6c0b0c074e0514d41b8ea96430ee68fb96d6fd14f8",
+  "train_gt_rows": 1427,
+  "excluded_unreadable": 403,
+  "known_training_rows": 871,
+  "validation_tracklets": 153,
+  "available_validation_frames": 83235,
+  "unique_evaluated_frames": 83235,
+  "validation_ids_sha256": "a435bf8fe9347a67c4eb64250611cf0c6b725e0b8c1e9f8230386b286a03bea4",
+  "resumed_prefix_sha256": "36e19669da386c99ac66f11452355b46e636aeb873d8fe43b638f6a750fcf5c4",
+  "reused_frame_scores": 38498,
+  "newly_scored_frames": 44737,
+  "current_frame_loop_seconds": 220.38572439999552,
+  "batch_size": 64,
+  "device": "cpu",
+  "threads": 6,
+  "input_memory_format": "channels_last",
+  "inference_dtype": "float32",
+  "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+  "python": "3.12.16",
+  "torch": "2.7.0+cpu",
+  "torchvision": "0.22.0+cpu",
+  "pillow": "13.0.0",
+  "results": [
+    {
+      "budget": "1",
+      "threshold": 0.0,
+      "correct": 126,
+      "accepted": 153,
+      "votes": 153,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.2,
+      "correct": 126,
+      "accepted": 152,
+      "votes": 152,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.3,
+      "correct": 126,
+      "accepted": 152,
+      "votes": 152,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.4,
+      "correct": 123,
+      "accepted": 142,
+      "votes": 142,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.5,
+      "correct": 118,
+      "accepted": 133,
+      "votes": 133,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.6,
+      "correct": 116,
+      "accepted": 130,
+      "votes": 130,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "1",
+      "threshold": 0.7,
+      "correct": 112,
+      "accepted": 125,
+      "votes": 125,
+      "frames": 153,
+      "frame_correct": 126,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.0,
+      "correct": 141,
+      "accepted": 153,
+      "votes": 765,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.2,
+      "correct": 141,
+      "accepted": 153,
+      "votes": 752,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.3,
+      "correct": 140,
+      "accepted": 153,
+      "votes": 732,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.4,
+      "correct": 140,
+      "accepted": 152,
+      "votes": 694,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.5,
+      "correct": 138,
+      "accepted": 151,
+      "votes": 665,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.6,
+      "correct": 137,
+      "accepted": 151,
+      "votes": 646,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "5",
+      "threshold": 0.7,
+      "correct": 137,
+      "accepted": 151,
+      "votes": 614,
+      "frames": 765,
+      "frame_correct": 601,
+      "tracklets": 153
+    },
+    {
+      "budget": "10",
+      "threshold": 0.0,
+      "correct": 140,
+      "accepted": 153,
+      "votes": 1530,
+      "frames": 1530,
+      "frame_correct": 1236,
+      "tracklets": 153
+    },
+    {
+      "budget": "10",
+      "threshold": 0.2,
+      "correct": 140,
+      "accepted": 153,
+      "votes": 1514,
+      "frames": 1530,
+      "frame_correct": 1236,
+      "tracklets": 153
+    },
+    {
+      "budget": "10",
+      "threshold": 0.3,
+      "correct": 140,
+      "accepted": 153,
+      "votes": 1476,
+      "frames": 1530,
+      "frame_correct": 1236,
+      "tracklets": 153
+    },
+    {
+      "budget": "10",
+      "threshold": 0.4,
+      "correct": 140,
+      "accepted": 153,
+      "votes": 1435,
+      "frames": 1530,
+      "frame_correct": 1236,
+      "tracklets": 153
+    },
+    {
+      "budget": "10",
+      "threshold": 0.5,
+      "correct": 140,
+      "accepted": 153,
+      "votes": 1383,
+      "frames": 1530,
+      "frame_correct": 1236,
+      "tracklets": 153
+    },
+    {
+      "budget": "10",
+      "threshold": 0.6,
+      "correct": 139,
+      "accepted": 153,
+      "votes": 1329,
+      "frames": 1530,
+      "frame_correct": 1236,
+      "tracklets": 153
+    },
+    {
+      "budget": "10",
+      "threshold": 0.7,
+      "correct": 139,
+      "accepted": 152,
+      "votes": 1269,
+      "frames": 1530,
+      "frame_correct": 1236,
+      "tracklets": 153
+    },
+    {
+      "budget": "25",
+      "threshold": 0.0,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 3825,
+      "frames": 3825,
+      "frame_correct": 3144,
+      "tracklets": 153
+    },
+    {
+      "budget": "25",
+      "threshold": 0.2,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 3801,
+      "frames": 3825,
+      "frame_correct": 3144,
+      "tracklets": 153
+    },
+    {
+      "budget": "25",
+      "threshold": 0.3,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 3739,
+      "frames": 3825,
+      "frame_correct": 3144,
+      "tracklets": 153
+    },
+    {
+      "budget": "25",
+      "threshold": 0.4,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 3636,
+      "frames": 3825,
+      "frame_correct": 3144,
+      "tracklets": 153
+    },
+    {
+      "budget": "25",
+      "threshold": 0.5,
+      "correct": 143,
+      "accepted": 153,
+      "votes": 3516,
+      "frames": 3825,
+      "frame_correct": 3144,
+      "tracklets": 153
+    },
+    {
+      "budget": "25",
+      "threshold": 0.6,
+      "correct": 143,
+      "accepted": 153,
+      "votes": 3389,
+      "frames": 3825,
+      "frame_correct": 3144,
+      "tracklets": 153
+    },
+    {
+      "budget": "25",
+      "threshold": 0.7,
+      "correct": 141,
+      "accepted": 153,
+      "votes": 3233,
+      "frames": 3825,
+      "frame_correct": 3144,
+      "tracklets": 153
+    },
+    {
+      "budget": "50",
+      "threshold": 0.0,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 7650,
+      "frames": 7650,
+      "frame_correct": 6312,
+      "tracklets": 153
+    },
+    {
+      "budget": "50",
+      "threshold": 0.2,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 7606,
+      "frames": 7650,
+      "frame_correct": 6312,
+      "tracklets": 153
+    },
+    {
+      "budget": "50",
+      "threshold": 0.3,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 7475,
+      "frames": 7650,
+      "frame_correct": 6312,
+      "tracklets": 153
+    },
+    {
+      "budget": "50",
+      "threshold": 0.4,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 7316,
+      "frames": 7650,
+      "frame_correct": 6312,
+      "tracklets": 153
+    },
+    {
+      "budget": "50",
+      "threshold": 0.5,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 7060,
+      "frames": 7650,
+      "frame_correct": 6312,
+      "tracklets": 153
+    },
+    {
+      "budget": "50",
+      "threshold": 0.6,
+      "correct": 143,
+      "accepted": 153,
+      "votes": 6792,
+      "frames": 7650,
+      "frame_correct": 6312,
+      "tracklets": 153
+    },
+    {
+      "budget": "50",
+      "threshold": 0.7,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 6494,
+      "frames": 7650,
+      "frame_correct": 6312,
+      "tracklets": 153
+    },
+    {
+      "budget": "100",
+      "threshold": 0.0,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 15245,
+      "frames": 15245,
+      "frame_correct": 12633,
+      "tracklets": 153
+    },
+    {
+      "budget": "100",
+      "threshold": 0.2,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 15170,
+      "frames": 15245,
+      "frame_correct": 12633,
+      "tracklets": 153
+    },
+    {
+      "budget": "100",
+      "threshold": 0.3,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 14914,
+      "frames": 15245,
+      "frame_correct": 12633,
+      "tracklets": 153
+    },
+    {
+      "budget": "100",
+      "threshold": 0.4,
+      "correct": 141,
+      "accepted": 153,
+      "votes": 14567,
+      "frames": 15245,
+      "frame_correct": 12633,
+      "tracklets": 153
+    },
+    {
+      "budget": "100",
+      "threshold": 0.5,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 14074,
+      "frames": 15245,
+      "frame_correct": 12633,
+      "tracklets": 153
+    },
+    {
+      "budget": "100",
+      "threshold": 0.6,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 13544,
+      "frames": 15245,
+      "frame_correct": 12633,
+      "tracklets": 153
+    },
+    {
+      "budget": "100",
+      "threshold": 0.7,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 12914,
+      "frames": 15245,
+      "frame_correct": 12633,
+      "tracklets": 153
+    },
+    {
+      "budget": "full",
+      "threshold": 0.0,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 83235,
+      "frames": 83235,
+      "frame_correct": 70457,
+      "tracklets": 153
+    },
+    {
+      "budget": "full",
+      "threshold": 0.2,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 82851,
+      "frames": 83235,
+      "frame_correct": 70457,
+      "tracklets": 153
+    },
+    {
+      "budget": "full",
+      "threshold": 0.3,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 81599,
+      "frames": 83235,
+      "frame_correct": 70457,
+      "tracklets": 153
+    },
+    {
+      "budget": "full",
+      "threshold": 0.4,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 79726,
+      "frames": 83235,
+      "frame_correct": 70457,
+      "tracklets": 153
+    },
+    {
+      "budget": "full",
+      "threshold": 0.5,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 77065,
+      "frames": 83235,
+      "frame_correct": 70457,
+      "tracklets": 153
+    },
+    {
+      "budget": "full",
+      "threshold": 0.6,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 74156,
+      "frames": 83235,
+      "frame_correct": 70457,
+      "tracklets": 153
+    },
+    {
+      "budget": "full",
+      "threshold": 0.7,
+      "correct": 142,
+      "accepted": 153,
+      "votes": 70953,
+      "frames": 83235,
+      "frame_correct": 70457,
+      "tracklets": 153
+    }
+  ]
+}

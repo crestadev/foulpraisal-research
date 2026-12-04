@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 from pathlib import Path
 import platform
 import random
@@ -48,6 +49,32 @@ def sha(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+FRAME_FIELDS = ("archive_member", "label", "argmax", "max_softmax")
+
+
+def recover_prefix(path: Path, fingerprint: str, ordered: list[str],
+                   labels: dict[str, int], classes: int) -> dict[str, tuple[int, float]]:
+    """Verify a private interrupted run before carrying its scored rows forward."""
+    if sha(path) != fingerprint:
+        raise ValueError("Interrupted frame file differs from its expected digest")
+    scores = {}
+    with path.open(newline="", encoding="utf-8") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != list(FRAME_FIELDS):
+            raise ValueError("Unexpected frame CSV header")
+        for i, row in enumerate(reader):
+            name = row["archive_member"]
+            if i >= len(ordered) or name != ordered[i] or name in scores:
+                raise ValueError(f"Frame {i+1} is outside the expected ordered prefix")
+            if int(row["label"]) != labels[name.split("/")[2]]:
+                raise ValueError(f"Label mismatch for {name}")
+            pred, confidence = int(row["argmax"]), float(row["max_softmax"])
+            if not 0 <= pred < classes or not math.isfinite(confidence) or not 0 <= confidence <= 1:
+                raise ValueError(f"Invalid cached score for {name}")
+            scores[name] = pred, confidence
+    return scores
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("zip", type=Path)
@@ -56,7 +83,11 @@ def main() -> None:
     parser.add_argument("--full", action="store_true", help="Score every crop and all frame budgets")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--resume-prefix", type=Path, help="Frame CSV from the interrupted full run")
+    parser.add_argument("--prefix-sha256", help="Verified SHA-256 of the interrupted frame CSV")
     args = parser.parse_args()
+    if bool(args.resume_prefix) != bool(args.prefix_sha256) or (args.resume_prefix and not args.full):
+        parser.error("Resuming requires --full, --resume-prefix and --prefix-sha256 together")
     if sha(args.zip) != ZIP_HASH or sha(args.checkpoint) != CKPT_HASH:
         raise ValueError("Input SHA-256 differs from the audited dataset or checkpoint")
 
@@ -92,13 +123,19 @@ def main() -> None:
                 # The original script sorts JPEG filenames lexically, affecting tie resolution.
                 crops[pid]["full"] = sorted(members[pid])
         ordered = list(dict.fromkeys(name for pid in val for names in crops[pid].values() for name in names))
-        scores = {}
+        scores = (recover_prefix(args.resume_prefix, args.prefix_sha256, ordered, gt, ck["num_classes"])
+                  if args.resume_prefix else {})
+        reused = len(scores)
         start = time.perf_counter()
         with torch.inference_mode(), (args.new_run/"frames.csv").open("x", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["archive_member","label","argmax","max_softmax"])
+            writer.writerow(FRAME_FIELDS)
+            for name, (pred, conf) in scores.items():
+                writer.writerow([name, gt[name.split("/")[2]], pred, conf])
             for i in range(0, len(ordered), 64):
-                names = ordered[i:i+64]
+                names = ordered[max(i, reused):i+64]
+                if not names:
+                    continue
                 images = []
                 for name in names:
                     with Image.open(io.BytesIO(z.read(name))) as img:
@@ -126,7 +163,9 @@ def main() -> None:
                   known_training_rows=len(gt)-sum(n==-1 for n in gt.values())-len(val),
                   validation_tracklets=len(val), available_validation_frames=sum(len(members[p]) for p in val),
                   unique_evaluated_frames=len(scores), validation_ids_sha256=hashlib.sha256("\n".join(val).encode()).hexdigest(),
-                  unique_frame_loop_seconds=elapsed, batch_size=64, device=args.device, threads=args.threads,
+                  resumed_prefix_sha256=args.prefix_sha256, reused_frame_scores=reused,
+                  newly_scored_frames=len(scores)-reused, current_frame_loop_seconds=elapsed,
+                  batch_size=64, device=args.device, threads=args.threads,
                   input_memory_format="channels_last", inference_dtype="float32",
                   processor=platform.processor(), python=platform.python_version(), torch=torch.__version__,
                   torchvision=torchvision.__version__, pillow=PIL.__version__, results=rows)
