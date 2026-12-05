@@ -1,0 +1,207 @@
+{
+ "scope": "Synthetic ground truth. Shows geometry handling, not accuracy on real footage.",
+ "statement": "Errors on the fitted points measure how consistent the clicked points are with a single homography. They do not establish physical accuracy, which needs ground-truth points that were not used in the fit.",
+ "original_cases": {
+  "registry_order_exact_corners": {
+   "before": {
+    "rejected": 0,
+    "of": 300,
+    "mean_error_m": 0.0038528903331274313,
+    "max_error_m": 0.006667066269797366
+   },
+   "after": {
+    "of": 300,
+    "status_counts": {
+     "ok": 300
+    },
+    "rejected_without_coordinates": 0,
+    "ok_mean_error_m": 2.760703672276806e-06,
+    "ok_max_error_m": 7.777951367954158e-06,
+    "extrapolated_mean_error_m": null,
+    "extrapolated_max_error_m": null
+   },
+   "method": "exact",
+   "grade": "unassessed"
+  },
+  "backend_path_4_points_page_click_order": {
+   "before": {
+    "rejected": 300,
+    "of": 300,
+    "mean_error_m": NaN,
+    "max_error_m": NaN
+   },
+   "after": {
+    "of": 300,
+    "status_counts": {
+     "ok": 300
+    },
+    "rejected_without_coordinates": 0,
+    "ok_mean_error_m": 2.760703672276806e-06,
+    "ok_max_error_m": 7.777951367954158e-06,
+    "extrapolated_mean_error_m": null,
+    "extrapolated_max_error_m": null
+   },
+   "method": "exact",
+   "grade": "unassessed"
+  },
+  "backend_path_6_points_exact": {
+   "before": {
+    "rejected": 0,
+    "of": 300,
+    "mean_error_m": 44.76803520698857,
+    "max_error_m": 92.2379032688157
+   },
+   "after": {
+    "of": 300,
+    "status_counts": {
+     "ok": 300
+    },
+    "rejected_without_coordinates": 0,
+    "ok_mean_error_m": 2.90264598918262e-06,
+    "ok_max_error_m": 8.095720154804428e-06,
+    "extrapolated_mean_error_m": null,
+    "extrapolated_max_error_m": null
+   },
+   "method": "ransac",
+   "grade": "consistent"
+  },
+  "backend_path_4_points_left_half_only": {
+   "before": {
+    "rejected": 300,
+    "of": 300,
+    "mean_error_m": NaN,
+    "max_error_m": NaN
+   },
+   "after": {
+    "of": 300,
+    "status_counts": {
+     "extrapolated": 134,
+     "ok": 166
+    },
+    "rejected_without_coordinates": 0,
+    "ok_mean_error_m": 2.1218923923870766e-06,
+    "ok_max_error_m": 4.721549641483072e-06,
+    "extrapolated_mean_error_m": 3.5520668929350706e-06,
+    "extrapolated_max_error_m": 7.777951350375289e-06
+   },
+   "method": "exact",
+   "grade": "unassessed"
+  }
+ },
+ "new_cases": {
+  "new_noisy_10_points_two_gross_outliers": {
+   "after": {
+    "of": 300,
+    "status_counts": {
+     "ok": 300
+    },
+    "rejected_without_coordinates": 0,
+    "ok_mean_error_m": 0.1555374253177554,
+    "ok_max_error_m": 0.46183244821214564,
+    "extrapolated_mean_error_m": null,
+    "extrapolated_max_error_m": null
+   },
+   "method": "ransac",
+   "outliers_excluded": 2,
+   "report": {
+    "consistency_grade": "inconsistent",
+    "physical_accuracy_established": false,
+    "statement": "Errors on the fitted points measure how consistent the clicked points are with a single homography. They do not establish physical accuracy, which needs ground-truth points that were not used in the fit.",
+    "method": "ransac",
+    "points": 10,
+    "inliers": 8,
+    "fitted_residuals": {
+     "pitch_m": {
+      "n": 10,
+      "mean": 0.9563135384070558,
+      "median": 0.11357402304140951,
+      "p95": 4.312628144746319,
+      "max": 4.321838936687341
+     },
+     "image_px": {
+      "n": 10,
+      "mean": 11.9578381129899,
+      "median": 1.3435123655476149,
+      "p95": 54.638002226655274,
+      "max": 55.052610677111616
+     },
+     "per_point_pitch_m": [
+      0.06710791637113658,
+      0.15405140481449614,
+      0.05331482013187621,
+      0.0730966412683229,
+      0.0639457625471125,
+      4.301370510151736,
+      0.21337783861487108,
+      4.321838936687341,
+      0.3009909680335894,
+      0.014040585450073277
+     ]
+    },
+    "leave_one_out_m": {
+     "per_point_m": [
+      0.255420752996448,
+      0.4150347259030938,
+      0.453295635121052,
+      0.21472175125479248,
+      0.08021890882993078,
+      4.301370510151736,
+      0.2646114568909083,
+      4.32183893668734,
+      0.44374456358104203,
+      10.503903839124645
+     ],
+     "n": 10,
+     "mean": 2.125416108054099,
+     "median": 0.4293896447420679,
+     "p95": 7.721974633027851,
+     "max": 10.503903839124645,
+     "failed_folds": 0
+    },
+    "sensitivity": {
+     "median_m_per_px": 0.09225313954280756,
+     "p95_m_per_px": 0.14819205784370626,
+     "max_m_per_px": 0.16202618056614754
+    },
+    "pitch_coverage_fraction": 1.0,
+    "warnings": [
+     "2 point(s) disagree with the fitted homography and were excluded. Re-click or remove them."
+    ]
+   }
+  },
+  "new_noisy_4_points": {
+   "after": {
+    "of": 300,
+    "status_counts": {
+     "ok": 300
+    },
+    "rejected_without_coordinates": 0,
+    "ok_mean_error_m": 0.19976826669272452,
+    "ok_max_error_m": 0.46236369183679943,
+    "extrapolated_mean_error_m": null,
+    "extrapolated_max_error_m": null
+   },
+   "fitted_residual_max_m": 3.6426555570731577e-06,
+   "grade": "unassessed",
+   "warnings": [
+    "Exactly four points: the fit is exact, so residuals are zero by construction and reveal nothing about click errors."
+   ],
+   "independent_holdout": {
+    "kind": "independent_holdout",
+    "points": 300,
+    "returned": 300,
+    "status_counts": {
+     "ok": 300
+    },
+    "error_m": {
+     "n": 300,
+     "mean": 0.19976826669272452,
+     "median": 0.1754847009618088,
+     "p95": 0.4025822862004908,
+     "max": 0.46236369183679943
+    },
+    "note": "Holds for the sampled region only. Not a global accuracy claim."
+   }
+  }
+ }
+}
