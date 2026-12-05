@@ -12,3 +12,17 @@ All verification so far uses synthetic ground truth. Nothing here is accuracy on
 - **Ball control.** An estimate from trusted foot-to-ball distance. Unseen players are not considered. The unknown share is reported with reasons.
 - **Timing.** Timestamps are taken as supplied. `video_timeline` was tested on a synthetic container only.
 - **Footage.** No footage has been processed. Authorisation for both candidate clips is still not established.
+
+## Jersey integration and headless pipeline
+
+- **Generalisation.** The research readers are development evidence only. Five-frame accuracy was markedly lower when the kit or number was absent from fitting, and no independent validation on newly authorised matches exists. Every prediction is advisory and carries this notice.
+- **Crops.** The pipeline crops the full tracked person box. The research crops are SoccerNet person crops. Predictions on pipeline crops are not validated.
+- **Decision rule.** The registered historical thresholds (0.35, 0.60) are applied unchanged. Nothing was tuned for the demonstration.
+- **Offline versus causal.** The pipeline is offline: registered sampling needs the complete tracklet. `read_online` gives a causal estimate that is explicitly labelled and has no published results.
+- **Precision.** Parity was verified in float32 on the CPU. The published refits scored with bfloat16 autocast on CUDA; the reader offers that option but it is not parity-tested.
+- **Appearance diagnostics.** The cosine between a detection feature and its track's smoothed feature is recorded after the tracker update, so it is a consistency indicator, not the association cost.
+- **Teams.** Two colour clusters over outfield torso colours. Team numbers are arbitrary, goalkeepers and referees are team 0, and colour clustering can fail when kits are similar.
+- **Memory.** Frames are never retained, but per-track box arrays and per-frame camera scalars are, so memory grows with tracked boxes. Raw records are written as JSON lines, which is larger than a binary format.
+- **Timestamps.** Taken from container presentation times in a decoding pass before analysis. Variable-frame-rate sources are flagged, not repaired.
+- **Camera drift.** On MJPG-compressed synthetic video the pan estimate drifted by up to 1.5 px over 90 frames.
+- **Annotated video.** Encoded with the ffmpeg bundled in `imageio-ffmpeg` at the container's nominal frame rate.
