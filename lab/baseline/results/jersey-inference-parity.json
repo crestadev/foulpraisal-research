@@ -1,0 +1,338 @@
+{
+ "scope": "Numerical parity on identical synthetic crops (CPU, float32). Not recognition accuracy.",
+ "comparison": "research train_jersey_lomo.score / replay_jersey construction",
+ "decision_rule": {
+  "low": 0.35,
+  "high": 0.6,
+  "source": "registered historical rule, unchanged"
+ },
+ "all_identical": true,
+ "models": [
+  {
+   "model": "historical",
+   "head": "number",
+   "checkpoint_sha256": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": null
+  },
+  {
+   "model": "whole_number/fold-4",
+   "head": "number",
+   "checkpoint_sha256": "88922411f92c7c5b66f8d74acf88a5fb398b87098e3e2025547ef8b3be255d6f",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 106,
+     "top1": 7
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 96,
+     "top1": 47
+    },
+    "kit_present_number_in_fit": {
+     "n": 146,
+     "top1": 47
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 51,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 44,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 252,
+     "top1": 54
+    }
+   }
+  },
+  {
+   "model": "whole_number/fold-6",
+   "head": "number",
+   "checkpoint_sha256": "389ca9446c299283f90c7e0007bc54c79f75f9d8ff89ad990f51c8295895eb95",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 252,
+     "top1": 22
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 0,
+     "top1": 0
+    },
+    "kit_present_number_in_fit": {
+     "n": 0,
+     "top1": 0
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 0,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 78,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 252,
+     "top1": 22
+    }
+   }
+  },
+  {
+   "model": "whole_number/fold-9",
+   "head": "number",
+   "checkpoint_sha256": "dab07a613823a00011e8d3ace35770e22eb5e0fef072d82ec21e350a83e04036",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 117,
+     "top1": 6
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 127,
+     "top1": 70
+    },
+    "kit_present_number_in_fit": {
+     "n": 148,
+     "top1": 70
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 34,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 59,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 265,
+     "top1": 76
+    }
+   }
+  },
+  {
+   "model": "digit_head/fold-4",
+   "head": "digits",
+   "checkpoint_sha256": "4ec2e985f4bf0e3a6db33142cc29bc3ab9850420049c7c4bf39ad34e65c8ad7e",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 106,
+     "top1": 7
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 96,
+     "top1": 57
+    },
+    "kit_present_number_in_fit": {
+     "n": 146,
+     "top1": 57
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 51,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 44,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 252,
+     "top1": 64
+    }
+   }
+  },
+  {
+   "model": "digit_head/fold-6",
+   "head": "digits",
+   "checkpoint_sha256": "aa4bc3aedd241cf446ff3eaae5ca85ae95d59bdbe360b9bf70cc6026fc475a0a",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 252,
+     "top1": 31
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 0,
+     "top1": 0
+    },
+    "kit_present_number_in_fit": {
+     "n": 0,
+     "top1": 0
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 0,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 78,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 252,
+     "top1": 31
+    }
+   }
+  },
+  {
+   "model": "digit_head/fold-9",
+   "head": "digits",
+   "checkpoint_sha256": "5c0f9cd38aa950eba5d19302afc84888da5707cb8f526fd6b9ebdd88c4047e33",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 117,
+     "top1": 13
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 127,
+     "top1": 64
+    },
+    "kit_present_number_in_fit": {
+     "n": 148,
+     "top1": 64
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 34,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 59,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 265,
+     "top1": 77
+    }
+   }
+  },
+  {
+   "model": "colour_augmented_digit_head/fold-4",
+   "head": "digits",
+   "checkpoint_sha256": "8a2b6eeb36630ad5a61feb9bf3ee819a7bd26f73f25956b4295f17582ddeb611",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 106,
+     "top1": 19
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 96,
+     "top1": 49
+    },
+    "kit_present_number_in_fit": {
+     "n": 146,
+     "top1": 49
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 51,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 44,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 252,
+     "top1": 68
+    }
+   }
+  },
+  {
+   "model": "colour_augmented_digit_head/fold-6",
+   "head": "digits",
+   "checkpoint_sha256": "20d19d365ddcbf7a7985cd368a262ca20ed6f75fa58583bb553d36bec378ec2b",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 252,
+     "top1": 33
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 0,
+     "top1": 0
+    },
+    "kit_present_number_in_fit": {
+     "n": 0,
+     "top1": 0
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 0,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 78,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 252,
+     "top1": 33
+    }
+   }
+  },
+  {
+   "model": "colour_augmented_digit_head/fold-9",
+   "head": "digits",
+   "checkpoint_sha256": "8c3f584b62281f47a8cf87bbf88eeed1390691b8dd825afe84377973fdd67bb8",
+   "hash_verified": true,
+   "crops": 12,
+   "identical": true,
+   "max_abs_difference": 0.0,
+   "published_evidence_five_frame": {
+    "kit_absent_number_in_fit": {
+     "n": 117,
+     "top1": 14
+    },
+    "kit_and_number_in_fit_together": {
+     "n": 127,
+     "top1": 63
+    },
+    "kit_present_number_in_fit": {
+     "n": 148,
+     "top1": 63
+    },
+    "kit_present_number_not_with_kit": {
+     "n": 34,
+     "top1": 0
+    },
+    "number_absent_from_fit": {
+     "n": 59,
+     "top1": 0
+    },
+    "number_in_fit": {
+     "n": 265,
+     "top1": 77
+    }
+   }
+  }
+ ],
+ "notice": "Development evidence only. The matches used to evaluate these readers belong to the release the original classifier was fitted on, and five-frame accuracy was markedly lower when the kit or the number was absent from fitting. No independent validation on newly authorised matches has been run. Pipeline crops are not the SoccerNet person crops used in research. Treat every prediction as advisory."
+}
