@@ -193,6 +193,13 @@ class DegenerateAndInvalidInput(unittest.TestCase):
         self.assertIsNone(reason)
         self.assertAlmostEqual(value[0], 95.0, places=1)
 
+    def test_a_consistently_mislabelled_set_is_not_detectable_and_the_report_says_so(self):
+        mirrored = [[L - x, y] for x, y in CORNERS]
+        c = cal.fit_calibration(to_pixels(CORNERS), mirrored)
+        self.assertIn("not all", cal.assess(c)["pairing_note"])
+        err, _ = errors(c, truth_points())
+        self.assertGreater(err.mean(), 10.0)
+
     def test_sensitivity_is_reported(self):
         s = cal.assess(fit_clean(LANDMARKS))["sensitivity"]
         self.assertGreater(s["median_m_per_px"], 0)

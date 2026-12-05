@@ -24,6 +24,10 @@ STATEMENT = ("Errors on the fitted points measure how consistent the clicked poi
              "They do not establish physical accuracy, which needs ground-truth points that were not used in the fit.")
 
 
+PAIRING_NOTE = ("Geometry can reveal some incorrectly paired points (orientation conflicts, residuals under redundancy), but not all: "
+                "a mislabelled set that is still mutually consistent, such as a mirrored or consistently shifted labelling, fits perfectly.")
+
+
 class CalibrationError(ValueError):
     def __init__(self, code, message):
         super().__init__(f"{code}: {message}")
@@ -305,7 +309,7 @@ def assess(cal):
         grade = "marginal"
     else:
         grade = "inconsistent"
-    return dict(consistency_grade=grade, physical_accuracy_established=False, statement=STATEMENT, method=cal.method,
+    return dict(consistency_grade=grade, physical_accuracy_established=False, statement=STATEMENT, pairing_note=PAIRING_NOTE, method=cal.method,
                 points=n, inliers=int(cal.inliers.sum()), fitted_residuals=dict(pitch_m=_stats(in_m), image_px=_stats(in_px),
                                                                                per_point_pitch_m=in_m.tolist()),
                 leave_one_out_m=loo, sensitivity=sens, pitch_coverage_fraction=coverage, warnings=warnings)
