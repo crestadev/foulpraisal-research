@@ -6,3 +6,4 @@
 /scripts/replay_motion_tracking.py text eol=lf
 /scripts/replay_jersey.py text eol=lf
 /scripts/replay_detection.py text eol=lf
+/results/jersey-independent-001/*.json text eol=lf

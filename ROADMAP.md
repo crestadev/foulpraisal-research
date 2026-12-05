@@ -2,6 +2,8 @@
 
 ## Sports video research programme
 
+**5 December 2026.** The first independent jersey study is complete. Five frames substantially reduced CPU service time. The sampled matches did not establish the two-point accuracy margin, and decision coverage fell below the registered floor. The confidence stop missed its latency target. Game 8 remains available for development. The next evaluation needs additional held-out matches after the operating point is frozen. [Paired results and limitations](experiments/jersey-independent-001/results.md)
+
 | Stage | Status on 4 December 2026 | Evidence or completion condition |
 |---|---|---|
 | Recover existing experiments | Completed for detection validation, given-box motion tracking, known-number jersey voting and cached foul decisions | [Detection](docs/detection-audit.md) · [Tracking](experiments/motion-control-002.md) · [Jersey](docs/jersey-audit.md) · [Foul recognition](experiments/validation-replay-001.md) |

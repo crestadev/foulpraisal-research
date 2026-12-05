@@ -1,0 +1,66 @@
+{
+  "compared_with_full": {
+    "early5": {
+      "argmax_differences": 0,
+      "frames": 618,
+      "max_absolute_class_probability_difference": 1.8030405044555664e-06
+    },
+    "five": {
+      "argmax_differences": 0,
+      "frames": 640,
+      "max_absolute_class_probability_difference": 8.940696716308594e-07
+    },
+    "one": {
+      "argmax_differences": 0,
+      "frames": 128,
+      "max_absolute_class_probability_difference": 1.430511474609375e-06
+    },
+    "prefix5": {
+      "argmax_differences": 0,
+      "frames": 640,
+      "max_absolute_class_probability_difference": 1.8030405044555664e-06
+    }
+  },
+  "distinct_numbers_in_fitting_tracks": 43,
+  "first_pass_panel_latency_ratios": {
+    "early5_over_prefix5": 1.0308204619624608,
+    "five_over_full": 0.010624693645363755
+  },
+  "first_pass_panel_size": 24,
+  "known_tracks_by_number_exposure": {
+    "seen_number": {
+      "five_correct": 9,
+      "full_correct": 10,
+      "known_tracks": 80
+    },
+    "unseen_number": {
+      "five_correct": 0,
+      "full_correct": 0,
+      "known_tracks": 0
+    }
+  },
+  "registered_result_sha256": "cc686814862c331bd2aeca5276c3213ece522a23138192768e508e5ce4a3f3f2",
+  "scope": "Supplementary numerical check and descriptive historical label coverage",
+  "session_coverage": [
+    {
+      "repeat": 0,
+      "requests": 640,
+      "session": 1
+    },
+    {
+      "repeat": 1,
+      "requests": 68,
+      "session": 1
+    },
+    {
+      "repeat": 1,
+      "requests": 52,
+      "session": 2
+    },
+    {
+      "repeat": 2,
+      "requests": 120,
+      "session": 2
+    }
+  ]
+}

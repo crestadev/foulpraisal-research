@@ -9,10 +9,10 @@ Foulpraisal Research studies how reliably football video systems detect objects,
 | Detection | Replayed the frozen four-class YOLO26s on 38 validation images and 905 boxes. Overall mAP50–95 was 0.599. [Detection audit](docs/detection-audit.md) | Match-disjoint small-object recall and downstream detection losses. |
 | Tracking | Audited 733,002 anonymous boxes. A fresh motion-only control on 57 sequences reached 72.67% HOTA and 78.91% IDF1. [Motion control](experiments/motion-control-002.md) | Matched appearance comparisons and end-to-end performance with detector errors. |
 | Player re-identification | Recovered the OSNet checkpoint and found all three source games on both sides of the default sequence split. Historical appearance sweeps are documented. [Tracking and ReID audit](docs/tracking-reid-audit.md) | Independent retrieval and tracking on unseen games. |
-| Jersey recognition | Recovered full-vote results and all 11 historical error identities. Five sampled crops gave 141/153 correct decisions, all crops gave 142/153. [Jersey audit](docs/jersey-audit.md) | Cost, coverage and accuracy on unseen matches including unreadable numbers. |
+| Jersey recognition | On two unseen matches with unreadable numbers, five uniform frames scored 21.03% accuracy in 48.7 ms and full tracklets scored 20.98% in 3,354 ms. Five-frame coverage was 70.30%. [Independent study](experiments/jersey-independent-001/results.md) · [Earlier recovery](docs/jersey-audit.md) | Readable-number coverage, development-only calibration and validation across additional matches. |
 | Foul recognition | Verified the accepted 411-incident V7c replay, uncertainty and class-specific errors. [Validation analysis](experiments/validation-analysis-001.md) | Same-incident VARS scores await authorized videos and annotations. |
 
-The next scientific milestone is a frozen jersey frame-budget comparison with unknown-number coverage on independent matches. [Research priorities](docs/research-priorities.md) · [Literature matrix](docs/literature-matrix.md) · [Roadmap](ROADMAP.md)
+The next jersey milestone is to diagnose missed readable numbers on the reserved development match and freeze any revised decision rule before a fresh evaluation. [Registered study](experiments/jersey-independent-001/protocol.md) · [Research priorities](docs/research-priorities.md) · [Literature matrix](docs/literature-matrix.md) · [Roadmap](ROADMAP.md)
 
 ## Multi-view foul recognition
 
