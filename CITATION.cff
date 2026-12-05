@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: "Shrestha"
     given-names: "Dev"
-repository-code: "https://github.com/crestadev/foulprasial-research"
+repository-code: "https://github.com/crestadev/foulpraisal-research"
 abstract: >-
   Experimental protocols, reports and analysis code for studies of football video understanding:
   detection, multi-object tracking, player re-identification, jersey number recognition and

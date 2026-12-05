@@ -1,6 +1,6 @@
 # Development-only jersey failure diagnosis
 
-The frozen evidence for the previous independent study is commit `9e2a982b716f3cc1fde36f51ef2ff41282d6be84`. The new analysis uses only the 321 known-number and 75 unreadable player/goalkeeper tracklets from source game 8. The 19 eligible sequences are SNMOT-132 through SNMOT-150. Input linkage and crop hashes are checked against the pinned jersey release and original source metadata. The prior registered criteria continue to apply to the prior study. [Independent checkpoint](https://github.com/crestadev/foulprasial-research/commit/9e2a982b716f3cc1fde36f51ef2ff41282d6be84)
+The frozen evidence for the previous independent study is commit `9e2a982b716f3cc1fde36f51ef2ff41282d6be84`. The new analysis uses only the 321 known-number and 75 unreadable player/goalkeeper tracklets from source game 8. The 19 eligible sequences are SNMOT-132 through SNMOT-150. Input linkage and crop hashes are checked against the pinned jersey release and original source metadata. The prior registered criteria continue to apply to the prior study. [Independent checkpoint](https://github.com/crestadev/foulpraisal-research/commit/9e2a982b716f3cc1fde36f51ef2ff41282d6be84)
 
 Cache the original epoch-15 EfficientNet-B0's complete 100 FP32 logits, frame IDs, original dimensions, normalized-image grayscale intensity spread and Laplacian energy. Softmax recovers all class probabilities. Index zero is an invalid number, `-1` is explicit unreadable, and a missing system answer is abstention. No backbone fitting is part of this investigation.
 

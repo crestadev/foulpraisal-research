@@ -1,6 +1,6 @@
 # Foulpraisal Research
 
-Foulpraisal Research studies how reliably computer vision systems can follow players through football broadcast video and interpret what they do. It covers five connected problems: detecting players and the ball, tracking them, re-identifying them after they leave view, reading their shirt numbers, and judging fouls from several camera angles. Each is evaluated under a limited computing budget and on matches the model was not fitted on, since a system that only works on familiar footage is of little use.
+Foulpraisal Research studies how reliably computer vision systems can follow players through football broadcast video and interpret what they do. It covers five connected problems: detecting players and the ball, tracking them, re-identifying them after they leave view, reading their shirt numbers, and judging fouls from several camera angles. Each is studied with attention to computing cost and to whether results hold on matches the model was not fitted on. For several streams, such as detection, tracking and foul recognition, that match independence is not yet verified, and the sections below say so.
 
 The project began as a reconstruction of an earlier football analysis application. Much of the early work therefore consisted of recovering models, checking how they had been evaluated and replacing weak evaluations with controlled ones. That history explains the emphasis here on provenance, registered protocols and results that did not meet their criteria.
 
@@ -63,7 +63,7 @@ Independent validation of the jersey readers on newly authorised matches is the 
 
 ## Reproducibility
 
-Experimental protocols and reports are in [experiments](experiments), aggregate results and figures in [results](results), and the scripts that produced them in [scripts](scripts). Audits of the recovered code and assets are in [docs](docs), together with a [literature matrix](docs/literature-matrix.md) that records the related work behind each study. Each completed study has a registered protocol written before fitting and a report that keeps failed criteria visible.
+Experimental protocols and reports are in [experiments](experiments), aggregate results and figures in [results](results), and the scripts that produced them in [scripts](scripts). Audits of the recovered code and assets are in [docs](docs), together with a [literature matrix](docs/literature-matrix.md) that records the related work behind each study. The recovery, replay and audit work in the early streams was not preregistered. The jersey studies that followed each have a protocol committed before the relevant fitting or scoring, and a report that keeps failed criteria visible. Only the baseline study scored matches outside the original release, and the refit comparisons are development evidence.
 
 The repository needs Python 3.12. The CPU wheels used for the audits and analyses can be installed as follows. The jersey refits used PyTorch 2.7.0 and torchvision 0.22.0 built for CUDA 12.8.
 

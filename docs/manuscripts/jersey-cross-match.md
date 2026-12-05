@@ -2,7 +2,7 @@
 
 **Preliminary research draft · Foulpraisal Research · 5 December 2026**
 
-The experimental record closes at `989fbfa`. The three-model comparison is development evidence. The earlier independent baseline study tested a different, frozen reader. [Evidence checkpoint](https://github.com/crestadev/foulprasial-research/commit/989fbfa2eb5c5627166f67abb87c3faecc7e1490)
+The experimental record closes at `989fbfa`. The three-model comparison is development evidence. The earlier independent baseline study tested a different, frozen reader. [Evidence checkpoint](https://github.com/crestadev/foulpraisal-research/commit/989fbfa2eb5c5627166f67abb87c3faecc7e1490)
 
 ## Abstract
 

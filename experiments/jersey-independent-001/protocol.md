@@ -1,6 +1,6 @@
 # A prospective test of the cost of reading football jerseys
 
-**Registered 5 December 2026 before running the model on the new cohort.** This study asks whether five offline observations preserve full-tracklet number recognition within two percentage points, at useful coverage and lower measured service latency, on held-out football matches including unreadable jerseys. A second question asks whether confidence-based stopping helps when the first five consecutive observations are all that an online system may use. The unit is one supplied player or goalkeeper tracklet. [Frozen settings](protocol.json) · [Recovery checkpoint](https://github.com/crestadev/foulprasial-research/commit/e3882ba4698e55e839e115c8a44ff1b8351e2e9c)
+**Registered 5 December 2026 before running the model on the new cohort.** This study asks whether five offline observations preserve full-tracklet number recognition within two percentage points, at useful coverage and lower measured service latency, on held-out football matches including unreadable jerseys. A second question asks whether confidence-based stopping helps when the first five consecutive observations are all that an online system may use. The unit is one supplied player or goalkeeper tracklet. [Frozen settings](protocol.json) · [Recovery checkpoint](https://github.com/crestadev/foulpraisal-research/commit/e3882ba4698e55e839e115c8a44ff1b8351e2e9c)
 
 ### Cohort and exposure
 
