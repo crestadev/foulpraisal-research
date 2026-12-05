@@ -1,0 +1,375 @@
+"""Staged headless pipeline with disk-backed intermediate records.
+
+Pass 1 decodes frame by frame (one frame in memory) and writes raw/frames.jsonl: detections, tracks, camera estimate. Pass 2 optionally
+decodes again to read jerseys from the registered frame positions. Analytics then read the raw records, not the video, so a camera
+segment can be recalibrated later with `reanalyse` without re-running any model. Memory grows with tracked boxes, not with frames.
+"""
+from __future__ import annotations
+
+import json
+import os
+import platform
+import time
+from array import array
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from ..jersey import inference as jr
+from . import calibration as cal
+from . import export
+from . import movement as mv
+from . import report as rp
+from . import stages as st
+from .camera import CameraConfig, CameraMotion, CameraTracker
+
+SCHEMA = "foulpraisal-lab-output/1"
+PEOPLE = ("player", "goalkeeper")
+
+
+@dataclass
+class PipelineConfig:
+    player_conf: float = 0.40       # detector confidence settings of the original application, not jersey thresholds
+    referee_conf: float = 0.40
+    ball_conf: float = 0.12
+    colour_every: int = 10
+    colour_max: int = 12
+    jersey_arms: tuple = (1, 5, 25)
+    jersey_full: bool = False
+    jersey_batch: int = 64
+    annotate: bool = True
+    constant_fps: float | None = None
+    pitch: tuple = (105.0, 68.0)
+    movement: mv.MovementConfig = field(default_factory=mv.MovementConfig)
+    camera: CameraConfig = field(default_factory=CameraConfig)
+
+
+def peak_memory_mb():
+    if os.name != "nt":
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [(n, ctypes.c_size_t) for n in (
+            "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+            "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+    c = Counters()
+    c.cb = ctypes.sizeof(c)
+    kernel, psapi = ctypes.windll.kernel32, ctypes.windll.psapi
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    psapi.GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(c), c.cb)
+    return c.PeakWorkingSetSize / 2 ** 20
+
+
+def _num(v, digits=4):
+    return None if v is None or not np.isfinite(v) else round(float(v), digits)
+
+
+class Timer:
+    def __init__(self):
+        self.seconds, self.calls = Counter(), Counter()
+
+    def __call__(self, name):
+        timer = self
+
+        class Ctx:
+            def __enter__(self):
+                self.t = time.perf_counter()
+
+            def __exit__(self, *exc):
+                timer.seconds[name] += time.perf_counter() - self.t
+                timer.calls[name] += 1
+        return Ctx()
+
+
+# ---------------------------------------------------------------- pass 1
+def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer):
+    cap = cv2.VideoCapture(str(video))
+    associator = st.ByteTrackAssociator(timeline.fps)
+    camera = CameraTracker(config.camera)
+    votes, colours, seen = defaultdict(Counter), defaultdict(list), Counter()
+    width = height = None
+    index = 0
+    with (raw_dir / "frames.jsonl").open("w", encoding="utf-8") as out:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            if index >= timeline.n:
+                raise ValueError("The video has more frames than its timeline")
+            height, width = frame.shape[:2]
+            with timer("detect"):
+                d = detector.detect(frame, index)
+            ball, best = None, -1.0
+            for b, s, c in zip(d.xyxy, d.conf, d.cls):
+                if c == st.BALL and s >= config.ball_conf and s > best:
+                    best, ball = float(s), dict(xyxy=[round(float(v), 1) for v in b], conf=round(float(s), 4))
+            keep = [i for i, (s, c) in enumerate(zip(d.conf, d.cls))
+                    if (c in (st.PLAYER, st.GOALKEEPER) and s >= config.player_conf) or (c == st.REFEREE and s >= config.referee_conf)]
+            h_xyxy, h_conf = d.xyxy[keep], d.conf[keep]
+            with timer("appearance"):
+                feats = embedder.embed(frame, h_xyxy) if keep else None
+            with timer("track"):
+                outputs = associator.update(h_xyxy, h_conf, feats, frame.shape)
+            records = []
+            for o in outputs:
+                j = max(range(len(keep)), key=lambda k: st.iou(o["xyxy"], h_xyxy[k])) if keep else None
+                cls = st.CLASS_NAMES[int(d.cls[keep[j]])] if j is not None else "player"
+                votes[o["track_id"]][cls] += 1
+                if cls == "player":
+                    seen[o["track_id"]] += 1
+                    if seen[o["track_id"]] % config.colour_every == 1 and len(colours[o["track_id"]]) < config.colour_max:
+                        with timer("colour"):
+                            c = st.torso_colour(frame, o["xyxy"])
+                        if c is not None:
+                            colours[o["track_id"]].append(c.tolist())
+                records.append(dict(track_id=o["track_id"], frame_class=cls, conf=_num(h_conf[j]) if j is not None else None,
+                                    iou=_num(st.iou(o["xyxy"], h_xyxy[j])) if j is not None else None,
+                                    xyxy=[round(v, 1) for v in o["xyxy"]], appearance_cosine=_num(o["appearance_cosine"])))
+            with timer("camera"):
+                cam = camera.update(frame, [r["xyxy"] for r in records])
+            out.write(json.dumps(dict(
+                frame=index, t=round(float(timeline.t[index]), 6), width=width, height=height,
+                camera=dict(offset=[_num(v, 3) for v in cam["offset"]], state=cam["state"], event=cam["event"], segment=int(cam["segment"]),
+                            confidence=_num(cam["confidence"], 3), inliers=int(cam["inliers"]), uncertainty_px=_num(cam["uncertainty"], 3)),
+                detections=[dict(cls=st.CLASS_NAMES[int(c)], conf=round(float(s), 4), xyxy=[round(float(v), 1) for v in b])
+                            for b, s, c in zip(d.xyxy, d.conf, d.cls)], tracks=records, ball=ball), allow_nan=False) + "\n")
+            index += 1
+    cap.release()
+    if index != timeline.n:
+        raise ValueError(f"Decoded {index} frames but the timeline has {timeline.n}")
+    motion = camera.finish()
+    classes = {}
+    for tid, v in votes.items():
+        classes[tid] = "referee" if v["referee"] > v["player"] + v["goalkeeper"] else ("goalkeeper" if v["goalkeeper"] > v["player"] else "player")
+    teams = st.assign_teams(colours, classes)
+    for tid, t in teams.items():
+        t.update(cls=classes[tid], colour_samples=len(colours.get(tid, [])))
+    (raw_dir / "teams.json").write_text(json.dumps({str(k): v for k, v in teams.items()}, indent=1, allow_nan=False))
+    (raw_dir / "camera_segments.json").write_text(json.dumps(motion.segments, indent=1))
+    return dict(frames=index, width=width, height=height, tracks=len(classes))
+
+
+# ---------------------------------------------------------------- raw records
+@dataclass
+class Raw:
+    n: int
+    width: int
+    height: int
+    camera: CameraMotion
+    tracks: dict
+    ball_frames: list
+    ball_centres: list
+
+
+def load_raw(raw_dir):
+    raw_dir = Path(raw_dir)
+    teams = json.loads((raw_dir / "teams.json").read_text())
+    segments = json.loads((raw_dir / "camera_segments.json").read_text())
+    tracks = {int(k): dict(cls=v["cls"], team=v["team"], team_status=v["status"], frames=array("l"), boxes=array("f"), conf=array("f"))
+              for k, v in teams.items()}
+    offsets, states, events, segs, conf, inl, unc = [], [], [], [], [], [], []
+    ball_frames, ball_centres, width, height = [], [], 0, 0
+    with (raw_dir / "frames.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            width, height, c = r["width"], r["height"], r["camera"]
+            offsets.append([np.nan if v is None else v for v in c["offset"]])
+            states.append(c["state"]); events.append(c["event"]); segs.append(c["segment"]); conf.append(c["confidence"] or 0.0)
+            inl.append(c["inliers"]); unc.append(np.nan if c["uncertainty_px"] is None else c["uncertainty_px"])
+            for t in r["tracks"]:
+                tr = tracks[t["track_id"]]
+                tr["frames"].append(r["frame"])
+                tr["boxes"].extend(t["xyxy"])
+                tr["conf"].append(t["conf"] if t["conf"] is not None else float("nan"))
+            if r["ball"]:
+                x1, y1, x2, y2 = r["ball"]["xyxy"]
+                ball_frames.append(r["frame"]); ball_centres.append([(x1 + x2) / 2, (y1 + y2) / 2])
+    motion = CameraMotion(np.array(offsets, float).reshape(-1, 2), states, events, np.array(segs, int), np.array(conf), np.array(inl),
+                          np.array(unc, float), segments)
+    return Raw(len(states), width, height, motion, tracks, ball_frames, ball_centres)
+
+
+# ---------------------------------------------------------------- pass 2
+def read_jerseys(video, raw, reader, config, timer):
+    """Offline, registered frame positions over each complete tracklet. Predictions are advisory and never touch track identifiers."""
+    people = {tid: t for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
+    needed, rows, sums, counts = defaultdict(list), defaultdict(dict), {}, Counter()
+    positions = {}
+    keep_positions = {}
+    for tid, t in people.items():
+        n = len(t["frames"])
+        positions[tid] = {int(a): jr.positions_for(n, int(a)) for a in config.jersey_arms}
+        keep_positions[tid] = {p for v in positions[tid].values() for p in v}
+        wanted = set(range(n)) if config.jersey_full else keep_positions[tid]
+        for p in wanted:
+            needed[t["frames"][p]].append((tid, p))
+        if config.jersey_full:
+            sums[tid] = np.zeros(reader.model.numbers)
+    pending, missing = [], Counter()
+
+    def flush():
+        if not pending:
+            return
+        with timer("jersey"):
+            logits = reader.model.number_logits([c for _, _, c in pending], config.jersey_batch, bgr=True)
+        for (tid, p, _), row in zip(pending, logits):
+            if p in keep_positions[tid]:
+                rows[tid][p] = row
+            if config.jersey_full:
+                e = np.exp(row.astype(np.float64) - row.max())
+                sums[tid] += e / e.sum(); counts[tid] += 1
+        pending.clear()
+
+    cap = cv2.VideoCapture(str(video))
+    index = 0
+    while needed and index <= max(needed):
+        ok, frame = cap.read()
+        if not ok:
+            break
+        for tid, p in needed.get(index, ()):
+            x1, y1, x2, y2 = (int(round(v)) for v in people[tid]["boxes"][4 * p:4 * p + 4])
+            crop = frame[max(0, y1):min(frame.shape[0], y2), max(0, x1):min(frame.shape[1], x2)]
+            if crop.shape[0] < 2 or crop.shape[1] < 2:
+                missing[tid] += 1
+                continue
+            pending.append((tid, p, crop.copy()))
+        if len(pending) >= config.jersey_batch:
+            flush()
+        index += 1
+    flush()
+    cap.release()
+    out = {}
+    for tid, t in people.items():
+        per_arm = {}
+        for arm, pos in positions[tid].items():
+            have = [p for p in pos if p in rows[tid]]
+            if not have:
+                per_arm[str(arm)] = dict(status="unavailable", reason="no_valid_crop")
+                continue
+            res = reader.result_from_logits(np.stack([rows[tid][p] for p in have]), have, len(t["frames"]), arm, "offline_registered")
+            d = res.to_dict()
+            d["crops_missing"] = len(pos) - len(have)
+            per_arm[str(arm)] = {k: v for k, v in d.items() if k not in ("model", "notice", "published_evidence")}
+        if config.jersey_full and counts[tid]:
+            res = reader.result_from_logits(None, list(range(counts[tid])), len(t["frames"]), "full", "offline_full", probabilities=sums[tid] / counts[tid])
+            d = res.to_dict()
+            per_arm["full"] = {k: v for k, v in d.items() if k not in ("model", "notice", "published_evidence")}
+        out[str(tid)] = dict(frames=len(t["frames"]), class_=t["cls"], arms=per_arm)
+    return dict(model=reader.model.description(), mode="offline_registered", notice=jr.GENERALIZATION_NOTICE,
+                published_evidence=jr.published_evidence(reader.model.spec), thresholds=dict(low=reader.low, high=reader.high),
+                advisory=True, overwrites_track_id=False, tracks=out)
+
+
+# ---------------------------------------------------------------- analytics
+def build_calibrations(payloads):
+    """payloads: {segment: payload}. Invalid ones are excluded, with the reason recorded, and that segment stays uncalibrated."""
+    cals, info = {}, {}
+    for seg, payload in (payloads or {}).items():
+        try:
+            c = cal.calibration_from_payload(payload)
+            cals[int(seg)] = c
+            info[str(seg)] = dict(status="calibrated", assessment=cal.assess(c), calibration=c.to_dict())
+        except cal.CalibrationError as e:
+            info[str(seg)] = dict(status="invalid", code=e.code, message=str(e))
+        except (KeyError, TypeError, ValueError, IndexError) as e:
+            info[str(seg)] = dict(status="invalid", code="bad_payload", message=str(e))
+    return cals, info
+
+
+def _foot_points(boxes):
+    b = np.asarray(boxes, dtype=np.float32).reshape(-1, 4)
+    return np.column_stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]]).astype(float)
+
+
+def analyse_raw(raw, timeline, payloads, config, jersey=None):
+    cals, info = build_calibrations(payloads)
+    tracks = {tid: dict(team=t["team"], frames=np.asarray(t["frames"], dtype=np.int64), foot_px=_foot_points(t["boxes"]))
+              for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
+    ball = dict(frames=np.array(raw.ball_frames, int), centre_px=np.array(raw.ball_centres, float).reshape(-1, 2)) if raw.ball_frames else None
+    pitch = (next(iter(cals.values())).pitch.length, next(iter(cals.values())).pitch.width) if cals else config.pitch
+    samples = {}
+    report = rp.analyse_match(timeline, tracks, raw.camera, cals, ball, config.movement, pitch=pitch, samples_out=samples)
+    report["calibration"] = dict(mode="calibrated" if cals else "uncalibrated", segments=info,
+                                 note="A calibration describes the first frame of its segment. Uncalibrated segments report null physical measurements.")
+    if jersey:
+        arm = "5"
+        for pid, row in report["players"].items():
+            j = jersey["tracks"].get(pid)
+            r = (j or {}).get("arms", {}).get(arm)
+            row["jersey_advisory"] = None if not r else {k: r.get(k) for k in ("status", "number", "candidate_number", "confidence", "frame_budget", "mode")}
+        report["jersey"] = dict(model=jersey["model"], mode=jersey["mode"], thresholds=jersey["thresholds"], notice=jersey["notice"],
+                                advisory=True, overwrites_track_id=False, tracks=len(jersey["tracks"]))
+    else:
+        report["jersey"] = dict(status="not_run")
+    return report, samples
+
+
+def reanalyse(out_dir, payloads, config=PipelineConfig(), timeline=None):
+    """Recompute every statistic and export from the saved raw records with new per-segment calibrations. No model is run."""
+    out = Path(out_dir)
+    raw = load_raw(out / "raw")
+    manifest = json.loads((out / "manifest.json").read_text()) if (out / "manifest.json").exists() else {}
+    t = np.array(manifest["timeline"]["t"]) if manifest.get("timeline") else None
+    timeline = timeline or (mv.Timeline.from_timestamps(t) if t is not None else mv.Timeline.from_fps(config.constant_fps, raw.n))
+    jersey = json.loads((out / "raw" / "jersey.json").read_text()) if (out / "raw" / "jersey.json").exists() else None
+    report, samples = analyse_raw(raw, timeline, payloads, config, jersey)
+    export.write_all(out, report, raw, samples, jersey)
+    return report
+
+
+# ---------------------------------------------------------------- driver
+def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), jersey_reader=None, calibrations=None, timeline=None):
+    started, timer = time.perf_counter(), Timer()
+    out = Path(out_dir)
+    raw_dir = out / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    with timer("timeline"):
+        if timeline is None:
+            if config.constant_fps:
+                timeline = mv.Timeline.from_fps(config.constant_fps, int(cv2.VideoCapture(str(video)).get(cv2.CAP_PROP_FRAME_COUNT)))
+            else:
+                timeline = mv.video_timeline(video)
+    with timer("pass1"):
+        summary = detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer)
+    raw = load_raw(raw_dir)
+    jersey = None
+    if jersey_reader is not None:
+        with timer("pass2_jersey"):
+            jersey = read_jerseys(video, raw, jersey_reader, config, timer)
+        (raw_dir / "jersey.json").write_text(json.dumps(jersey, indent=1, allow_nan=False, default=float))
+    with timer("analytics"):
+        report, samples = analyse_raw(raw, timeline, calibrations, config, jersey)
+    with timer("export"):
+        export.write_all(out, report, raw, samples, jersey)
+    if config.annotate:
+        with timer("annotated_video"):
+            export.annotated_video(video, out, raw, timeline, jersey, report)
+    gpu = None
+    try:
+        import torch
+        gpu = torch.cuda.max_memory_allocated() / 2 ** 20 if torch.cuda.is_available() else None
+    except ImportError:
+        pass
+    frames = max(summary["frames"], 1)
+    manifest = dict(
+        schema=SCHEMA, input=dict(sha256=jr.sha256(video), frames=summary["frames"], width=summary["width"], height=summary["height"]),
+        timeline=dict(fps=timeline.fps, irregular=timeline.irregular, warnings=list(timeline.warnings), t=[round(float(v), 6) for v in timeline.t]),
+        stages=dict(detector=detector.provenance, appearance=embedder.provenance,
+                    tracker=st.ByteTrackAssociator.__name__, camera="translation-only compensation (service.pipeline.camera)",
+                    calibration=report["calibration"]["mode"], jersey=jersey["model"] if jersey else None),
+        processing=dict(total_seconds=round(time.perf_counter() - started, 3), seconds={k: round(v, 3) for k, v in timer.seconds.items()},
+                        ms_per_frame={k: round(1000 * v / frames, 3) for k, v in timer.seconds.items() if k in ("detect", "appearance", "track", "camera", "colour")},
+                        peak_process_memory_mb=round(peak_memory_mb(), 1), peak_gpu_allocated_mb=None if gpu is None else round(gpu, 1),
+                        python=platform.python_version(), frames_resident_at_once=2),
+        config=dict(player_conf=config.player_conf, referee_conf=config.referee_conf, ball_conf=config.ball_conf, jersey_arms=list(config.jersey_arms),
+                    jersey_full=config.jersey_full, movement=config.movement.__dict__, camera=config.camera.__dict__))
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1, allow_nan=False, default=float))
+    export.write_manifest_hashes(out)
+    return dict(manifest=manifest, report=report)

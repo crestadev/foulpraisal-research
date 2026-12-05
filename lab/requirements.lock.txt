@@ -19,6 +19,7 @@ httpcore2==2.18.0
 httpx2==2.18.0
 huggingface_hub==2.6.0
 idna==3.21
+imageio-ffmpeg==0.8.2
 Jinja2==3.1.6
 joblib==1.6.0
 kiwisolver==1.5.1
