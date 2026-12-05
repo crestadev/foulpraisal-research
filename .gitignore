@@ -39,3 +39,8 @@ lab/**/*.csv
 .DS_Store
 Thumbs.db
 events.out.tfevents.*
+
+.tools/
+lab/frontend/node_modules/
+lab/frontend/dist/
+lab/frontend/.vite/
