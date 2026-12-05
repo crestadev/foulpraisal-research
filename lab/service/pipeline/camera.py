@@ -131,15 +131,12 @@ def _measure(a_gray, a_boxes, gray, boxes, cfg):
     return out
 
 
-def estimate_camera_motion(frames, exclude_boxes=None, config=CameraConfig()):
-    """frames: iterable of BGR or gray images. exclude_boxes: optional per-frame lists of (x1, y1, x2, y2) player boxes."""
+def _motion_generator(config):
+    """Push-driven: send (frame, boxes) pairs and receive the latest per-frame record; send None to finish."""
     cfg = config
     offsets, states, events, segs, conf, inl_n, unc = [], [], [], [], [], [], []
     segments = []
     anchor, gap, prev_hist, r_max = None, 0, None, None
-
-    def boxes_at(t):
-        return exclude_boxes[t] if exclude_boxes is not None and t < len(exclude_boxes) else None
 
     def start(t, gray, boxes, event):
         nonlocal anchor, gap
@@ -155,14 +152,20 @@ def estimate_camera_motion(frames, exclude_boxes=None, config=CameraConfig()):
         offsets.append([np.nan, np.nan]); states.append(state); events.append(None); conf.append(0.0); inl_n.append(n); unc.append(np.nan)
         segs.append(seg_id)
 
-    for t, frame in enumerate(frames):
+    t = -1
+    while True:
+        item = yield (None if not states else dict(offset=offsets[-1], state=states[-1], event=events[-1], segment=segs[-1],
+                                                   confidence=conf[-1], inliers=inl_n[-1], uncertainty=unc[-1]))
+        if item is None:
+            break
+        frame, boxes = item
+        t += 1
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
         if r_max is None:
             r_max = 0.5 * float(np.hypot(*gray.shape[::-1]))
         hist = _hist(gray)
         hist_distance = 0.0 if prev_hist is None else float(cv2.compareHist(prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA))
         prev_hist = hist
-        boxes = boxes_at(t)
         textured = (lambda f: f is not None and len(f) >= cfg.min_features)(_features(gray, boxes, cfg))
         seg_id = segments[-1]["id"] if segments else -1
         if anchor is None:
@@ -212,3 +215,29 @@ def estimate_camera_motion(frames, exclude_boxes=None, config=CameraConfig()):
         segments[-1]["end"] = len(states) - 1
     return CameraMotion(np.array(offsets, float).reshape(-1, 2), states, events, np.array(segs, int), np.array(conf), np.array(inl_n),
                         np.array(unc, float), segments)
+
+
+class CameraTracker:
+    """Frame-by-frame camera estimation with bounded state: only the anchor frame and the per-frame scalars are kept."""
+
+    def __init__(self, config=CameraConfig()):
+        self._generator = _motion_generator(config)
+        next(self._generator)
+
+    def update(self, frame, boxes=None):
+        """Returns the record of this frame: offset, state, event, segment, confidence, inliers, uncertainty."""
+        return self._generator.send((frame, boxes))
+
+    def finish(self):
+        try:
+            self._generator.send(None)
+        except StopIteration as done:
+            return done.value
+
+
+def estimate_camera_motion(frames, exclude_boxes=None, config=CameraConfig()):
+    """frames: iterable of BGR or gray images. exclude_boxes: optional per-frame lists of (x1, y1, x2, y2) player boxes."""
+    tracker = CameraTracker(config)
+    for t, frame in enumerate(frames):
+        tracker.update(frame, exclude_boxes[t] if exclude_boxes is not None and t < len(exclude_boxes) else None)
+    return tracker.finish()

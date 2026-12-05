@@ -36,7 +36,7 @@ def _round(v, k=2):
 
 
 def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.MovementConfig(), pitch=(105.0, 68.0), speed_sample_s=0.5,
-                  cell_size=2.0):
+                  cell_size=2.0, samples_out=None):
     """tracks: {id: dict(team, frames, foot_px)}. ball: dict(frames, centre_px) or None. calibrations: {segment_id: Calibration}."""
     n, length, width = timeline.n, *pitch
     per = {}
@@ -45,6 +45,8 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
         frames = np.asarray(tr["frames"], int)
         xy, reason = mv.project_samples(frames, tr["foot_px"], camera, calibrations, cfg.include_extrapolated)
         res = mv.analyse_track(timeline.t[frames], xy, cfg)
+        if samples_out is not None:
+            samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, speed_kmh=res["speed_kmh"])
         miss = Counter(r for r in reason if r) + Counter(res["missing"])
         full = np.full((n, 2), np.nan)
         full[frames] = xy
