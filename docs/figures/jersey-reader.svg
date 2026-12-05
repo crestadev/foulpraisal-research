@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="870" height="310" viewBox="0 0 870 310" role="img" aria-labelledby="title desc">
+  <title id="title">The five-frame jersey reader</title>
+  <desc id="desc">Five rank-uniform player crops pass separately through EfficientNet-B0. The whole-number head scores 100 classes. The digit head combines tens and units into number probabilities. Each reader averages its frame probabilities before ranking numbers or applying the study's decision rule. The two digit recipes use the same inference path.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#41606c"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="868" height="308" rx="12" fill="#fafcfc" stroke="#cad7d9"/>
+  <g fill="none" stroke="#41606c" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)">
+    <path d="M192 57 H239"/>
+    <path d="M465 57 H512"/>
+    <path d="M643 90 V107 H211 V127"/>
+    <path d="M643 90 V127"/>
+    <path d="M211 194 V214 H360 V232"/>
+    <path d="M643 194 V214 H360 V232"/>
+    <path d="M486 264 H539"/>
+  </g>
+  <g stroke="#b1c2c7" fill="#ffffff">
+    <rect x="24" y="25" width="168" height="65" rx="6"/>
+    <rect x="241" y="25" width="224" height="65" rx="6"/>
+    <rect x="514" y="25" width="258" height="65" rx="6" fill="#e5f1ef" stroke="#668c87"/>
+    <rect x="57" y="129" width="308" height="65" rx="6"/>
+    <rect x="490" y="129" width="306" height="65" rx="6"/>
+    <rect x="234" y="234" width="252" height="59" rx="6" fill="#e5f1ef" stroke="#668c87"/>
+    <rect x="541" y="234" width="295" height="59" rx="6"/>
+  </g>
+  <g font-family="system-ui, sans-serif" text-anchor="middle" fill="#153642">
+    <g font-size="18" font-weight="650">
+      <text x="108" y="53">Player tracklet</text>
+      <text x="353" y="53">Sample and resize</text>
+      <text x="643" y="53">EfficientNet-B0</text>
+      <text x="211" y="156">Whole-number head</text>
+      <text x="643" y="156">Digit head</text>
+      <text x="360" y="258">Temporal mean</text>
+      <text x="688" y="258">Tracklet decision</text>
+    </g>
+    <g font-size="14" fill="#3d5862">
+      <text x="108" y="74">Ordered RGB crops</text>
+      <text x="353" y="74">Up to five uniform frames</text>
+      <text x="643" y="74">Encode each crop separately</text>
+      <text x="211" y="178">100 output scores</text>
+      <text x="643" y="178">Joint scores from tens and units</text>
+      <text x="360" y="279">Average class probabilities</text>
+      <text x="688" y="279">Rank or apply the fixed thresholds</text>
+    </g>
+  </g>
+</svg>
