@@ -17,4 +17,11 @@ runs/
 *.mp4
 *.mkv
 *.avi
+*.sqlite
+*.zip
+*.tmp
+*.log
+.vscode/
+.DS_Store
+Thumbs.db
 events.out.tfevents.*

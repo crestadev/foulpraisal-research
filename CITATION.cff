@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite it using the metadata below."
+title: "Foulpraisal Research: robust and resource-efficient computer vision for player tracking, identity preservation and action recognition in sports videos"
+type: software
+authors:
+  - family-names: "Shrestha"
+    given-names: "Dev"
+repository-code: "https://github.com/crestadev/foulprasial-research"
+abstract: >-
+  Experimental protocols, reports and analysis code for studies of football video understanding:
+  detection, multi-object tracking, player re-identification, jersey number recognition and
+  multi-view foul recognition, with an emphasis on match-disjoint evaluation and computational cost.
+keywords:
+  - computer vision
+  - football
+  - jersey number recognition
+  - multi-object tracking
+  - distribution shift

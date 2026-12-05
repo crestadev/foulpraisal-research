@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 import unittest
 
 from scripts.build_jersey_cohort import PROTOCOL, order, public_hash, resolve

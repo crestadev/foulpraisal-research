@@ -6,7 +6,7 @@ These are within-game estimates from one match. Games 7 and 11 were not read, sc
 
 ### What was analyzed
 
-The capture covers the full source-verified game 8 roster: 19 sequences, 396 player and goalkeeper tracklets (321 known, 75 labeled unreadable) and 164,363 crops. Each crop has the classifier's 100 FP32 logits, its native size and two static image measurements. All 396 track transactions passed the roster, checkpoint, crop-hash and count checks before scoring. Game 8 is a census, so the counts below are unweighted. The capture, scoring and rule code are unchanged from handoff commit `0bb666d`, which predates the completed capture and this scoring. The figure script was run as found. The label-exposure readback was added after the scores were read and is marked supplementary.
+The capture covers the full source-verified game 8 roster: 19 sequences, 396 player and goalkeeper tracklets (321 known, 75 labeled unreadable) and 164,363 crops. Each crop has the classifier's 100 FP32 logits, its native size and two static image measurements. All 396 track transactions passed the roster, checkpoint, crop-hash and count checks before scoring. Game 8 is a census, so the counts below are unweighted. The capture, scoring and rule code are unchanged from commit `0bb666d`, which predates the completed capture and this scoring. The figure script was run as found. The label-exposure readback was added after the scores were read and is marked supplementary.
 
 Tracklets of one player in one match are not independent observations. The 321 known tracks carry 33 distinct numbers. Per-number and per-stratum counts therefore describe a small number of players and the kits of one match.
 

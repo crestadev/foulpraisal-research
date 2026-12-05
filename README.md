@@ -1,47 +1,78 @@
 # Foulpraisal Research
 
-A research portfolio on identifying players, following them across frames and interpreting incidents in football video. Each study records which matches a model encountered, what counted as a correct answer, and where measurement began and ended.
+Foulpraisal Research studies how reliably computer vision systems can follow players through football broadcast video and interpret what they do. It covers five connected problems: detecting players and the ball, tracking them, re-identifying them after they leave view, reading their shirt numbers, and judging fouls from several camera angles. Each is evaluated under a limited computing budget and on matches the model was not fitted on, since a system that only works on familiar footage is of little use.
 
-## Flagship study · Football jersey number recognition
+The project began as a reconstruction of an earlier football analysis application. Much of the early work therefore consisted of recovering models, checking how they had been evaluated and replacing weak evaluations with controlled ones. That history explains the emphasis here on provenance, registered protocols and results that did not meet their criteria.
 
-**Beyond Within-Match Accuracy** asks whether a reader that recognizes players' numbers in one fixture can do the same in another. On the same-match holdouts, three fitting recipes read about 95% of known jerseys. On 950 tracklets from held-out development matches, the whole-number head read 152, the digit head 172 and the colour-augmented digit head 178. The last six additional readings comprised 61 gains and 55 losses. [Preliminary manuscript](docs/manuscripts/jersey-cross-match.md) · [Three-model report](experiments/jersey-colour-001/results.md)
+## Research streams
 
-![Five-frame jersey number accuracy for the three models, by held-out development match and by kit and number exposure.](results/jersey-colour-001/comparison.png)
-
-| Study | Finding | Record |
+| Stream | What has been established | What is open |
 |---|---|---|
-| Independent historical baseline · games 7 and 11 | Five uniform frames reduced median crop-to-decision time from 3,354 to 48.7 ms. Decision coverage was 70.30% and the two-point accuracy non-inferiority criterion was missed. | [Accuracy, timing and uncertainty](experiments/jersey-independent-001/results.md) |
-| Failure diagnosis · reserved game 8 | The frozen reader ranked 120/321 known numbers first. Its decision thresholds suppressed 58 of those correct candidates. | [Calibration, errors and blinded crop review](experiments/jersey-game8-diagnosis-001/results.md) |
-| Matched model comparison · games 4, 6 and 9 | Stronger colour augmentation read 66/475 unfamiliar-kit tracks with fitted numbers, below the registered 75. All models scored 0/181 on unseen numbers. | [Whole-number refits](experiments/jersey-lomo-001/results.md) · [Digit head](experiments/jersey-digit-001/results.md) · [Colour augmentation](experiments/jersey-colour-001/results.md) |
-| Prospective research | Independent validation of the three recipes awaits fresh authorized matches. The checkpoint selection and scoring rules are frozen. A minimal seed study is planned. | [External validation protocol](experiments/jersey-external-001/protocol.md) · [Seed plan](experiments/jersey-seeds-001/plan.md) |
+| Object detection | A recovered four-class YOLO26s scored 0.599 mAP50–95 on 38 validation images with 905 boxes. Whether those images come from matches outside the fitting data is unverified. [Audit](docs/detection-audit.md) | Small-object recall, and how detector errors propagate to tracking. |
+| Multi-object tracking | A motion-only ByteTrack control on the supplied boxes of 57 sequences reached 72.67% HOTA, 78.91% IDF1 and 2,100 identity switches. The supplied boxes match the ground truth. [Experiment](experiments/motion-control-002.md) | Controlled comparisons of motion, colour and learned appearance, and tracking from detector output. |
+| Player re-identification | The OSNet checkpoint was recovered. All three source games appear on both sides of the historical train and test split, so the earlier appearance comparisons cannot be read as match-independent. [Audit](docs/tracking-reid-audit.md) | A match-disjoint reproduction of the appearance comparisons. |
+| Jersey number recognition | The most developed stream, described below. | Validation on newly authorised matches. |
+| Multi-view foul recognition | The recovered four-head V7c ensemble scored a balanced accuracy of 66.94% and an ROC-AUC of 0.7093 on 411 validation incidents, after a historical dtype error was found and corrected. No-foul recall was 20 of 34. [Analysis](experiments/validation-analysis-001.md) | A paired comparison with VARS on the same 411 incidents, which needs authorised video and annotations. [Protocol](docs/vars-protocol.md) |
 
-<details>
-<summary>How the five-frame reader works</summary>
+The streams are evaluated separately. Their intended relationship is shown below, but no joint evaluation of detection, tracking and identity has been run.
 
-![Player crops go through uniform sampling, EfficientNet-B0 and a whole-number or digit head. Frame probabilities are averaged before a tracklet decision.](docs/figures/jersey-reader.svg)
-
-The digit variants share an inference path. Their colour transforms differ during fitting. The comparison scores number rank on known tracks. The historical baseline also scores explicit unreadable decisions and abstentions.
-
-</details>
-
-## Five research streams
-
-| Stream | Completed evidence | Open question |
-|---|---|---|
-| Object detection | A frozen four-class YOLO26s scored 0.599 mAP50–95 on 38 validation images with 905 boxes. [Detection audit](docs/detection-audit.md) | How does small-object recall transfer to verified unseen matches? |
-| Multi-object tracking | A motion-only control using supplied boxes reached 72.67% HOTA and 78.91% IDF1 across 57 sequences. [Tracking experiment](experiments/motion-control-002.md) | How much identity accuracy is lost with detector errors? |
-| Player re-identification | The OSNet audit found all three source games on both sides of the historical sequence split. [ReID provenance](docs/tracking-reid-audit.md) | How well does appearance preserve identity on independently sourced matches? |
-| Jersey recognition | Completed the independent baseline, development diagnosis and three-model comparison. [Manuscript](docs/manuscripts/jersey-cross-match.md) | Do the exposure effects persist across fresh matches and fitting seeds? |
-| Multi-view foul recognition | The frozen V7c replay covered 411 incidents. Balanced accuracy was 66.94%, with 20/34 no-foul incidents recognized. [Replay analysis](experiments/validation-analysis-001.md) | Does VARS change the paired outcomes on those same 411 IDs? Authorized footage and annotations are pending. [Paired protocol](docs/vars-protocol.md) |
-
-## Reproducibility and access
-
-The repository contains [experimental protocols and reports](experiments), [public aggregates and figures](results) and [evaluation scripts](scripts). Licensed images, weights and private prediction files remain on the research workstation. The roadmap records completed and planned studies across the five streams. [Roadmap](ROADMAP.md) · [Literature matrix](docs/literature-matrix.md) · [Research priorities](docs/research-priorities.md)
-
-Check the external protocol against the published checkpoint hashes and study records from a clean checkout, using Python's standard library.
-
-```sh
-python -m unittest discover -s tests -p "test_jersey_external_protocol.py" -v
+```mermaid
+flowchart LR
+    V[Broadcast video] --> D[Detection]
+    D --> T[Tracking]
+    T --> R[Re-identification]
+    T --> J[Jersey number recognition]
+    R --> I[Player identity]
+    J --> I
+    V --> F[Multi-view foul recognition]
 ```
 
-With the existing Python 3.12 research environment, run `python -m unittest discover -s tests -v` for the full suite. The sealed foul-replay verifier additionally needs the private archive. [Pinned dependencies](requirements.txt) · [Recovery inventory](docs/recovery.json) · [Reference preservation](docs/reference-preservation.md) · [Dtype regression](docs/replay-dtype.md) · [Incident uncertainty](docs/validation_uncertainty.md)
+## Jersey number recognition
+
+The central question is whether a model that reads shirt numbers well in one match can do so in another. A jersey reader here takes cropped tracklets of a player, samples up to five frames, scores each with an EfficientNet-B0 and averages the probabilities into one decision.
+
+<img src="docs/figures/jersey-reader.svg" alt="Player crops pass through uniform frame sampling, an EfficientNet-B0 backbone and a whole-number or digit head. Frame probabilities are averaged into one tracklet decision." width="760">
+
+The first study tested the recovered reader on two held-out matches. Five frames cut median crop-to-decision time on a CPU from 3,354 ms to 48.7 ms, but accuracy and coverage fell short of the registered criteria. [Report](experiments/jersey-independent-001/results.md) A diagnosis on a reserved third match showed why. The correct number was ranked first on 120 of 321 readable tracklets, so the decision thresholds were not the main problem. They did suppress 58 correct candidates, and confidence separated unreadable tracklets from misread ones only weakly. [Report](experiments/jersey-game8-diagnosis-001/results.md)
+
+The next step was to refit the historical recipe three times from ImageNet weights, each time holding out one of the three matches in the original training release, and then to change one component at a time.
+
+![Five-frame top-1 accuracy of three jersey readers by held-out match and by exposure of the kit and number in fitting.](results/jersey-colour-001/comparison.png)
+
+All three readers identified about 95% of tracklets from a match they had been fitted on and 16–19% of tracklets from a held-out match. Replacing the 100-way output with separate tens and units predictions raised held-out accuracy from 152 to 172 of 950 tracklets, short of the registered five-point improvement. Stronger colour augmentation raised it to 178 and read 66 of 475 tracklets in an unseen kit against a registered target of 75. The paired gain was 61 tracklets against 55 losses. None of the readers ranked an absent number first on any of 181 opportunities. Accuracy depended heavily on whether the same kit and number had been seen together in fitting. [Whole-number refits](experiments/jersey-lomo-001/results.md) · [Digit head](experiments/jersey-digit-001/results.md) · [Colour augmentation](experiments/jersey-colour-001/results.md)
+
+These three matches belong to the release the original classifier was fitted on, so this is development evidence, not independent validation. A frozen protocol for the independent test fixes the checkpoints, decision rules and paired endpoints before any new match is scored. [Protocol](experiments/jersey-external-001/protocol.md)
+
+## Manuscript
+
+A preliminary manuscript, *Beyond Within-Match Accuracy*, brings the baseline study, the diagnosis and the three-model comparison together. It is a working draft and has not been peer reviewed. [Read the manuscript](docs/manuscripts/jersey-cross-match.md)
+
+## Computational efficiency
+
+Reading fewer frames is the main saving found so far. Five uniform frames needed 640 JPEG reads in place of 62,983 for the 128 tracklets of the independent study, which is where the 3,354 ms to 48.7 ms reduction comes from. A serial confidence stop that ended reading early saved only 3.1% of median time against a 20% target. Of the refits, the digit head has 102,480 fewer parameters than the whole-number head, but fitting took 88.7 minutes against 64.7 on one laptop GPU. Because the runs shared a machine, that difference should not be attributed to the method. Inference latency of the refits has not been measured.
+
+![Weighted accuracy, coverage and unreadable recall of the historical reader beside its measured service time for one, five and all frames.](results/jersey-independent-001/accuracy-and-latency.png)
+
+## Limitations
+
+The refit comparisons use three matches, six squads and one fitting seed per recipe, and tracklets from the same player are correlated. They are reported as counts without intervals. Kit exposure was assessed by eye on sampled crops, and its overlap with player identity cannot be separated here. Every jersey experiment starts from supplied crops, so errors from upstream detection and tracking are not included. The detection validation images have no verified match grouping. The VARS comparison is blocked on video access. Source footage, model weights and per-tracklet predictions are licensed or private and are not published. The repository has no licence file yet.
+
+## Next steps
+
+Independent validation of the jersey readers on newly authorised matches is the main outstanding test. A small repetition of the colour comparison with different seeds would show how much of its six-reading gain is training noise. [Seed plan](experiments/jersey-seeds-001/plan.md) After those, the roadmap lists a learned readability output, appearance comparisons for tracking on match-disjoint data, and the paired VARS evaluation. [Roadmap](ROADMAP.md)
+
+## Reproducibility
+
+Experimental protocols and reports are in [experiments](experiments), aggregate results and figures in [results](results), and the scripts that produced them in [scripts](scripts). Audits of the recovered code and assets are in [docs](docs), together with a [literature matrix](docs/literature-matrix.md) that records the related work behind each study. Each completed study has a registered protocol written before fitting and a report that keeps failed criteria visible.
+
+The repository needs Python 3.12. The CPU wheels used for the audits and analyses can be installed as follows. The jersey refits used PyTorch 2.7.0 and torchvision 0.22.0 built for CUDA 12.8.
+
+```sh
+python -m pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
+
+Most tests run from a clean checkout. The checks that verify sealed predictions and tracklet-level results need the private archive and source data. [Recovery inventory](docs/recovery.json) · [Reference preservation](docs/reference-preservation.md)
+
+The upstream application is [Foulpraisal](https://github.com/crestadev/Foulpraisal). Citation details are in [CITATION.cff](CITATION.cff).

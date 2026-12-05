@@ -1,5 +1,5 @@
-# Direct dependencies for the CPU validation replay, analysis and VARS adapter.
-# See README for installing the CPU-specific PyTorch wheels first.
+# Direct dependencies for the replay, analysis and jersey scripts.
+# Install the CPU PyTorch wheels first (see README). The jersey refits used the CUDA 12.8 builds of the same versions.
 torch==2.7.0
 torchvision==0.22.0
 numpy==2.3.5
