@@ -168,6 +168,15 @@ class JerseyLeaveOneMatchOut(unittest.TestCase):
             self.assertTrue(all(name.startswith(game) for name in fold["held_out_squads"]))
         self.assertEqual(public["shared_crop_digests"], {"4/6": 0, "4/9": 0, "6/9": 0})
 
+    def test_summary_refuses_incomplete_epoch_logs_and_pools_counts(self):
+        from scripts.summarize_jersey_lomo import add, check_log, rate
+        self.assertEqual(len(check_log([dict(epoch=e) for e in range(1, 16)], 15)), 15)
+        for bad in ([dict(epoch=e) for e in range(1, 15)], [dict(epoch=e) for e in (2, 1) + tuple(range(3, 16))]):
+            with self.assertRaises(ValueError):
+                check_log(bad, 15)
+        total = add(add({}, dict(n=3, top1=1)), dict(n=5, top1=2))
+        self.assertEqual((total, rate(total), rate(dict(n=0, top1=0))), (dict(n=8, top1=3), .375, None))
+
     def test_fitting_transform_keeps_the_historical_order(self):
         try:
             from scripts.train_jersey_lomo import transforms_for
