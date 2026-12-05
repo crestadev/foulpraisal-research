@@ -110,18 +110,36 @@ def batches(pool, samples, transform, size):
             yield pending.result()
 
 
-def build_model(init, dropout, seed):
+def build_model(init, dropout, seed, head="number"):
     import torch
     from torchvision import models
     model = models.efficientnet_b0(weights=None)
     if init:
         model.load_state_dict(torch.load(init, map_location="cpu", weights_only=True), strict=True)
     torch.manual_seed(seed)
-    model.classifier = torch.nn.Sequential(torch.nn.Dropout(dropout), torch.nn.Linear(1280, 100))
+    model.classifier = torch.nn.Sequential(torch.nn.Dropout(dropout), torch.nn.Linear(1280, 20 if head == "digits" else 100))
     return model.to(memory_format=torch.channels_last)
 
 
-def train_step(model, optimizer, criterion, x, y, device):
+def to_numbers(out, head):
+    """Whole-number log-probabilities over 100 slots. The digit head scores number 10*tens+units, tens 0 meaning none."""
+    if head == "number":
+        return out
+    p = out.float()
+    joint = (p[:, :10].log_softmax(1)[:, :, None] + p[:, 10:].log_softmax(1)[:, None, :]).reshape(len(p), 100).clone()
+    joint[:, 0] = -30.
+    return joint
+
+
+def make_loss(head, smoothing):
+    import torch
+    ce = torch.nn.CrossEntropyLoss(label_smoothing=smoothing)
+    if head == "number":
+        return ce
+    return lambda out, y: ce(out[:, :10].float(), y // 10) + ce(out[:, 10:].float(), y % 10)
+
+
+def train_step(model, optimizer, criterion, x, y, device, head="number"):
     import torch
     x = x.to(device).contiguous(memory_format=torch.channels_last)
     y = y.to(device)
@@ -131,10 +149,10 @@ def train_step(model, optimizer, criterion, x, y, device):
         loss = criterion(logits, y)
     loss.backward()
     optimizer.step()
-    return float(loss), int((logits.argmax(dim=1) == y).sum())
+    return float(loss), int((to_numbers(logits, head).argmax(dim=1) == y).sum())
 
 
-def score(model, pool, frames, transform, device, batch):
+def score(model, pool, frames, transform, device, batch, head="number"):
     """Logits for every stored frame of every tracklet."""
     import torch
     samples = [(raw, 0) for key in frames for raw in frames[key]]
@@ -144,7 +162,7 @@ def score(model, pool, frames, transform, device, batch):
         for x, _ in batches(pool, samples, transform, batch):
             x = x.to(device).contiguous(memory_format=torch.channels_last)
             with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
-                out.append(model(x).float().cpu().numpy())
+                out.append(to_numbers(model(x), head).float().cpu().numpy())
     logits = np.concatenate(out)
     bounds = np.cumsum([0] + [len(v) for v in frames.values()])
     return {key: logits[a:b] for key, a, b in zip(frames, bounds, bounds[1:])}
@@ -346,10 +364,13 @@ def summarize(scores, by_id, fold_rows, kits):
 
 def fit(args):
     import torch
-    cfg = json.loads(lomo.PROTOCOL.read_text())
+    cfg = json.loads(args.protocol.read_text())
     public = json.loads(lomo.PROVENANCE.read_text())
     rows, crops = source(args)
-    if (public_hash(rows) != public["roster_sha256"] or public_hash(cfg) != public["protocol_sha256"]
+    parent = json.loads(lomo.PROTOCOL.read_text())
+    registered = public_hash(cfg) == public["protocol_sha256"] or (
+        public_hash(parent) == public["protocol_sha256"] and lomo.derived_from_parent(cfg, parent))
+    if (public_hash(rows) != public["roster_sha256"] or not registered
             or sha(args.init) != cfg["initialization"]["sha256"]):
         raise ValueError("Roster, protocol or initialization differs from the registered study")
     t, e = cfg["training"], cfg["evaluation"]
@@ -377,8 +398,9 @@ def fit(args):
     labels = [label for _, label in samples]
     size = list(cfg["model"]["input_size"])
     score_transform = transforms_for(False, size)
-    model = build_model(args.init, cfg["model"]["dropout"], t["head_seed"]).to(device)
-    criterion = torch.nn.CrossEntropyLoss(label_smoothing=t["label_smoothing"])
+    head = cfg["model"].get("head", "number")
+    model = build_model(args.init, cfg["model"]["dropout"], t["head_seed"], head).to(device)
+    criterion = make_loss(head, t["label_smoothing"])
     optimizer = torch.optim.AdamW(model.parameters(), lr=t["learning_rate"], weight_decay=t["weight_decay"])
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=t["cosine_epochs"])
     state, log = run/"state.pt", []
@@ -404,7 +426,7 @@ def fit(args):
             model.train()
             start, loss_sum, hits = time.perf_counter(), 0., 0
             for x, y in loader:
-                loss, correct = train_step(model, optimizer, criterion, x, y, device)
+                loss, correct = train_step(model, optimizer, criterion, x, y, device, head)
                 loss_sum += loss*len(y)
                 hits += correct
             seconds = time.perf_counter()-start
@@ -413,7 +435,7 @@ def fit(args):
             scheduler.step()
             start = time.perf_counter()
             for name in ("inner", "held_out"):
-                counts = lomo.rank_counts(score(model, pool, five[name], score_transform, device, e["batch"]), by_id, 5, 5)
+                counts = lomo.rank_counts(score(model, pool, five[name], score_transform, device, e["batch"], head), by_id, 5, 5)
                 row[f"{name}_five_frame_top1"] = counts["top1"]/counts["n"]
             row["score_seconds"] = time.perf_counter()-start
             log.append(row)
@@ -425,7 +447,7 @@ def fit(args):
             print(json.dumps(row), flush=True)
         del loader
         start = time.perf_counter()
-        scores = {name: score(model, pool, frames[name], score_transform, device, e["batch"])
+        scores = {name: score(model, pool, frames[name], score_transform, device, e["batch"], head)
                   for name in lomo.PARTITIONS}
         final_seconds = time.perf_counter()-start
     kept = [key for name in ("inner", "held_out") for key in fold[name]]
@@ -467,6 +489,7 @@ if __name__ == "__main__":
     p = sub.choices["fit"]
     for name in ("init", "run", "output"):
         p.add_argument(name, type=Path)
+    p.add_argument("--protocol", type=Path, default=lomo.PROTOCOL)
     p.add_argument("--fold", choices=lomo.GAMES, required=True)
     a = parser.parse_args()
     (pilot if a.op == "pilot" else fit)(a)

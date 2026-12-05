@@ -49,11 +49,8 @@ def verify(game, run, summary, cfg, rows_hash, protocol_hash):
     return sha(weights[-1])
 
 
-def strata(scores, by_id, fold, cfg):
-    fit = [by_id[k] for k in fold["fit"]]
-    known = [by_id[k] for k in fold["held_out"] if by_id[k]["label"] != -1]
-    seen = {r["id"]: lomo.exposure(r, fit, cfg["kits"]) for r in known}
-    groups = {
+def groups(seen):
+    return {
         "number_in_fit": lambda r: seen[r["id"]]["number_in_fit"],
         "number_absent_from_fit": lambda r: not seen[r["id"]]["number_in_fit"],
         "kit_absent_number_in_fit": lambda r: not seen[r["id"]]["kit_in_fit"] and seen[r["id"]]["number_in_fit"],
@@ -61,8 +58,18 @@ def strata(scores, by_id, fold, cfg):
         "kit_and_number_in_fit_together": lambda r: seen[r["id"]]["kit_number_in_fit"],
         "kit_present_number_not_with_kit": lambda r: seen[r["id"]]["kit_in_fit"] and not seen[r["id"]]["kit_number_in_fit"],
     }
+
+
+def exposure_groups(fold, by_id, cfg):
+    fit = [by_id[k] for k in fold["fit"]]
+    known = [by_id[k] for k in fold["held_out"] if by_id[k]["label"] != -1]
+    return known, groups({r["id"]: lomo.exposure(r, fit, cfg["kits"]) for r in known})
+
+
+def strata(scores, by_id, fold, cfg):
+    _, masks = exposure_groups(fold, by_id, cfg)
     return {name: {str(k): lomo.rank_counts(scores, by_id, k, ARMS[-1], keep) for k in ARMS}
-            for name, keep in groups.items()}
+            for name, keep in masks.items()}
 
 
 def load_scores(path, by_id, fold):
@@ -77,7 +84,7 @@ def load_scores(path, by_id, fold):
 
 
 def summarize(args):
-    cfg = json.loads(lomo.PROTOCOL.read_text())
+    cfg = json.loads(args.protocol.read_text())
     public = json.loads(lomo.PROVENANCE.read_text())
     rows, crops = lomo.link(args.index, args.tracking, args.manifest)
     lomo.assign_teams(rows)
@@ -139,4 +146,5 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("index", "tracking", "manifest", "run", "results"):
         p.add_argument(name, type=Path)
+    p.add_argument("--protocol", type=Path, default=lomo.PROTOCOL)
     summarize(p.parse_args())

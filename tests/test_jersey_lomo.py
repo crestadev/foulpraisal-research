@@ -177,6 +177,46 @@ class JerseyLeaveOneMatchOut(unittest.TestCase):
         total = add(add({}, dict(n=3, top1=1)), dict(n=5, top1=2))
         self.assertEqual((total, rate(total), rate(dict(n=0, top1=0))), (dict(n=8, top1=3), .375, None))
 
+    def test_digit_head_decodes_to_whole_numbers_and_derived_protocol_is_head_only(self):
+        try:
+            import torch
+            from scripts.train_jersey_lomo import make_loss, to_numbers as decode
+        except ImportError:
+            self.skipTest("torch is unavailable")
+        out = torch.full((3, 20), -9.)
+        out[0, 4], out[0, 10 + 7] = 9., 9.
+        out[1, 0], out[1, 10 + 5] = 9., 9.
+        out[2, 0], out[2, 10 + 0] = 9., 9.
+        joint = decode(out, "digits")
+        self.assertEqual(joint.argmax(1)[:2].tolist(), [47, 5])
+        self.assertLess(float(joint[2, 0]), -20)
+        self.assertNotEqual(int(joint[2].argmax()), 0)
+        self.assertTrue(torch.equal(decode(out, "number"), out))
+        loss = make_loss("digits", .1)
+        right = loss(out[:2], torch.tensor([47, 5]))
+        wrong = loss(out[:2], torch.tensor([74, 50]))
+        self.assertLess(float(right), float(wrong))
+        parent = json.loads(lomo.PROTOCOL.read_text())
+        child = json.loads(json.dumps(parent))
+        child.update(id="x", parent_protocol_sha256=public_hash(parent))
+        child["model"]["head"] = "digits"
+        self.assertTrue(lomo.derived_from_parent(child, parent))
+        child["training"]["learning_rate"] = .002
+        self.assertFalse(lomo.derived_from_parent(child, parent))
+        child["training"]["learning_rate"] = parent["training"]["learning_rate"]
+        child["parent_protocol_sha256"] = "0" * 64
+        self.assertFalse(lomo.derived_from_parent(child, parent))
+
+    def test_track_rank_matches_rank_counts_and_pairing_is_exhaustive(self):
+        from scripts.compare_jersey_heads import paired
+        logits = np.zeros((25, 100))
+        logits[:, 3] = 4
+        row = dict(label=3, frames=40)
+        self.assertEqual(lomo.track_rank(logits, row, 5, 25), 1)
+        self.assertEqual(lomo.track_rank(logits, dict(label=9, frames=40), 5, 25), 2)
+        p = paired([1, 1, 0, 0, 1], [1, 0, 1, 0, 0])
+        self.assertEqual(p, dict(n=5, whole_number=3, digits=2, both=1, digits_only=1, whole_number_only=2, neither=1))
+
     def test_fitting_transform_keeps_the_historical_order(self):
         try:
             from scripts.train_jersey_lomo import transforms_for

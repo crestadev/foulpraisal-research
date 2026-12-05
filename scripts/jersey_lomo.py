@@ -201,6 +201,24 @@ def exposure(row, fit, kits):
                 kit_number_in_fit=(kit, row["label"]) in seen)
 
 
+def track_rank(logits, row, arm, stored):
+    """Rank of the labeled number under mean probability over an arm nested in the stored frames."""
+    positions = uniform_indices(row["frames"], stored)
+    chosen = np.asarray(logits, dtype=np.float64)[[positions.index(i) for i in uniform_indices(row["frames"], arm)]]
+    p = np.exp(chosen - chosen.max(axis=1, keepdims=True))
+    q = (p/p.sum(axis=1, keepdims=True)).mean(axis=0)
+    return 1 + int((q > q[row["label"]]).sum())
+
+
+def derived_from_parent(cfg, parent):
+    """A protocol that differs from its registered parent only in identity fields and the output head."""
+    def core(c):
+        c = {k: v for k, v in c.items() if k not in ("id", "parent_protocol_sha256", "note", "registered_criteria")}
+        c["model"] = {k: v for k, v in c["model"].items() if k != "head"}
+        return c
+    return cfg.get("parent_protocol_sha256") == public_hash(parent) and core(cfg) == core(parent)
+
+
 def rank_counts(scores, by_id, arm, stored, keep=lambda row: True):
     """Top-k counts of the labeled number under mean probability over an arm nested in the stored frames."""
     counts = Counter(n=0, top1=0, top3=0, top5=0, top10=0)
@@ -208,11 +226,7 @@ def rank_counts(scores, by_id, arm, stored, keep=lambda row: True):
         row = by_id[key]
         if row["label"] == -1 or not keep(row):
             continue
-        positions = uniform_indices(row["frames"], stored)
-        chosen = np.asarray(logits, dtype=np.float64)[[positions.index(i) for i in uniform_indices(row["frames"], arm)]]
-        p = np.exp(chosen - chosen.max(axis=1, keepdims=True))
-        q = (p/p.sum(axis=1, keepdims=True)).mean(axis=0)
-        rank = 1 + int((q > q[row["label"]]).sum())
+        rank = track_rank(logits, row, arm, stored)
         counts.update(n=1, **{f"top{k}": int(rank <= k) for k in (1, 3, 5, 10)})
     return dict(counts)
 
