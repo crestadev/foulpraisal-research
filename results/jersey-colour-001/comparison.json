@@ -1,0 +1,909 @@
+{
+  "by_match": {
+    "4": {
+      "five_frame_top1": {
+        "both": 48,
+        "colour": 68,
+        "colour_only": 20,
+        "digits": 64,
+        "digits_only": 16,
+        "n": 296,
+        "neither": 212
+      }
+    },
+    "6": {
+      "five_frame_top1": {
+        "both": 10,
+        "colour": 33,
+        "colour_only": 23,
+        "digits": 31,
+        "digits_only": 21,
+        "n": 330,
+        "neither": 276
+      }
+    },
+    "9": {
+      "five_frame_top1": {
+        "both": 59,
+        "colour": 77,
+        "colour_only": 18,
+        "digits": 77,
+        "digits_only": 18,
+        "n": 324,
+        "neither": 229
+      }
+    }
+  },
+  "compared": [
+    "digits",
+    "colour"
+  ],
+  "parent": "jersey-lomo-001",
+  "pooled": {
+    "all": {
+      "1": {
+        "top1": {
+          "both": 83,
+          "colour": 127,
+          "colour_only": 44,
+          "digits": 136,
+          "digits_only": 53,
+          "n": 950,
+          "neither": 770
+        },
+        "top10": {
+          "both": 277,
+          "colour": 376,
+          "colour_only": 99,
+          "digits": 393,
+          "digits_only": 116,
+          "n": 950,
+          "neither": 458
+        },
+        "top3": {
+          "both": 146,
+          "colour": 203,
+          "colour_only": 57,
+          "digits": 220,
+          "digits_only": 74,
+          "n": 950,
+          "neither": 673
+        },
+        "top5": {
+          "both": 199,
+          "colour": 269,
+          "colour_only": 70,
+          "digits": 294,
+          "digits_only": 95,
+          "n": 950,
+          "neither": 586
+        }
+      },
+      "25": {
+        "top1": {
+          "both": 151,
+          "colour": 191,
+          "colour_only": 40,
+          "digits": 187,
+          "digits_only": 36,
+          "n": 950,
+          "neither": 723
+        },
+        "top10": {
+          "both": 442,
+          "colour": 507,
+          "colour_only": 65,
+          "digits": 535,
+          "digits_only": 93,
+          "n": 950,
+          "neither": 350
+        },
+        "top3": {
+          "both": 253,
+          "colour": 316,
+          "colour_only": 63,
+          "digits": 320,
+          "digits_only": 67,
+          "n": 950,
+          "neither": 567
+        },
+        "top5": {
+          "both": 337,
+          "colour": 406,
+          "colour_only": 69,
+          "digits": 420,
+          "digits_only": 83,
+          "n": 950,
+          "neither": 461
+        }
+      },
+      "5": {
+        "top1": {
+          "both": 117,
+          "colour": 178,
+          "colour_only": 61,
+          "digits": 172,
+          "digits_only": 55,
+          "n": 950,
+          "neither": 717
+        },
+        "top10": {
+          "both": 401,
+          "colour": 484,
+          "colour_only": 83,
+          "digits": 501,
+          "digits_only": 100,
+          "n": 950,
+          "neither": 366
+        },
+        "top3": {
+          "both": 226,
+          "colour": 298,
+          "colour_only": 72,
+          "digits": 307,
+          "digits_only": 81,
+          "n": 950,
+          "neither": 571
+        },
+        "top5": {
+          "both": 300,
+          "colour": 372,
+          "colour_only": 72,
+          "digits": 394,
+          "digits_only": 94,
+          "n": 950,
+          "neither": 484
+        }
+      }
+    },
+    "kit_absent_number_in_fit": {
+      "1": {
+        "top1": {
+          "both": 16,
+          "colour": 45,
+          "colour_only": 29,
+          "digits": 39,
+          "digits_only": 23,
+          "n": 475,
+          "neither": 407
+        },
+        "top10": {
+          "both": 127,
+          "colour": 188,
+          "colour_only": 61,
+          "digits": 189,
+          "digits_only": 62,
+          "n": 475,
+          "neither": 225
+        },
+        "top3": {
+          "both": 45,
+          "colour": 83,
+          "colour_only": 38,
+          "digits": 84,
+          "digits_only": 39,
+          "n": 475,
+          "neither": 353
+        },
+        "top5": {
+          "both": 80,
+          "colour": 130,
+          "colour_only": 50,
+          "digits": 129,
+          "digits_only": 49,
+          "n": 475,
+          "neither": 296
+        }
+      },
+      "25": {
+        "top1": {
+          "both": 32,
+          "colour": 65,
+          "colour_only": 33,
+          "digits": 54,
+          "digits_only": 22,
+          "n": 475,
+          "neither": 388
+        },
+        "top10": {
+          "both": 240,
+          "colour": 286,
+          "colour_only": 46,
+          "digits": 299,
+          "digits_only": 59,
+          "n": 475,
+          "neither": 130
+        },
+        "top3": {
+          "both": 97,
+          "colour": 156,
+          "colour_only": 59,
+          "digits": 147,
+          "digits_only": 50,
+          "n": 475,
+          "neither": 269
+        },
+        "top5": {
+          "both": 166,
+          "colour": 225,
+          "colour_only": 59,
+          "digits": 221,
+          "digits_only": 55,
+          "n": 475,
+          "neither": 195
+        }
+      },
+      "5": {
+        "top1": {
+          "both": 17,
+          "colour": 66,
+          "colour_only": 49,
+          "digits": 51,
+          "digits_only": 34,
+          "n": 475,
+          "neither": 375
+        },
+        "top10": {
+          "both": 204,
+          "colour": 265,
+          "colour_only": 61,
+          "digits": 262,
+          "digits_only": 58,
+          "n": 475,
+          "neither": 152
+        },
+        "top3": {
+          "both": 88,
+          "colour": 145,
+          "colour_only": 57,
+          "digits": 136,
+          "digits_only": 48,
+          "n": 475,
+          "neither": 282
+        },
+        "top5": {
+          "both": 137,
+          "colour": 196,
+          "colour_only": 59,
+          "digits": 195,
+          "digits_only": 58,
+          "n": 475,
+          "neither": 221
+        }
+      }
+    },
+    "kit_and_number_in_fit_together": {
+      "1": {
+        "top1": {
+          "both": 67,
+          "colour": 82,
+          "colour_only": 15,
+          "digits": 97,
+          "digits_only": 30,
+          "n": 223,
+          "neither": 111
+        },
+        "top10": {
+          "both": 133,
+          "colour": 154,
+          "colour_only": 21,
+          "digits": 162,
+          "digits_only": 29,
+          "n": 223,
+          "neither": 40
+        },
+        "top3": {
+          "both": 96,
+          "colour": 115,
+          "colour_only": 19,
+          "digits": 128,
+          "digits_only": 32,
+          "n": 223,
+          "neither": 76
+        },
+        "top5": {
+          "both": 112,
+          "colour": 126,
+          "colour_only": 14,
+          "digits": 147,
+          "digits_only": 35,
+          "n": 223,
+          "neither": 62
+        }
+      },
+      "25": {
+        "top1": {
+          "both": 119,
+          "colour": 126,
+          "colour_only": 7,
+          "digits": 133,
+          "digits_only": 14,
+          "n": 223,
+          "neither": 83
+        },
+        "top10": {
+          "both": 187,
+          "colour": 198,
+          "colour_only": 11,
+          "digits": 201,
+          "digits_only": 14,
+          "n": 223,
+          "neither": 11
+        },
+        "top3": {
+          "both": 156,
+          "colour": 160,
+          "colour_only": 4,
+          "digits": 169,
+          "digits_only": 13,
+          "n": 223,
+          "neither": 50
+        },
+        "top5": {
+          "both": 167,
+          "colour": 176,
+          "colour_only": 9,
+          "digits": 188,
+          "digits_only": 21,
+          "n": 223,
+          "neither": 26
+        }
+      },
+      "5": {
+        "top1": {
+          "both": 100,
+          "colour": 112,
+          "colour_only": 12,
+          "digits": 121,
+          "digits_only": 21,
+          "n": 223,
+          "neither": 90
+        },
+        "top10": {
+          "both": 178,
+          "colour": 190,
+          "colour_only": 12,
+          "digits": 200,
+          "digits_only": 22,
+          "n": 223,
+          "neither": 11
+        },
+        "top3": {
+          "both": 137,
+          "colour": 149,
+          "colour_only": 12,
+          "digits": 165,
+          "digits_only": 28,
+          "n": 223,
+          "neither": 46
+        },
+        "top5": {
+          "both": 159,
+          "colour": 167,
+          "colour_only": 8,
+          "digits": 188,
+          "digits_only": 29,
+          "n": 223,
+          "neither": 27
+        }
+      }
+    },
+    "kit_present_number_in_fit": {
+      "1": {
+        "top1": {
+          "both": 67,
+          "colour": 82,
+          "colour_only": 15,
+          "digits": 97,
+          "digits_only": 30,
+          "n": 294,
+          "neither": 182
+        },
+        "top10": {
+          "both": 136,
+          "colour": 161,
+          "colour_only": 25,
+          "digits": 175,
+          "digits_only": 39,
+          "n": 294,
+          "neither": 94
+        },
+        "top3": {
+          "both": 96,
+          "colour": 115,
+          "colour_only": 19,
+          "digits": 128,
+          "digits_only": 32,
+          "n": 294,
+          "neither": 147
+        },
+        "top5": {
+          "both": 112,
+          "colour": 127,
+          "colour_only": 15,
+          "digits": 151,
+          "digits_only": 39,
+          "n": 294,
+          "neither": 128
+        }
+      },
+      "25": {
+        "top1": {
+          "both": 119,
+          "colour": 126,
+          "colour_only": 7,
+          "digits": 133,
+          "digits_only": 14,
+          "n": 294,
+          "neither": 154
+        },
+        "top10": {
+          "both": 188,
+          "colour": 202,
+          "colour_only": 14,
+          "digits": 212,
+          "digits_only": 24,
+          "n": 294,
+          "neither": 68
+        },
+        "top3": {
+          "both": 156,
+          "colour": 160,
+          "colour_only": 4,
+          "digits": 169,
+          "digits_only": 13,
+          "n": 294,
+          "neither": 121
+        },
+        "top5": {
+          "both": 167,
+          "colour": 176,
+          "colour_only": 9,
+          "digits": 188,
+          "digits_only": 21,
+          "n": 294,
+          "neither": 97
+        }
+      },
+      "5": {
+        "top1": {
+          "both": 100,
+          "colour": 112,
+          "colour_only": 12,
+          "digits": 121,
+          "digits_only": 21,
+          "n": 294,
+          "neither": 161
+        },
+        "top10": {
+          "both": 180,
+          "colour": 196,
+          "colour_only": 16,
+          "digits": 213,
+          "digits_only": 33,
+          "n": 294,
+          "neither": 65
+        },
+        "top3": {
+          "both": 137,
+          "colour": 151,
+          "colour_only": 14,
+          "digits": 165,
+          "digits_only": 28,
+          "n": 294,
+          "neither": 115
+        },
+        "top5": {
+          "both": 159,
+          "colour": 169,
+          "colour_only": 10,
+          "digits": 188,
+          "digits_only": 29,
+          "n": 294,
+          "neither": 96
+        }
+      }
+    },
+    "kit_present_number_not_with_kit": {
+      "1": {
+        "top1": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 0,
+          "digits_only": 0,
+          "n": 85,
+          "neither": 85
+        },
+        "top10": {
+          "both": 6,
+          "colour": 13,
+          "colour_only": 7,
+          "digits": 17,
+          "digits_only": 11,
+          "n": 85,
+          "neither": 61
+        },
+        "top3": {
+          "both": 2,
+          "colour": 2,
+          "colour_only": 0,
+          "digits": 2,
+          "digits_only": 0,
+          "n": 85,
+          "neither": 83
+        },
+        "top5": {
+          "both": 2,
+          "colour": 3,
+          "colour_only": 1,
+          "digits": 6,
+          "digits_only": 4,
+          "n": 85,
+          "neither": 78
+        }
+      },
+      "25": {
+        "top1": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 0,
+          "digits_only": 0,
+          "n": 85,
+          "neither": 85
+        },
+        "top10": {
+          "both": 2,
+          "colour": 6,
+          "colour_only": 4,
+          "digits": 12,
+          "digits_only": 10,
+          "n": 85,
+          "neither": 69
+        },
+        "top3": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 1,
+          "digits_only": 1,
+          "n": 85,
+          "neither": 84
+        },
+        "top5": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 1,
+          "digits_only": 1,
+          "n": 85,
+          "neither": 84
+        }
+      },
+      "5": {
+        "top1": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 0,
+          "digits_only": 0,
+          "n": 85,
+          "neither": 85
+        },
+        "top10": {
+          "both": 4,
+          "colour": 9,
+          "colour_only": 5,
+          "digits": 15,
+          "digits_only": 11,
+          "n": 85,
+          "neither": 65
+        },
+        "top3": {
+          "both": 0,
+          "colour": 3,
+          "colour_only": 3,
+          "digits": 1,
+          "digits_only": 1,
+          "n": 85,
+          "neither": 81
+        },
+        "top5": {
+          "both": 0,
+          "colour": 3,
+          "colour_only": 3,
+          "digits": 1,
+          "digits_only": 1,
+          "n": 85,
+          "neither": 81
+        }
+      }
+    },
+    "number_absent_from_fit": {
+      "1": {
+        "top1": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 0,
+          "digits_only": 0,
+          "n": 181,
+          "neither": 181
+        },
+        "top10": {
+          "both": 14,
+          "colour": 27,
+          "colour_only": 13,
+          "digits": 29,
+          "digits_only": 15,
+          "n": 181,
+          "neither": 139
+        },
+        "top3": {
+          "both": 5,
+          "colour": 5,
+          "colour_only": 0,
+          "digits": 8,
+          "digits_only": 3,
+          "n": 181,
+          "neither": 173
+        },
+        "top5": {
+          "both": 7,
+          "colour": 12,
+          "colour_only": 5,
+          "digits": 14,
+          "digits_only": 7,
+          "n": 181,
+          "neither": 162
+        }
+      },
+      "25": {
+        "top1": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 0,
+          "digits_only": 0,
+          "n": 181,
+          "neither": 181
+        },
+        "top10": {
+          "both": 14,
+          "colour": 19,
+          "colour_only": 5,
+          "digits": 24,
+          "digits_only": 10,
+          "n": 181,
+          "neither": 152
+        },
+        "top3": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 4,
+          "digits_only": 4,
+          "n": 181,
+          "neither": 177
+        },
+        "top5": {
+          "both": 4,
+          "colour": 5,
+          "colour_only": 1,
+          "digits": 11,
+          "digits_only": 7,
+          "n": 181,
+          "neither": 169
+        }
+      },
+      "5": {
+        "top1": {
+          "both": 0,
+          "colour": 0,
+          "colour_only": 0,
+          "digits": 0,
+          "digits_only": 0,
+          "n": 181,
+          "neither": 181
+        },
+        "top10": {
+          "both": 17,
+          "colour": 23,
+          "colour_only": 6,
+          "digits": 26,
+          "digits_only": 9,
+          "n": 181,
+          "neither": 149
+        },
+        "top3": {
+          "both": 1,
+          "colour": 2,
+          "colour_only": 1,
+          "digits": 6,
+          "digits_only": 5,
+          "n": 181,
+          "neither": 174
+        },
+        "top5": {
+          "both": 4,
+          "colour": 7,
+          "colour_only": 3,
+          "digits": 11,
+          "digits_only": 7,
+          "n": 181,
+          "neither": 167
+        }
+      }
+    },
+    "number_in_fit": {
+      "1": {
+        "top1": {
+          "both": 83,
+          "colour": 127,
+          "colour_only": 44,
+          "digits": 136,
+          "digits_only": 53,
+          "n": 769,
+          "neither": 589
+        },
+        "top10": {
+          "both": 263,
+          "colour": 349,
+          "colour_only": 86,
+          "digits": 364,
+          "digits_only": 101,
+          "n": 769,
+          "neither": 319
+        },
+        "top3": {
+          "both": 141,
+          "colour": 198,
+          "colour_only": 57,
+          "digits": 212,
+          "digits_only": 71,
+          "n": 769,
+          "neither": 500
+        },
+        "top5": {
+          "both": 192,
+          "colour": 257,
+          "colour_only": 65,
+          "digits": 280,
+          "digits_only": 88,
+          "n": 769,
+          "neither": 424
+        }
+      },
+      "25": {
+        "top1": {
+          "both": 151,
+          "colour": 191,
+          "colour_only": 40,
+          "digits": 187,
+          "digits_only": 36,
+          "n": 769,
+          "neither": 542
+        },
+        "top10": {
+          "both": 428,
+          "colour": 488,
+          "colour_only": 60,
+          "digits": 511,
+          "digits_only": 83,
+          "n": 769,
+          "neither": 198
+        },
+        "top3": {
+          "both": 253,
+          "colour": 316,
+          "colour_only": 63,
+          "digits": 316,
+          "digits_only": 63,
+          "n": 769,
+          "neither": 390
+        },
+        "top5": {
+          "both": 333,
+          "colour": 401,
+          "colour_only": 68,
+          "digits": 409,
+          "digits_only": 76,
+          "n": 769,
+          "neither": 292
+        }
+      },
+      "5": {
+        "top1": {
+          "both": 117,
+          "colour": 178,
+          "colour_only": 61,
+          "digits": 172,
+          "digits_only": 55,
+          "n": 769,
+          "neither": 536
+        },
+        "top10": {
+          "both": 384,
+          "colour": 461,
+          "colour_only": 77,
+          "digits": 475,
+          "digits_only": 91,
+          "n": 769,
+          "neither": 217
+        },
+        "top3": {
+          "both": 225,
+          "colour": 296,
+          "colour_only": 71,
+          "digits": 301,
+          "digits_only": 76,
+          "n": 769,
+          "neither": 397
+        },
+        "top5": {
+          "both": 296,
+          "colour": 365,
+          "colour_only": 69,
+          "digits": 383,
+          "digits_only": 87,
+          "n": 769,
+          "neither": 317
+        }
+      }
+    }
+  },
+  "protocol_sha256": "848728b7c06c42890b098d17318ebd4459b9504847a80be37487277426622715",
+  "registered_criteria": {
+    "absent_number": {
+      "correct": 0,
+      "met": false,
+      "required_fraction": 0.1,
+      "tracklets": 181
+    },
+    "overall_guard": {
+      "floor_points": -2,
+      "met": true,
+      "pooled_difference_points": 0.631578947368421
+    },
+    "supported": false,
+    "unseen_kit": {
+      "by_match": {
+        "4": {
+          "both": 2,
+          "colour": 19,
+          "colour_only": 17,
+          "digits": 7,
+          "digits_only": 5,
+          "n": 106,
+          "neither": 82
+        },
+        "6": {
+          "both": 10,
+          "colour": 33,
+          "colour_only": 23,
+          "digits": 31,
+          "digits_only": 21,
+          "n": 252,
+          "neither": 198
+        },
+        "9": {
+          "both": 5,
+          "colour": 14,
+          "colour_only": 9,
+          "digits": 13,
+          "digits_only": 8,
+          "n": 117,
+          "neither": 95
+        }
+      },
+      "matches_with_more_gains_than_losses": 3,
+      "met": false,
+      "pooled_gain_points": 3.1578947368421053,
+      "required_matches": 2,
+      "required_points": 5
+    }
+  },
+  "scope": "Same folds, initialization, head, budget, sampling draws and frame budgets. Only the registered difference varies",
+  "study": "jersey-colour-001"
+}
