@@ -1,0 +1,68 @@
+{
+  "abstention": null,
+  "checkpoint": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d",
+  "development_roster_sha256": "b2c83075f8ce861b3981f7b1ca90474c03ed5a368a6e6cb5f3b610da143b5220",
+  "features": [
+    "pooled_max",
+    "normalized_entropy",
+    "mean_frame_max",
+    "winner_agreement",
+    "mean_log_native_area",
+    "mean_log_edge_energy"
+  ],
+  "fit": {
+    "confidence": {
+      "coef": [
+        -0.4533402876097439
+      ],
+      "intercept": -1.516083153349249,
+      "mean": [
+        0.4490215258510491
+      ],
+      "scale": [
+        0.1987894991845036
+      ],
+      "threshold": 0.19
+    },
+    "high": 0.35,
+    "low": 0.35,
+    "probe": {
+      "coef": [
+        -0.6542348876691538,
+        0.17883529211582472,
+        0.2183526143656779,
+        0.4435609571219447,
+        -0.6845776367489771,
+        -0.25341471611961164
+      ],
+      "intercept": -1.6868888049132091,
+      "mean": [
+        0.44902152585104893,
+        0.5264149720103342,
+        0.6020611898425917,
+        0.5848484848484855,
+        8.41812492233063,
+        -4.811641593883044
+      ],
+      "scale": [
+        0.19878949918450362,
+        0.144803843585928,
+        0.15111263720255372,
+        0.2321892455089762,
+        0.5492989192680054,
+        0.7509217075315902
+      ],
+      "threshold": 0.19
+    },
+    "temperature": 1.2382963088074657
+  },
+  "input": "five rank-uniform temporal observations; FP32 model; 100 unmasked probabilities",
+  "numeric_labels": [
+    1,
+    99
+  ],
+  "rule": "probe_readability",
+  "rules_source_sha256": "2101130cf25e7d20df8c6e09e56d34c8d27b8a9ad2e40424a98a2483552c652b",
+  "training": "SoccerNet game 8 only",
+  "unreadable": -1
+}

@@ -1,0 +1,34 @@
+{
+  "annotations_sha256": "c50b89ad6166449f8b0cdeb5161f9ad642319ff3f6f656a7dd92078835c411dc",
+  "by_track_label": {
+    "known": {
+      "none": 30,
+      "partial": 4,
+      "tracks": 12,
+      "tracks_with_transcription": 9,
+      "transcribed": 15,
+      "transcribed_tracks_correct_number_argmax": 5,
+      "transcriptions_matching_track_label": 15,
+      "uncertain": 11
+    },
+    "unreadable": {
+      "none": 30,
+      "partial": 1,
+      "tracks": 8,
+      "tracks_with_transcription": 0,
+      "uncertain": 9
+    }
+  },
+  "counts": {
+    "directional_smear": 15,
+    "none": 60,
+    "overlap": 11,
+    "partial": 5,
+    "transcribed": 15,
+    "truncation": 12,
+    "uncertain": 20
+  },
+  "frames": 100,
+  "key_sha256": "d9b64f76af052b7a9481b39eadd2db2b608ed0cfff8a7db8ead31c91cf297ae3",
+  "sample": 20
+}

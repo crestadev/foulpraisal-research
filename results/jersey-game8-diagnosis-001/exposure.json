@@ -1,0 +1,318 @@
+{
+  "by_number": [
+    {
+      "fitting_tracks": 67,
+      "five_correct": 0,
+      "five_wins": 7,
+      "game8_tracks": 0,
+      "label": 1
+    },
+    {
+      "fitting_tracks": 8,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 1,
+      "label": 2
+    },
+    {
+      "fitting_tracks": 36,
+      "five_correct": 0,
+      "five_wins": 1,
+      "game8_tracks": 2,
+      "label": 3
+    },
+    {
+      "fitting_tracks": 40,
+      "five_correct": 2,
+      "five_wins": 3,
+      "game8_tracks": 19,
+      "label": 4
+    },
+    {
+      "fitting_tracks": 26,
+      "five_correct": 0,
+      "five_wins": 2,
+      "game8_tracks": 13,
+      "label": 5
+    },
+    {
+      "fitting_tracks": 30,
+      "five_correct": 0,
+      "five_wins": 9,
+      "game8_tracks": 0,
+      "label": 6
+    },
+    {
+      "fitting_tracks": 16,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 15,
+      "label": 7
+    },
+    {
+      "fitting_tracks": 46,
+      "five_correct": 1,
+      "five_wins": 11,
+      "game8_tracks": 1,
+      "label": 8
+    },
+    {
+      "fitting_tracks": 64,
+      "five_correct": 17,
+      "five_wins": 26,
+      "game8_tracks": 17,
+      "label": 9
+    },
+    {
+      "fitting_tracks": 69,
+      "five_correct": 15,
+      "five_wins": 31,
+      "game8_tracks": 28,
+      "label": 10
+    },
+    {
+      "fitting_tracks": 17,
+      "five_correct": 5,
+      "five_wins": 27,
+      "game8_tracks": 12,
+      "label": 11
+    },
+    {
+      "fitting_tracks": 0,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 1,
+      "label": 12
+    },
+    {
+      "fitting_tracks": 58,
+      "five_correct": 15,
+      "five_wins": 16,
+      "game8_tracks": 32,
+      "label": 14
+    },
+    {
+      "fitting_tracks": 12,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 13,
+      "label": 15
+    },
+    {
+      "fitting_tracks": 10,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 13,
+      "label": 16
+    },
+    {
+      "fitting_tracks": 10,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 1,
+      "label": 17
+    },
+    {
+      "fitting_tracks": 4,
+      "five_correct": 0,
+      "five_wins": 1,
+      "game8_tracks": 0,
+      "label": 19
+    },
+    {
+      "fitting_tracks": 21,
+      "five_correct": 14,
+      "five_wins": 29,
+      "game8_tracks": 14,
+      "label": 20
+    },
+    {
+      "fitting_tracks": 16,
+      "five_correct": 0,
+      "five_wins": 42,
+      "game8_tracks": 0,
+      "label": 22
+    },
+    {
+      "fitting_tracks": 13,
+      "five_correct": 9,
+      "five_wins": 16,
+      "game8_tracks": 14,
+      "label": 23
+    },
+    {
+      "fitting_tracks": 44,
+      "five_correct": 0,
+      "five_wins": 1,
+      "game8_tracks": 0,
+      "label": 24
+    },
+    {
+      "fitting_tracks": 25,
+      "five_correct": 14,
+      "five_wins": 28,
+      "game8_tracks": 15,
+      "label": 25
+    },
+    {
+      "fitting_tracks": 16,
+      "five_correct": 17,
+      "five_wins": 22,
+      "game8_tracks": 17,
+      "label": 26
+    },
+    {
+      "fitting_tracks": 25,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 4,
+      "label": 27
+    },
+    {
+      "fitting_tracks": 18,
+      "five_correct": 0,
+      "five_wins": 1,
+      "game8_tracks": 0,
+      "label": 28
+    },
+    {
+      "fitting_tracks": 17,
+      "five_correct": 0,
+      "five_wins": 23,
+      "game8_tracks": 0,
+      "label": 29
+    },
+    {
+      "fitting_tracks": 21,
+      "five_correct": 0,
+      "five_wins": 7,
+      "game8_tracks": 2,
+      "label": 30
+    },
+    {
+      "fitting_tracks": 12,
+      "five_correct": 0,
+      "five_wins": 1,
+      "game8_tracks": 0,
+      "label": 31
+    },
+    {
+      "fitting_tracks": 2,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 7,
+      "label": 32
+    },
+    {
+      "fitting_tracks": 25,
+      "five_correct": 0,
+      "five_wins": 1,
+      "game8_tracks": 16,
+      "label": 33
+    },
+    {
+      "fitting_tracks": 25,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 16,
+      "label": 36
+    },
+    {
+      "fitting_tracks": 5,
+      "five_correct": 0,
+      "five_wins": 4,
+      "game8_tracks": 0,
+      "label": 40
+    },
+    {
+      "fitting_tracks": 0,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 2,
+      "label": 43
+    },
+    {
+      "fitting_tracks": 14,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 5,
+      "label": 44
+    },
+    {
+      "fitting_tracks": 0,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 1,
+      "label": 45
+    },
+    {
+      "fitting_tracks": 10,
+      "five_correct": 0,
+      "five_wins": 1,
+      "game8_tracks": 11,
+      "label": 50
+    },
+    {
+      "fitting_tracks": 14,
+      "five_correct": 11,
+      "five_wins": 11,
+      "game8_tracks": 14,
+      "label": 55
+    },
+    {
+      "fitting_tracks": 1,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 3,
+      "label": 56
+    },
+    {
+      "fitting_tracks": 0,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 1,
+      "label": 76
+    },
+    {
+      "fitting_tracks": 0,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 1,
+      "label": 78
+    },
+    {
+      "fitting_tracks": 1,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 9,
+      "label": 93
+    },
+    {
+      "fitting_tracks": 0,
+      "five_correct": 0,
+      "five_wins": 0,
+      "game8_tracks": 1,
+      "label": 99
+    }
+  ],
+  "diagnostics_sha256": "405c1402fec8d18430c13685bb2394b9475b391b5fcdfca7008e35a78cd8ad16",
+  "distinct_numbers_in_fitting_tracks": 43,
+  "known_tracks_by_number_exposure": {
+    "seen_number": {
+      "five_correct": 120,
+      "numbers": 27,
+      "tracks": 314
+    },
+    "unseen_number": {
+      "five_correct": 0,
+      "numbers": 6,
+      "tracks": 7
+    }
+  },
+  "observations": "five rank-uniform frames, mean probability",
+  "scope": "Supplementary descriptive label coverage added after the registered design",
+  "winners_on_known_tracks": {
+    "seen_number": 321,
+    "unseen_number": 0
+  }
+}

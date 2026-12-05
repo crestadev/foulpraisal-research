@@ -8,6 +8,7 @@ from PIL import Image
 from scripts import jersey_game8_rules as rules
 from scripts.analyze_jersey_game8 import bin_reliability, cross_fit, load_tracks, top_metrics, within_quality
 from scripts.capture_jersey_game8 import quality
+from scripts.check_jersey_game8_exposure import exposure, fitting_support
 
 
 class JerseyGame8Diagnosis(unittest.TestCase):
@@ -76,6 +77,23 @@ class JerseyGame8Diagnosis(unittest.TestCase):
     def test_missing_cache_cannot_start_analysis(self):
         with TemporaryDirectory() as d, self.assertRaises(FileNotFoundError):
             load_tracks(Path(d))
+
+    def test_exposure_separates_seen_numbers_and_counts_every_winner(self):
+        train = {str(i): label for i, label in enumerate([7]*10 + [9]*9 + [-1])}
+        support = fitting_support(train)
+        self.assertEqual(sum(support.values()), 17)
+        self.assertNotIn(-1, support)
+        confusions = dict(by_number=[dict(label=7, n=3, correct=2), dict(label=40, n=2, correct=0)],
+                          directed_errors=[dict(truth=7, winner=9, count=1), dict(truth=40, winner=9, count=1),
+                                           dict(truth=40, winner=41, count=1)])
+        out = exposure(support, confusions)
+        groups = out["known_tracks_by_number_exposure"]
+        self.assertEqual(dict(groups["seen_number"]), dict(numbers=1, tracks=3, five_correct=2))
+        self.assertEqual(dict(groups["unseen_number"]), dict(numbers=1, tracks=2, five_correct=0))
+        self.assertEqual(out["winners_on_known_tracks"], dict(seen_number=4, unseen_number=1))
+        confusions["directed_errors"].pop()
+        with self.assertRaises(ValueError):
+            exposure(support, confusions)
 
 
 if __name__ == "__main__":

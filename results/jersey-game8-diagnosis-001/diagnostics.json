@@ -1,0 +1,1632 @@
+{
+  "baselines": {
+    "five": {
+      "any_frame_winner_correct": 145,
+      "mean": {
+        "n": 321,
+        "top_k_accuracy": {
+          "1": 0.37383177570093457,
+          "10": 0.6510903426791277,
+          "3": 0.4454828660436137,
+          "5": 0.5233644859813084
+        },
+        "top_k_correct": {
+          "1": 120,
+          "10": 209,
+          "3": 143,
+          "5": 168
+        },
+        "true_probability": {
+          "max": 0.9314632378246692,
+          "median": 0.033833304503228516,
+          "min": 0.0007694538601643315,
+          "p10": 0.0018595807227772866,
+          "p25": 0.003407881099374953,
+          "p75": 0.48810800691449163,
+          "p90": 0.7125918027902001
+        },
+        "true_rank": {
+          "max": 100.0,
+          "median": 5.0,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 1.0,
+          "p75": 22.0,
+          "p90": 34.0
+        }
+      },
+      "mean_vs_plurality_changed": 40,
+      "observations": 1980,
+      "plurality_accuracy": 0.3582554517133956,
+      "plurality_correct": 115
+    },
+    "full": {
+      "any_frame_winner_correct": 208,
+      "mean": {
+        "n": 321,
+        "top_k_accuracy": {
+          "1": 0.37694704049844235,
+          "10": 0.6292834890965732,
+          "3": 0.46417445482866043,
+          "5": 0.5327102803738317
+        },
+        "top_k_correct": {
+          "1": 121,
+          "10": 202,
+          "3": 149,
+          "5": 171
+        },
+        "true_probability": {
+          "max": 0.8959777086990269,
+          "median": 0.037124044058992285,
+          "min": 0.0008789681503593372,
+          "p10": 0.001870488576633156,
+          "p25": 0.0032794361350193773,
+          "p75": 0.6214512019949419,
+          "p90": 0.8011664581901392
+        },
+        "true_rank": {
+          "max": 100.0,
+          "median": 5.0,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 1.0,
+          "p75": 18.0,
+          "p90": 34.0
+        }
+      },
+      "mean_vs_plurality_changed": 5,
+      "observations": 164363,
+      "plurality_accuracy": 0.37694704049844235,
+      "plurality_correct": 121
+    },
+    "one": {
+      "any_frame_winner_correct": 103,
+      "mean": {
+        "n": 321,
+        "top_k_accuracy": {
+          "1": 0.32087227414330216,
+          "10": 0.5919003115264797,
+          "3": 0.42990654205607476,
+          "5": 0.48598130841121495
+        },
+        "top_k_correct": {
+          "1": 103,
+          "10": 190,
+          "3": 138,
+          "5": 156
+        },
+        "true_probability": {
+          "max": 0.9618562774764073,
+          "median": 0.008057716931988897,
+          "min": 0.00024075125547962052,
+          "p10": 0.0010782656640148955,
+          "p25": 0.0020130043932965968,
+          "p75": 0.7585883782945019,
+          "p90": 0.9019873777257832
+        },
+        "true_rank": {
+          "max": 100.0,
+          "median": 6.0,
+          "min": 1.0,
+          "p10": 1.0,
+          "p25": 1.0,
+          "p75": 26.0,
+          "p90": 85.0
+        }
+      },
+      "mean_vs_plurality_changed": 0,
+      "observations": 396,
+      "plurality_accuracy": 0.32087227414330216,
+      "plurality_correct": 103
+    }
+  },
+  "cache_sha256": "b2e40317d89447a1f95201893e7b0ce205f18492f7707e04cef5af8ff9391a0f",
+  "candidate_oof": {
+    "confidence_readability": {
+      "abstentions": 0,
+      "accuracy": 0.35353535353535354,
+      "correct": 140,
+      "coverage": 1.0,
+      "explicit_unreadable": 181,
+      "issued": 396,
+      "known_correct": 96,
+      "known_exact": 0.29906542056074764,
+      "known_numeric_coverage": 0.573208722741433,
+      "n": 396,
+      "numeric": 215,
+      "selective_accuracy": 0.35353535353535354,
+      "unreadable_correct": 44,
+      "unreadable_recall": 0.5866666666666667
+    },
+    "historical": {
+      "abstentions": 144,
+      "accuracy": 0.255050505050505,
+      "correct": 101,
+      "coverage": 0.6363636363636364,
+      "explicit_unreadable": 151,
+      "issued": 252,
+      "known_correct": 62,
+      "known_exact": 0.19314641744548286,
+      "known_numeric_coverage": 0.2834890965732087,
+      "n": 396,
+      "numeric": 101,
+      "selective_accuracy": 0.4007936507936508,
+      "unreadable_correct": 39,
+      "unreadable_recall": 0.52
+    },
+    "probe_band": {
+      "abstentions": 28,
+      "accuracy": 0.29797979797979796,
+      "correct": 118,
+      "coverage": 0.9292929292929293,
+      "explicit_unreadable": 6,
+      "issued": 368,
+      "known_correct": 116,
+      "known_exact": 0.3613707165109034,
+      "known_numeric_coverage": 0.9376947040498442,
+      "n": 396,
+      "numeric": 362,
+      "selective_accuracy": 0.32065217391304346,
+      "unreadable_correct": 2,
+      "unreadable_recall": 0.02666666666666667
+    },
+    "probe_readability": {
+      "abstentions": 0,
+      "accuracy": 0.35353535353535354,
+      "correct": 140,
+      "coverage": 1.0,
+      "explicit_unreadable": 148,
+      "issued": 396,
+      "known_correct": 94,
+      "known_exact": 0.29283489096573206,
+      "known_numeric_coverage": 0.6822429906542056,
+      "n": 396,
+      "numeric": 248,
+      "selective_accuracy": 0.35353535353535354,
+      "unreadable_correct": 46,
+      "unreadable_recall": 0.6133333333333333
+    },
+    "quality_historical": {
+      "abstentions": 132,
+      "accuracy": 0.28535353535353536,
+      "correct": 113,
+      "coverage": 0.6666666666666666,
+      "explicit_unreadable": 135,
+      "issued": 264,
+      "known_correct": 76,
+      "known_exact": 0.2367601246105919,
+      "known_numeric_coverage": 0.35202492211838005,
+      "n": 396,
+      "numeric": 129,
+      "selective_accuracy": 0.42803030303030304,
+      "unreadable_correct": 37,
+      "unreadable_recall": 0.49333333333333335
+    },
+    "temperature_historical": {
+      "abstentions": 122,
+      "accuracy": 0.17676767676767677,
+      "correct": 70,
+      "coverage": 0.6919191919191919,
+      "explicit_unreadable": 257,
+      "issued": 274,
+      "known_correct": 12,
+      "known_exact": 0.037383177570093455,
+      "known_numeric_coverage": 0.04984423676012461,
+      "n": 396,
+      "numeric": 17,
+      "selective_accuracy": 0.25547445255474455,
+      "unreadable_correct": 58,
+      "unreadable_recall": 0.7733333333333333
+    },
+    "threshold_pair": {
+      "abstentions": 0,
+      "accuracy": 0.35858585858585856,
+      "correct": 142,
+      "coverage": 1.0,
+      "explicit_unreadable": 129,
+      "issued": 396,
+      "known_correct": 109,
+      "known_exact": 0.3395638629283489,
+      "known_numeric_coverage": 0.7009345794392523,
+      "n": 396,
+      "numeric": 267,
+      "selective_accuracy": 0.35858585858585856,
+      "unreadable_correct": 33,
+      "unreadable_recall": 0.44
+    },
+    "unconditional": {
+      "abstentions": 0,
+      "accuracy": 0.30303030303030304,
+      "correct": 120,
+      "coverage": 1.0,
+      "explicit_unreadable": 0,
+      "issued": 396,
+      "known_correct": 120,
+      "known_exact": 0.37383177570093457,
+      "known_numeric_coverage": 1.0,
+      "n": 396,
+      "numeric": 396,
+      "selective_accuracy": 0.30303030303030304,
+      "unreadable_correct": 0,
+      "unreadable_recall": 0.0
+    }
+  },
+  "capture": {
+    "batch": 64,
+    "checkpoint": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d",
+    "crop_zip": "113e1186a4cac197193487da3f76ed85c671199a7e0330581ef7c29c7d71f1d9",
+    "driver_sha256": "c853ee54d84075e5b38d4da847d68c64e3c14304efb4baeb65dd4fb9649f28b0",
+    "game": "8",
+    "numpy": "2.3.5",
+    "pillow": "13.0.0",
+    "precision": "CPU float32 channels_last",
+    "quality": [
+      "width",
+      "height",
+      "laplacian_energy",
+      "intensity_sd"
+    ],
+    "roster_sha256": "b2c83075f8ce861b3981f7b1ca90474c03ed5a368a6e6cb5f3b610da143b5220",
+    "threads": 6,
+    "torch": "2.7.0+cpu",
+    "torchvision": "0.22.0+cpu"
+  },
+  "confidence": {
+    "groups": {
+      "known_correct": {
+        "at_least_060": 62,
+        "below_035": 15,
+        "between_035_060": 43,
+        "entropy_nats": {
+          "max": 3.5990866565831046,
+          "median": 1.8892159168287905,
+          "min": 0.5429851098182099,
+          "p10": 1.2166010420964064,
+          "p25": 1.514044726598952,
+          "p75": 2.4266680583918654,
+          "p90": 2.773143331562512
+        },
+        "histogram": [
+          0,
+          0,
+          1,
+          1,
+          3,
+          5,
+          5,
+          7,
+          8,
+          10,
+          11,
+          7,
+          10,
+          12,
+          18,
+          9,
+          4,
+          4,
+          5,
+          0
+        ],
+        "index_zero_mass": {
+          "max": 0.0033545907259874253,
+          "median": 0.0013826066863777049,
+          "min": 0.0005433882893032349,
+          "p10": 0.0009875492478183822,
+          "p25": 0.0011564765601660017,
+          "p75": 0.0016779919063834791,
+          "p90": 0.00203377223525177
+        },
+        "mean": 0.5843781860168391,
+        "n": 120,
+        "quantiles": {
+          "max": 0.9314632378246692,
+          "median": 0.6039985125710761,
+          "min": 0.1463253328713306,
+          "p10": 0.32428113761252686,
+          "p25": 0.4492193990971567,
+          "p75": 0.7156761001210253,
+          "p90": 0.8235795391532138
+        },
+        "top_five_mass": {
+          "max": 0.9479596768263118,
+          "median": 0.8160430854829203,
+          "min": 0.46639293028975,
+          "p10": 0.677545393826744,
+          "p25": 0.744431431612439,
+          "p75": 0.8629150631258958,
+          "p90": 0.8931696107154464
+        },
+        "winner_margin": {
+          "max": 0.9239807526072875,
+          "median": 0.4957053974659213,
+          "min": 0.0007517513932685516,
+          "p10": 0.14664910908635465,
+          "p25": 0.287713172269341,
+          "p75": 0.6472130115855335,
+          "p90": 0.7839876777857385
+        }
+      },
+      "known_wrong": {
+        "at_least_060": 29,
+        "below_035": 97,
+        "between_035_060": 75,
+        "entropy_nats": {
+          "max": 3.9021728659461923,
+          "median": 2.6296182222403517,
+          "min": 0.5888549003937562,
+          "p10": 1.7718739776683938,
+          "p25": 2.2784427484040766,
+          "p75": 3.0163618307772766,
+          "p90": 3.2925407105840296
+        },
+        "histogram": [
+          0,
+          0,
+          5,
+          17,
+          25,
+          25,
+          25,
+          20,
+          19,
+          12,
+          15,
+          9,
+          7,
+          9,
+          8,
+          0,
+          3,
+          1,
+          1,
+          0
+        ],
+        "index_zero_mass": {
+          "max": 0.00347357708551333,
+          "median": 0.0017390645133000357,
+          "min": 0.0006934154737230545,
+          "p10": 0.0010961068826332962,
+          "p25": 0.00139839367540147,
+          "p75": 0.0021184818078011413,
+          "p90": 0.0025826810264747086
+        },
+        "mean": 0.3935907664964943,
+        "n": 201,
+        "quantiles": {
+          "max": 0.9275828556042169,
+          "median": 0.3586218085748713,
+          "min": 0.10231812250540873,
+          "p10": 0.19596176986996855,
+          "p25": 0.2612058813614293,
+          "p75": 0.5128239562729338,
+          "p90": 0.6780433330068935
+        },
+        "top_five_mass": {
+          "max": 0.9343785666138864,
+          "median": 0.7272817119741908,
+          "min": 0.3057908539603409,
+          "p10": 0.5452082286027026,
+          "p25": 0.6409779243326809,
+          "p75": 0.7858982571814918,
+          "p90": 0.8417172211031756
+        },
+        "winner_margin": {
+          "max": 0.925428279222191,
+          "median": 0.17977471364248415,
+          "min": 0.0006893040459975963,
+          "p10": 0.024335144692434446,
+          "p25": 0.08442456849115715,
+          "p75": 0.3961738950475292,
+          "p90": 0.5618519015584367
+        }
+      },
+      "unreadable": {
+        "at_least_060": 10,
+        "below_035": 39,
+        "between_035_060": 26,
+        "entropy_nats": {
+          "max": 3.628509799019453,
+          "median": 2.7755915156309996,
+          "min": 0.774269406979205,
+          "p10": 1.972513222910125,
+          "p25": 2.286790080092146,
+          "p75": 3.0786716084502883,
+          "p90": 3.3284106189223257
+        },
+        "histogram": [
+          0,
+          0,
+          3,
+          7,
+          13,
+          7,
+          9,
+          5,
+          7,
+          5,
+          3,
+          6,
+          4,
+          2,
+          2,
+          0,
+          1,
+          0,
+          1,
+          0
+        ],
+        "index_zero_mass": {
+          "max": 0.003268956860073865,
+          "median": 0.0017840084024700383,
+          "min": 0.0005960236688549394,
+          "p10": 0.0011210294028558489,
+          "p25": 0.0013948175404095483,
+          "p75": 0.0022103552680023055,
+          "p90": 0.002708554316427704
+        },
+        "mean": 0.3810053046559917,
+        "n": 75,
+        "quantiles": {
+          "max": 0.9010420599048581,
+          "median": 0.34500986430162495,
+          "min": 0.11786063534879812,
+          "p10": 0.19332414168210282,
+          "p25": 0.24312842882630872,
+          "p75": 0.5053854002396171,
+          "p90": 0.6218232102691844
+        },
+        "top_five_mass": {
+          "max": 0.9096143901380236,
+          "median": 0.7015217275701547,
+          "min": 0.427979965109897,
+          "p10": 0.5530287317229605,
+          "p25": 0.6112797112030107,
+          "p75": 0.7780095895490287,
+          "p90": 0.8077992175315051
+        },
+        "winner_margin": {
+          "max": 0.897760878133008,
+          "median": 0.1502903731002199,
+          "min": 0.0035886483435352973,
+          "p10": 0.02611865454618239,
+          "p25": 0.05877630145727987,
+          "p75": 0.38202440581302066,
+          "p90": 0.5468558068329814
+        }
+      }
+    },
+    "histogram_edges": [
+      0.0,
+      0.05,
+      0.1,
+      0.15000000000000002,
+      0.2,
+      0.25,
+      0.30000000000000004,
+      0.35000000000000003,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6000000000000001,
+      0.65,
+      0.7000000000000001,
+      0.75,
+      0.8,
+      0.8500000000000001,
+      0.9,
+      0.9500000000000001,
+      1.0
+    ],
+    "index_zero_winners": 0
+  },
+  "folds": [
+    {
+      "confidence_cut": 0.2,
+      "fold": 0,
+      "known": 62,
+      "probe_cut": 0.12,
+      "scored": 85,
+      "temperature": 1.2249811488223983,
+      "thresholds": [
+        0.35,
+        0.35
+      ],
+      "train": 311,
+      "unreadable": 23
+    },
+    {
+      "confidence_cut": 0.19,
+      "fold": 1,
+      "known": 66,
+      "probe_cut": 0.25,
+      "scored": 81,
+      "temperature": 1.229083667739073,
+      "thresholds": [
+        0.25,
+        0.25
+      ],
+      "train": 315,
+      "unreadable": 15
+    },
+    {
+      "confidence_cut": 0.21,
+      "fold": 2,
+      "known": 76,
+      "probe_cut": 0.25,
+      "scored": 84,
+      "temperature": 1.2414498812734363,
+      "thresholds": [
+        0.3,
+        0.3
+      ],
+      "train": 312,
+      "unreadable": 8
+    },
+    {
+      "confidence_cut": 0.17,
+      "fold": 3,
+      "known": 61,
+      "probe_cut": 0.16,
+      "scored": 84,
+      "temperature": 1.2756213347872896,
+      "thresholds": [
+        0.35,
+        0.35
+      ],
+      "train": 312,
+      "unreadable": 23
+    },
+    {
+      "confidence_cut": 0.21,
+      "fold": 4,
+      "known": 56,
+      "probe_cut": 0.21,
+      "scored": 62,
+      "temperature": 1.2210077033801328,
+      "thresholds": [
+        0.35,
+        0.35
+      ],
+      "train": 334,
+      "unreadable": 6
+    }
+  ],
+  "frames": 164363,
+  "frozen_challenger": "probe_readability",
+  "game": "8",
+  "historical_disposition": {
+    "known": {
+      "abstain": 118,
+      "correct_numeric": 62,
+      "n": 321,
+      "numeric": 91,
+      "unreadable": 112
+    },
+    "unreadable": {
+      "abstain": 26,
+      "correct_numeric": 0,
+      "n": 75,
+      "numeric": 10,
+      "unreadable": 39
+    }
+  },
+  "known": 321,
+  "number_confusions": {
+    "by_number": [
+      {
+        "correct": 0,
+        "label": 2,
+        "n": 1
+      },
+      {
+        "correct": 0,
+        "label": 3,
+        "n": 2
+      },
+      {
+        "correct": 2,
+        "label": 4,
+        "n": 19
+      },
+      {
+        "correct": 0,
+        "label": 5,
+        "n": 13
+      },
+      {
+        "correct": 0,
+        "label": 7,
+        "n": 15
+      },
+      {
+        "correct": 1,
+        "label": 8,
+        "n": 1
+      },
+      {
+        "correct": 17,
+        "label": 9,
+        "n": 17
+      },
+      {
+        "correct": 15,
+        "label": 10,
+        "n": 28
+      },
+      {
+        "correct": 5,
+        "label": 11,
+        "n": 12
+      },
+      {
+        "correct": 0,
+        "label": 12,
+        "n": 1
+      },
+      {
+        "correct": 15,
+        "label": 14,
+        "n": 32
+      },
+      {
+        "correct": 0,
+        "label": 15,
+        "n": 13
+      },
+      {
+        "correct": 0,
+        "label": 16,
+        "n": 13
+      },
+      {
+        "correct": 0,
+        "label": 17,
+        "n": 1
+      },
+      {
+        "correct": 14,
+        "label": 20,
+        "n": 14
+      },
+      {
+        "correct": 9,
+        "label": 23,
+        "n": 14
+      },
+      {
+        "correct": 14,
+        "label": 25,
+        "n": 15
+      },
+      {
+        "correct": 17,
+        "label": 26,
+        "n": 17
+      },
+      {
+        "correct": 0,
+        "label": 27,
+        "n": 4
+      },
+      {
+        "correct": 0,
+        "label": 30,
+        "n": 2
+      },
+      {
+        "correct": 0,
+        "label": 32,
+        "n": 7
+      },
+      {
+        "correct": 0,
+        "label": 33,
+        "n": 16
+      },
+      {
+        "correct": 0,
+        "label": 36,
+        "n": 16
+      },
+      {
+        "correct": 0,
+        "label": 43,
+        "n": 2
+      },
+      {
+        "correct": 0,
+        "label": 44,
+        "n": 5
+      },
+      {
+        "correct": 0,
+        "label": 45,
+        "n": 1
+      },
+      {
+        "correct": 0,
+        "label": 50,
+        "n": 11
+      },
+      {
+        "correct": 11,
+        "label": 55,
+        "n": 14
+      },
+      {
+        "correct": 0,
+        "label": 56,
+        "n": 3
+      },
+      {
+        "correct": 0,
+        "label": 76,
+        "n": 1
+      },
+      {
+        "correct": 0,
+        "label": 78,
+        "n": 1
+      },
+      {
+        "correct": 0,
+        "label": 93,
+        "n": 9
+      },
+      {
+        "correct": 0,
+        "label": 99,
+        "n": 1
+      }
+    ],
+    "directed_errors": [
+      {
+        "count": 16,
+        "truth": 14,
+        "truth_support": 32,
+        "winner": 11
+      },
+      {
+        "count": 15,
+        "truth": 4,
+        "truth_support": 19,
+        "winner": 29
+      },
+      {
+        "count": 11,
+        "truth": 7,
+        "truth_support": 15,
+        "winner": 20
+      },
+      {
+        "count": 11,
+        "truth": 36,
+        "truth_support": 16,
+        "winner": 22
+      },
+      {
+        "count": 11,
+        "truth": 50,
+        "truth_support": 11,
+        "winner": 22
+      },
+      {
+        "count": 10,
+        "truth": 10,
+        "truth_support": 28,
+        "winner": 22
+      },
+      {
+        "count": 10,
+        "truth": 33,
+        "truth_support": 16,
+        "winner": 25
+      },
+      {
+        "count": 8,
+        "truth": 15,
+        "truth_support": 13,
+        "winner": 9
+      },
+      {
+        "count": 6,
+        "truth": 11,
+        "truth_support": 12,
+        "winner": 30
+      },
+      {
+        "count": 6,
+        "truth": 5,
+        "truth_support": 13,
+        "winner": 10
+      },
+      {
+        "count": 6,
+        "truth": 93,
+        "truth_support": 9,
+        "winner": 29
+      },
+      {
+        "count": 4,
+        "truth": 32,
+        "truth_support": 7,
+        "winner": 1
+      },
+      {
+        "count": 4,
+        "truth": 7,
+        "truth_support": 15,
+        "winner": 10
+      },
+      {
+        "count": 4,
+        "truth": 5,
+        "truth_support": 13,
+        "winner": 6
+      },
+      {
+        "count": 4,
+        "truth": 16,
+        "truth_support": 13,
+        "winner": 8
+      },
+      {
+        "count": 4,
+        "truth": 16,
+        "truth_support": 13,
+        "winner": 26
+      },
+      {
+        "count": 3,
+        "truth": 16,
+        "truth_support": 13,
+        "winner": 23
+      },
+      {
+        "count": 3,
+        "truth": 36,
+        "truth_support": 16,
+        "winner": 6
+      },
+      {
+        "count": 3,
+        "truth": 33,
+        "truth_support": 16,
+        "winner": 40
+      },
+      {
+        "count": 3,
+        "truth": 27,
+        "truth_support": 4,
+        "winner": 22
+      },
+      {
+        "count": 2,
+        "truth": 33,
+        "truth_support": 16,
+        "winner": 5
+      },
+      {
+        "count": 2,
+        "truth": 10,
+        "truth_support": 28,
+        "winner": 11
+      },
+      {
+        "count": 2,
+        "truth": 23,
+        "truth_support": 14,
+        "winner": 20
+      },
+      {
+        "count": 2,
+        "truth": 15,
+        "truth_support": 13,
+        "winner": 22
+      },
+      {
+        "count": 2,
+        "truth": 30,
+        "truth_support": 2,
+        "winner": 1
+      },
+      {
+        "count": 1,
+        "truth": 33,
+        "truth_support": 16,
+        "winner": 23
+      },
+      {
+        "count": 1,
+        "truth": 55,
+        "truth_support": 14,
+        "winner": 10
+      },
+      {
+        "count": 1,
+        "truth": 5,
+        "truth_support": 13,
+        "winner": 23
+      },
+      {
+        "count": 1,
+        "truth": 15,
+        "truth_support": 13,
+        "winner": 23
+      },
+      {
+        "count": 1,
+        "truth": 14,
+        "truth_support": 32,
+        "winner": 24
+      },
+      {
+        "count": 1,
+        "truth": 16,
+        "truth_support": 13,
+        "winner": 1
+      },
+      {
+        "count": 1,
+        "truth": 55,
+        "truth_support": 14,
+        "winner": 31
+      },
+      {
+        "count": 1,
+        "truth": 43,
+        "truth_support": 2,
+        "winner": 29
+      },
+      {
+        "count": 1,
+        "truth": 32,
+        "truth_support": 7,
+        "winner": 25
+      },
+      {
+        "count": 1,
+        "truth": 16,
+        "truth_support": 13,
+        "winner": 3
+      },
+      {
+        "count": 1,
+        "truth": 4,
+        "truth_support": 19,
+        "winner": 22
+      },
+      {
+        "count": 1,
+        "truth": 17,
+        "truth_support": 1,
+        "winner": 11
+      },
+      {
+        "count": 1,
+        "truth": 3,
+        "truth_support": 2,
+        "winner": 25
+      },
+      {
+        "count": 1,
+        "truth": 23,
+        "truth_support": 14,
+        "winner": 22
+      },
+      {
+        "count": 1,
+        "truth": 11,
+        "truth_support": 12,
+        "winner": 22
+      },
+      {
+        "count": 1,
+        "truth": 23,
+        "truth_support": 14,
+        "winner": 10
+      },
+      {
+        "count": 1,
+        "truth": 55,
+        "truth_support": 14,
+        "winner": 20
+      },
+      {
+        "count": 1,
+        "truth": 93,
+        "truth_support": 9,
+        "winner": 40
+      },
+      {
+        "count": 1,
+        "truth": 15,
+        "truth_support": 13,
+        "winner": 8
+      },
+      {
+        "count": 1,
+        "truth": 23,
+        "truth_support": 14,
+        "winner": 25
+      },
+      {
+        "count": 1,
+        "truth": 93,
+        "truth_support": 9,
+        "winner": 8
+      },
+      {
+        "count": 1,
+        "truth": 36,
+        "truth_support": 16,
+        "winner": 10
+      },
+      {
+        "count": 1,
+        "truth": 15,
+        "truth_support": 13,
+        "winner": 30
+      },
+      {
+        "count": 1,
+        "truth": 56,
+        "truth_support": 3,
+        "winner": 22
+      },
+      {
+        "count": 1,
+        "truth": 32,
+        "truth_support": 7,
+        "winner": 9
+      },
+      {
+        "count": 1,
+        "truth": 32,
+        "truth_support": 7,
+        "winner": 50
+      },
+      {
+        "count": 1,
+        "truth": 4,
+        "truth_support": 19,
+        "winner": 6
+      },
+      {
+        "count": 1,
+        "truth": 36,
+        "truth_support": 16,
+        "winner": 26
+      },
+      {
+        "count": 1,
+        "truth": 25,
+        "truth_support": 15,
+        "winner": 8
+      },
+      {
+        "count": 1,
+        "truth": 10,
+        "truth_support": 28,
+        "winner": 8
+      },
+      {
+        "count": 1,
+        "truth": 44,
+        "truth_support": 5,
+        "winner": 10
+      },
+      {
+        "count": 1,
+        "truth": 44,
+        "truth_support": 5,
+        "winner": 6
+      },
+      {
+        "count": 1,
+        "truth": 27,
+        "truth_support": 4,
+        "winner": 20
+      },
+      {
+        "count": 1,
+        "truth": 5,
+        "truth_support": 13,
+        "winner": 28
+      },
+      {
+        "count": 1,
+        "truth": 44,
+        "truth_support": 5,
+        "winner": 33
+      },
+      {
+        "count": 1,
+        "truth": 93,
+        "truth_support": 9,
+        "winner": 19
+      },
+      {
+        "count": 1,
+        "truth": 44,
+        "truth_support": 5,
+        "winner": 11
+      },
+      {
+        "count": 1,
+        "truth": 5,
+        "truth_support": 13,
+        "winner": 11
+      },
+      {
+        "count": 1,
+        "truth": 78,
+        "truth_support": 1,
+        "winner": 10
+      },
+      {
+        "count": 1,
+        "truth": 76,
+        "truth_support": 1,
+        "winner": 8
+      },
+      {
+        "count": 1,
+        "truth": 45,
+        "truth_support": 1,
+        "winner": 25
+      },
+      {
+        "count": 1,
+        "truth": 2,
+        "truth_support": 1,
+        "winner": 14
+      },
+      {
+        "count": 1,
+        "truth": 43,
+        "truth_support": 2,
+        "winner": 22
+      },
+      {
+        "count": 1,
+        "truth": 56,
+        "truth_support": 3,
+        "winner": 11
+      },
+      {
+        "count": 1,
+        "truth": 56,
+        "truth_support": 3,
+        "winner": 4
+      },
+      {
+        "count": 1,
+        "truth": 12,
+        "truth_support": 1,
+        "winner": 10
+      },
+      {
+        "count": 1,
+        "truth": 44,
+        "truth_support": 5,
+        "winner": 29
+      },
+      {
+        "count": 1,
+        "truth": 3,
+        "truth_support": 2,
+        "winner": 8
+      },
+      {
+        "count": 1,
+        "truth": 99,
+        "truth_support": 1,
+        "winner": 23
+      }
+    ],
+    "distinct_truth": 33,
+    "distinct_winners": 25,
+    "most_frequent_winners": [
+      [
+        "22",
+        42
+      ],
+      [
+        "10",
+        31
+      ],
+      [
+        "20",
+        29
+      ],
+      [
+        "25",
+        28
+      ],
+      [
+        "11",
+        27
+      ],
+      [
+        "9",
+        26
+      ],
+      [
+        "29",
+        23
+      ],
+      [
+        "26",
+        22
+      ],
+      [
+        "23",
+        16
+      ],
+      [
+        "14",
+        16
+      ]
+    ]
+  },
+  "optimistic_same_winner_correct": 195,
+  "paired_vs_historical": {
+    "confidence_readability": {
+      "both_correct": 100,
+      "both_wrong": 255,
+      "gains": 40,
+      "losses": 1
+    },
+    "historical": {
+      "both_correct": 101,
+      "both_wrong": 295,
+      "gains": 0,
+      "losses": 0
+    },
+    "probe_band": {
+      "both_correct": 64,
+      "both_wrong": 241,
+      "gains": 54,
+      "losses": 37
+    },
+    "probe_readability": {
+      "both_correct": 83,
+      "both_wrong": 238,
+      "gains": 57,
+      "losses": 18
+    },
+    "quality_historical": {
+      "both_correct": 99,
+      "both_wrong": 281,
+      "gains": 14,
+      "losses": 2
+    },
+    "temperature_historical": {
+      "both_correct": 51,
+      "both_wrong": 276,
+      "gains": 19,
+      "losses": 50
+    },
+    "threshold_pair": {
+      "both_correct": 95,
+      "both_wrong": 248,
+      "gains": 47,
+      "losses": 6
+    },
+    "unconditional": {
+      "both_correct": 62,
+      "both_wrong": 237,
+      "gains": 58,
+      "losses": 39
+    }
+  },
+  "quality": {
+    "all_known_frames": {
+      "matching_track_label": 46072,
+      "n": 143671
+    },
+    "measurements": {
+      "edge_energy": {
+        "cutoffs": [
+          0.01451475421587626,
+          0.018924973905086517
+        ],
+        "quantiles": {
+          "max": 0.03774330019950867,
+          "median": 0.016701165586709976,
+          "min": 0.0008415925549343228,
+          "p10": 0.009936603717505932,
+          "p25": 0.012999922037124634,
+          "p75": 0.020159441977739334,
+          "p90": 0.024705443531274796
+        },
+        "strata": [
+          {
+            "correct": 18,
+            "n": 107
+          },
+          {
+            "correct": 38,
+            "n": 107
+          },
+          {
+            "correct": 64,
+            "n": 107
+          }
+        ]
+      },
+      "height": {
+        "cutoffs": [
+          112.0,
+          135.33333333333331
+        ],
+        "quantiles": {
+          "max": 224.0,
+          "median": 124.0,
+          "min": 51.0,
+          "p10": 95.0,
+          "p25": 107.0,
+          "p75": 144.0,
+          "p90": 166.0
+        },
+        "strata": [
+          {
+            "correct": 36,
+            "n": 105
+          },
+          {
+            "correct": 46,
+            "n": 109
+          },
+          {
+            "correct": 38,
+            "n": 107
+          }
+        ]
+      },
+      "intensity_sd": {
+        "cutoffs": [
+          0.14129414161046347,
+          0.16480901837348938
+        ],
+        "quantiles": {
+          "max": 0.20748049020767212,
+          "median": 0.15099641680717468,
+          "min": 0.041437722742557526,
+          "p10": 0.12159978598356247,
+          "p25": 0.13577109575271606,
+          "p75": 0.17008137702941895,
+          "p90": 0.1816510558128357
+        },
+        "strata": [
+          {
+            "correct": 61,
+            "n": 107
+          },
+          {
+            "correct": 34,
+            "n": 107
+          },
+          {
+            "correct": 25,
+            "n": 107
+          }
+        ]
+      },
+      "native_pixel_area": {
+        "cutoffs": [
+          5765.333333333333,
+          7973.999999999999
+        ],
+        "quantiles": {
+          "max": 21726.0,
+          "median": 6771.0,
+          "min": 2053.0,
+          "p10": 4042.0,
+          "p25": 5184.0,
+          "p75": 8980.0,
+          "p90": 12360.0
+        },
+        "strata": [
+          {
+            "correct": 43,
+            "n": 107
+          },
+          {
+            "correct": 39,
+            "n": 107
+          },
+          {
+            "correct": 38,
+            "n": 107
+          }
+        ]
+      },
+      "width": {
+        "cutoffs": [
+          50.0,
+          60.0
+        ],
+        "quantiles": {
+          "max": 137.5,
+          "median": 55.0,
+          "min": 28.0,
+          "p10": 43.0,
+          "p25": 47.0,
+          "p75": 65.0,
+          "p90": 77.0
+        },
+        "strata": [
+          {
+            "correct": 43,
+            "n": 105
+          },
+          {
+            "correct": 40,
+            "n": 106
+          },
+          {
+            "correct": 37,
+            "n": 110
+          }
+        ]
+      }
+    },
+    "quality_weighted": {
+      "n": 321,
+      "paired_vs_uniform": {
+        "both_correct": 120,
+        "both_wrong": 200,
+        "gains": 1,
+        "losses": 0
+      },
+      "top_k_accuracy": {
+        "1": 0.37694704049844235,
+        "10": 0.6479750778816199,
+        "3": 0.45482866043613707,
+        "5": 0.5264797507788161
+      },
+      "top_k_correct": {
+        "1": 121,
+        "10": 208,
+        "3": 146,
+        "5": 169
+      },
+      "true_probability": {
+        "max": 0.9336951903384259,
+        "median": 0.02828163332291856,
+        "min": 0.0007359207427173703,
+        "p10": 0.0018874803601297827,
+        "p25": 0.0034313077976858646,
+        "p75": 0.5309051013221121,
+        "p90": 0.7617785202352573
+      },
+      "true_rank": {
+        "max": 100.0,
+        "median": 5.0,
+        "min": 1.0,
+        "p10": 1.0,
+        "p25": 1.0,
+        "p75": 20.0,
+        "p90": 33.0
+      }
+    },
+    "temporal": {
+      "known_correct": {
+        "adjacent_full_flip": {
+          "max": 0.43202416918429004,
+          "median": 0.11138079827400216,
+          "min": 0.0,
+          "p10": 0.02799691833590139,
+          "p25": 0.05830302302439694,
+          "p75": 0.21202213279678067,
+          "p90": 0.30192481345943634
+        },
+        "distinct_full_winners": {
+          "max": 24.0,
+          "median": 10.0,
+          "min": 1.0,
+          "p10": 5.0,
+          "p25": 7.0,
+          "p75": 13.0,
+          "p90": 15.0
+        },
+        "five_winner_agreement": {
+          "max": 1.0,
+          "median": 0.8,
+          "min": 0.2,
+          "p10": 0.4,
+          "p25": 0.6,
+          "p75": 0.8,
+          "p90": 1.0
+        },
+        "n": 120
+      },
+      "known_wrong": {
+        "adjacent_full_flip": {
+          "max": 0.604355716878403,
+          "median": 0.3006134969325153,
+          "min": 0.017123287671232876,
+          "p10": 0.14534883720930233,
+          "p25": 0.21541155866900175,
+          "p75": 0.3551263001485884,
+          "p90": 0.42089093701996927
+        },
+        "distinct_full_winners": {
+          "max": 27.0,
+          "median": 12.0,
+          "min": 4.0,
+          "p10": 8.0,
+          "p25": 10.0,
+          "p75": 15.0,
+          "p90": 18.0
+        },
+        "five_winner_agreement": {
+          "max": 1.0,
+          "median": 0.6,
+          "min": 0.0,
+          "p10": 0.2,
+          "p25": 0.4,
+          "p75": 0.6,
+          "p90": 0.8
+        },
+        "n": 201
+      },
+      "unreadable": {
+        "adjacent_full_flip": {
+          "max": 0.7777777777777778,
+          "median": 0.3170731707317073,
+          "min": 0.015873015873015872,
+          "p10": 0.07416510096650249,
+          "p25": 0.16093048320459852,
+          "p75": 0.3913468901557049,
+          "p90": 0.45382550335570476
+        },
+        "distinct_full_winners": {
+          "max": 20.0,
+          "median": 9.0,
+          "min": 3.0,
+          "p10": 4.4,
+          "p25": 6.0,
+          "p75": 12.0,
+          "p90": 14.600000000000009
+        },
+        "five_winner_agreement": {
+          "max": 1.0,
+          "median": 0.4,
+          "min": 0.2,
+          "p10": 0.2,
+          "p25": 0.4,
+          "p75": 0.7,
+          "p90": 0.8
+        },
+        "n": 75
+      }
+    },
+    "within_track": {
+      "area": {
+        "high_frames": 36258,
+        "low_frames": 36542,
+        "mean_high": 0.3313637423441784,
+        "mean_low": 0.2996129184929803,
+        "mean_paired_difference": 0.03175082385119819,
+        "tracks": 321
+      },
+      "edge": {
+        "high_frames": 36033,
+        "low_frames": 36033,
+        "mean_high": 0.35520676962270503,
+        "mean_low": 0.27725686516173514,
+        "mean_paired_difference": 0.07794990446096983,
+        "tracks": 321
+      }
+    }
+  },
+  "sequences": 19,
+  "tracks": 396,
+  "unreadable": 75
+}
