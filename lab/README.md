@@ -1,7 +1,5 @@
 ﻿# Foulpraisal Research Lab
 
-# Foulpraisal Research Lab
-
 A local demonstration of the Foulpraisal football analysis pipeline, built on the corrected components from this research repository. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics, estimated ball control and advisory jersey recognition on one machine, and keeps the raw output of every stage inspectable.
 
 It is a demonstration and an inspection tool, not a research result and not a product. The findings of the project are in the experiments and reports of the parent repository. Here, physical measurements are only as good as the calibration, jersey readers are development evidence, and nothing is an accuracy benchmark. See [Limitations](#limitations).
@@ -122,19 +120,21 @@ Calibrating after the analysis is an optional correction, shot by shot. It recom
 
 ## Tests
 
-Run with the demo environment; the lab test files are scripts (`python lab/tests/test_x.py`).
+Run with the demo environment; the lab test files are scripts (`python lab/tests/test_x.py`). The table gives the result of the last full integration run, after the final camera and calibration changes.
 
-| Suite | Tests |
-|---|---|
-| Repository suite (research code, safety) | 68 |
-| Compatibility shim | 3 |
-| Calibration | 16 |
-| Camera compensation | 12 |
-| Movement statistics | 19 |
-| Jersey interface and research-code parity | 14 |
-| Integrated pipeline | 14 + 2 |
-| API endpoints | 11 |
-| Frontend unit tests (`npm test`) | 7 |
+| Suite | Tests | Result |
+|---|---:|---|
+| Compatibility shim | 3 | pass |
+| Calibration | 20 | **2 failures, 2 errors** |
+| Camera compensation | 18 | pass |
+| Movement statistics | 19 | pass |
+| Jersey interface and research-code parity | 14 | pass |
+| Integrated pipeline | 16 + 2 | pass |
+| API endpoints | 12 | pass |
+| Frontend unit tests (`npm test`) | 17 | pass |
+| Repository suite (research code, safety) | 68 | passed in the earlier run; not recorded in the final run |
+
+**Unresolved regression.** `lab/tests/test_calibration.py` fails after the late edits to the calibration module and its tests. The failures were recorded but not diagnosed, because development ended at that point. The calibration code and its tests should therefore not be treated as verified. Tests of the layers above it pass, but they do not exercise the same assertions. This is the main reason the branch has not been merged into `main`.
 
 Synthetic results against the original implementation are in `baseline/results/`: calibration and movement before and after, jersey inference parity (bit-identical on all ten checkpoints), and an integrated synthetic run. The real-footage smoke test is blocked on footage authorisation (see FOOTAGE.md).
 
