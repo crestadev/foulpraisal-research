@@ -210,13 +210,21 @@ def track_rank(logits, row, arm, stored):
     return 1 + int((q > q[row["label"]]).sum())
 
 
+IDENTITY = ("id", "parent_protocol_sha256", "comparator_protocol_sha256", "note", "registered_criteria", "augmentation")
+
+
 def derived_from_parent(cfg, parent):
-    """A protocol that differs from its registered parent only in identity fields and the output head."""
+    """A protocol that differs from its registered root only in identity fields, the output head and the colour augmentation."""
     def core(c):
-        c = {k: v for k, v in c.items() if k not in ("id", "parent_protocol_sha256", "note", "registered_criteria")}
+        c = {k: v for k, v in c.items() if k not in IDENTITY}
         c["model"] = {k: v for k, v in c["model"].items() if k != "head"}
         return c
     return cfg.get("parent_protocol_sha256") == public_hash(parent) and core(cfg) == core(parent)
+
+
+def same_except_identity(cfg, other):
+    """Equality of two protocols apart from identity fields, the head included."""
+    return {k: v for k, v in cfg.items() if k not in IDENTITY} == {k: v for k, v in other.items() if k not in IDENTITY}
 
 
 def rank_counts(scores, by_id, arm, stored, keep=lambda row: True):

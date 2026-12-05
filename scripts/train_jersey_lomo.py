@@ -28,14 +28,16 @@ MEAN, STD = [.485, .456, .406], [.229, .224, .225]
 ARMS = (1, 5, 25)
 
 
-def transforms_for(train, size):
+def transforms_for(train, size, colour=None):
     from torchvision import transforms as T
+    colour = colour or dict(hue=.05, grayscale_p=.1)
     if not train:
         return T.Compose([T.Resize(size), T.ToTensor(), T.Normalize(MEAN, STD)])
     # Order and parameters of the historical fitting script.
     return T.Compose([T.Resize(size), T.RandomAffine(degrees=10, translate=(.08, .08), scale=(.85, 1.15), shear=5),
                       T.RandomPerspective(distortion_scale=.15, p=.3),
-                      T.ColorJitter(brightness=.4, contrast=.4, saturation=.3, hue=.05), T.RandomGrayscale(p=.1),
+                      T.ColorJitter(brightness=.4, contrast=.4, saturation=.3, hue=colour["hue"]),
+                      T.RandomGrayscale(p=colour["grayscale_p"]),
                       T.GaussianBlur(kernel_size=3, sigma=(.1, 1.5)), T.ToTensor(), T.Normalize(MEAN, STD),
                       T.RandomErasing(p=.3, scale=(.02, .2))])
 
@@ -64,8 +66,8 @@ def decode(transform, raw):
 class Crops:
     """Fitting dataset for loader worker processes: JPEG bytes and label in, augmented tensor out."""
 
-    def __init__(self, samples, size):
-        self.samples, self.transform = samples, transforms_for(True, size)
+    def __init__(self, samples, size, colour=None):
+        self.samples, self.transform = samples, transforms_for(True, size, colour)
 
     def __len__(self):
         return len(self.samples)
@@ -86,9 +88,9 @@ class Draw:
         return len(self.indices)
 
 
-def fit_loader(samples, size, draw, batch, workers, device):
+def fit_loader(samples, size, draw, batch, workers, device, colour=None):
     from torch.utils.data import DataLoader
-    return DataLoader(Crops(samples, size), batch_size=batch, sampler=draw, num_workers=workers,
+    return DataLoader(Crops(samples, size, colour), batch_size=batch, sampler=draw, num_workers=workers,
                       persistent_workers=workers > 0, pin_memory=device.type == "cuda")
 
 
@@ -417,7 +419,7 @@ def fit(args):
                    for key, raws in frames[name].items()} for name in ("inner", "held_out")}
     print(f"Fold {args.fold}: {len(samples)} pooled fitting frames, {len(log)}/{t['epochs']} epochs complete", flush=True)
     draw = Draw()
-    loader = fit_loader(samples, size, draw, t["batch"], t["data_workers"], device)
+    loader = fit_loader(samples, size, draw, t["batch"], t["data_workers"], device, cfg.get("augmentation"))
     with ThreadPoolExecutor(t["data_threads"]) as pool:
         for epoch in range(len(log)+1, t["epochs"]+1):
             seed = lomo.epoch_seed(cfg["seed"], args.fold, epoch)

@@ -217,6 +217,29 @@ class JerseyLeaveOneMatchOut(unittest.TestCase):
         p = paired([1, 1, 0, 0, 1], [1, 0, 1, 0, 0])
         self.assertEqual(p, dict(n=5, whole_number=3, digits=2, both=1, digits_only=1, whole_number_only=2, neither=1))
 
+    def test_colour_protocol_changes_only_the_registered_augmentation(self):
+        try:
+            from scripts.train_jersey_lomo import transforms_for
+        except ImportError:
+            self.skipTest("torchvision is unavailable")
+        from scripts.compare_jersey_heads import COMPARATOR, paired
+        root = json.loads(lomo.PROTOCOL.read_text())
+        digits = json.loads(COMPARATOR.read_text())
+        colour = json.loads(json.dumps(digits))
+        colour.update(id="c", parent_protocol_sha256=public_hash(root), comparator_protocol_sha256=public_hash(digits),
+                      augmentation=dict(hue=.5, grayscale_p=.5))
+        self.assertTrue(lomo.derived_from_parent(colour, root) and lomo.same_except_identity(colour, digits))
+        colour["training"]["epochs"] = 14
+        self.assertFalse(lomo.derived_from_parent(colour, root) or lomo.same_except_identity(colour, digits))
+        history, robust = (transforms_for(True, [256, 128], c).transforms for c in (None, dict(hue=.5, grayscale_p=.5)))
+        self.assertEqual([type(t).__name__ for t in history], [type(t).__name__ for t in robust])
+        jitter = [t for t in robust if type(t).__name__ == "ColorJitter"][0]
+        gray = [t for t in robust if type(t).__name__ == "RandomGrayscale"][0]
+        base = [t for t in history if type(t).__name__ == "ColorJitter"][0]
+        self.assertEqual((jitter.hue, gray.p), ((-.5, .5), .5))
+        self.assertEqual((jitter.brightness, jitter.contrast, jitter.saturation), (base.brightness, base.contrast, base.saturation))
+        self.assertEqual(paired([1, 0], [0, 0], ("a", "b"))["a_only"], 1)
+
     def test_fitting_transform_keeps_the_historical_order(self):
         try:
             from scripts.train_jersey_lomo import transforms_for
