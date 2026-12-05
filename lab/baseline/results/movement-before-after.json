@@ -1,0 +1,371 @@
+{
+ "scope": "Synthetic ground truth. Not footage and not accuracy.",
+ "fps_used": 29.97,
+ "analytics_24fps_assumption_speed_error_pct": -19.9,
+ "trajectories": {
+  "steady_speeds_and_stationary_player_29.97fps": {
+   "truth": {
+    "p1": {
+     "distance_m": 49.88321654988322,
+     "speed_kmh": 18.0
+    },
+    "p2": {
+     "distance_m": 69.8365031698365,
+     "speed_kmh": 25.2
+    },
+    "p3": {
+     "distance_m": 0.0,
+     "speed_kmh": 0.0
+    }
+   },
+   "original_with_correct_fps": {
+    "1": {
+     "team": 1,
+     "total_distance": 50.1,
+     "avg_speed": 18.1,
+     "max_speed": 21.6,
+     "sprints": 1
+    },
+    "2": {
+     "team": 1,
+     "total_distance": 70.0,
+     "avg_speed": 25.3,
+     "max_speed": 26.8,
+     "sprints": 1
+    },
+    "3": {
+     "team": 1,
+     "total_distance": 4.3,
+     "avg_speed": 1.6,
+     "max_speed": 4.2,
+     "sprints": 0
+    }
+   },
+   "corrected": {
+    "1": {
+     "status": "measured",
+     "observed_seconds": 9.98,
+     "runs": 1,
+     "discontinuities": 0,
+     "distance_m": 49.77,
+     "avg_speed_kmh": 17.96,
+     "max_speed_kmh": 18.54,
+     "sprints": 0
+    },
+    "2": {
+     "status": "measured",
+     "observed_seconds": 9.98,
+     "runs": 1,
+     "discontinuities": 0,
+     "distance_m": 69.79,
+     "avg_speed_kmh": 25.18,
+     "max_speed_kmh": 25.6,
+     "sprints": 1
+    },
+    "3": {
+     "status": "measured",
+     "observed_seconds": 9.98,
+     "runs": 1,
+     "discontinuities": 0,
+     "distance_m": 0.0,
+     "avg_speed_kmh": 0.0,
+     "max_speed_kmh": 0.79,
+     "sprints": 0
+    }
+   }
+  },
+  "missing_observations_frames_100_to_199": {
+   "truth": {
+    "p1": {
+     "observed_distance_m": 33.033033033033036,
+     "full_match_distance_m": 49.88321654988322,
+     "note": "only the observed portions can be measured"
+    }
+   },
+   "original_with_correct_fps": {
+    "1": {
+     "team": 1,
+     "total_distance": 31.9,
+     "avg_speed": 17.9,
+     "max_speed": 20.7,
+     "sprints": 0
+    }
+   },
+   "corrected": {
+    "1": {
+     "status": "measured",
+     "observed_seconds": 6.61,
+     "runs": 2,
+     "discontinuities": 0,
+     "distance_m": 32.99,
+     "avg_speed_kmh": 17.98,
+     "max_speed_kmh": 18.69,
+     "sprints": 0
+    }
+   }
+  },
+  "sprint_duration": {
+   "truth": {
+    "p1": {
+     "sprints": 1,
+     "distance_m": 43.4137841545249,
+     "note": "3 s at 26 km/h"
+    },
+    "p2": {
+     "sprints": 0,
+     "distance_m": 24.48745041337634,
+     "note": "0.3 s spike at 34 km/h"
+    }
+   },
+   "original_with_correct_fps": {
+    "1": {
+     "team": 1,
+     "total_distance": 44.3,
+     "avg_speed": 15.0,
+     "max_speed": 27.4,
+     "sprints": 1
+    },
+    "2": {
+     "team": 1,
+     "total_distance": 24.0,
+     "avg_speed": 10.6,
+     "max_speed": 21.6,
+     "sprints": 1
+    }
+   },
+   "corrected": {
+    "1": {
+     "status": "measured",
+     "observed_seconds": 10.88,
+     "runs": 1,
+     "discontinuities": 0,
+     "distance_m": 43.42,
+     "avg_speed_kmh": 14.37,
+     "max_speed_kmh": 26.56,
+     "sprints": 1
+    },
+    "2": {
+     "status": "measured",
+     "observed_seconds": 8.17,
+     "runs": 1,
+     "discontinuities": 0,
+     "distance_m": 24.49,
+     "avg_speed_kmh": 10.79,
+     "max_speed_kmh": 19.75,
+     "sprints": 0
+    }
+   }
+  },
+  "track_discontinuity_and_single_frame_glitch": {
+   "truth": {
+    "p1": {
+     "observed_distance_m": 49.716383049716384,
+     "note": "jump of 45 m between two halves at frame 150"
+    },
+    "p2": {
+     "distance_m": 49.88321654988322,
+     "note": "one sample displaced 25 m"
+    }
+   },
+   "original_with_correct_fps": {
+    "1": {
+     "team": 1,
+     "total_distance": 47.9,
+     "avg_speed": 18.0,
+     "max_speed": 19.0,
+     "sprints": 0
+    },
+    "2": {
+     "team": 1,
+     "total_distance": 46.3,
+     "avg_speed": 18.1,
+     "max_speed": 20.2,
+     "sprints": 0
+    }
+   },
+   "corrected": {
+    "1": {
+     "status": "measured",
+     "observed_seconds": 9.94,
+     "runs": 2,
+     "discontinuities": 1,
+     "distance_m": 49.76,
+     "avg_speed_kmh": 18.01,
+     "max_speed_kmh": 18.6,
+     "sprints": 0
+    },
+    "2": {
+     "status": "measured",
+     "observed_seconds": 9.98,
+     "runs": 1,
+     "discontinuities": 0,
+     "distance_m": 49.88,
+     "avg_speed_kmh": 18.0,
+     "max_speed_kmh": 18.73,
+     "sprints": 0
+    }
+   }
+  }
+ },
+ "camera": {
+  "stationary_players_under_3px_per_frame_pan": {
+   "truth": {
+    "distance_m": 0.0,
+    "speed_kmh": 0.0,
+    "total_offset_px": -357.0
+   },
+   "original": {
+    "camera_total_dx_px": 0.0,
+    "players": {
+     "1": {
+      "team": 1,
+      "total_distance": 23.8,
+      "avg_speed": 21.6,
+      "max_speed": 22.5,
+      "sprints": 1
+     },
+     "2": {
+      "team": 1,
+      "total_distance": 23.8,
+      "avg_speed": 21.5,
+      "max_speed": 22.2,
+      "sprints": 1
+     },
+     "3": {
+      "team": 1,
+      "total_distance": 23.8,
+      "avg_speed": 21.5,
+      "max_speed": 22.0,
+      "sprints": 1
+     }
+    }
+   },
+   "corrected": {
+    "camera_final_offset_px": -357.0,
+    "max_offset_error_px": 0.0,
+    "state_counts": {
+     "ok": 119,
+     "reference": 1
+    },
+    "ms_per_frame_1080p": 38.6,
+    "players": {
+     "1": {
+      "status": "measured",
+      "observed_seconds": 3.97,
+      "runs": 1,
+      "discontinuities": 0,
+      "distance_m": 0.0,
+      "avg_speed_kmh": 0.0,
+      "max_speed_kmh": 0.28,
+      "sprints": 0
+     },
+     "2": {
+      "status": "measured",
+      "observed_seconds": 3.97,
+      "runs": 1,
+      "discontinuities": 0,
+      "distance_m": 0.0,
+      "avg_speed_kmh": 0.0,
+      "max_speed_kmh": 0.17,
+      "sprints": 0
+     },
+     "3": {
+      "status": "measured",
+      "observed_seconds": 3.97,
+      "runs": 1,
+      "discontinuities": 0,
+      "distance_m": 0.0,
+      "avg_speed_kmh": 0.0,
+      "max_speed_kmh": 0.24,
+      "sprints": 0
+     }
+    }
+   }
+  },
+  "stationary_players_under_8px_per_frame_pan": {
+   "truth": {
+    "distance_m": 0.0,
+    "speed_kmh": 0.0,
+    "total_offset_px": -952.0
+   },
+   "original": {
+    "camera_total_dx_px": -951.9954500198364,
+    "players": {
+     "1": {
+      "team": 1,
+      "total_distance": 0.0,
+      "avg_speed": 0.0,
+      "max_speed": 0.0,
+      "sprints": 0
+     },
+     "2": {
+      "team": 1,
+      "total_distance": 0.0,
+      "avg_speed": 0.0,
+      "max_speed": 0.0,
+      "sprints": 0
+     },
+     "3": {
+      "team": 1,
+      "total_distance": 0.0,
+      "avg_speed": 0.0,
+      "max_speed": 0.0,
+      "sprints": 0
+     }
+    }
+   },
+   "corrected": {
+    "camera_final_offset_px": -952.001,
+    "max_offset_error_px": 0.001,
+    "state_counts": {
+     "ok": 119,
+     "reference": 1
+    },
+    "ms_per_frame_1080p": 38.7,
+    "players": {
+     "1": {
+      "status": "measured",
+      "observed_seconds": 3.97,
+      "runs": 1,
+      "discontinuities": 0,
+      "distance_m": 0.0,
+      "avg_speed_kmh": 0.0,
+      "max_speed_kmh": 0.28,
+      "sprints": 0
+     },
+     "2": {
+      "status": "measured",
+      "observed_seconds": 3.97,
+      "runs": 1,
+      "discontinuities": 0,
+      "distance_m": 0.0,
+      "avg_speed_kmh": 0.0,
+      "max_speed_kmh": 0.17,
+      "sprints": 0
+     },
+     "3": {
+      "status": "measured",
+      "observed_seconds": 3.97,
+      "runs": 1,
+      "discontinuities": 0,
+      "distance_m": 0.0,
+      "avg_speed_kmh": 0.0,
+      "max_speed_kmh": 0.24,
+      "sprints": 0
+     }
+    }
+   }
+  }
+ },
+ "limitations": [
+  "Camera model is translation only. A true pan-tilt-zoom camera produces perspective-dependent image motion; the per-frame misfit test then suspends measurement rather than correcting it.",
+  "Chained pairwise offsets accumulate drift. The reported uncertainty assumes independent errors and a 0.02 px per-step floor; systematic bias is not modelled.",
+  "A segment after a cut, zoom or unrecoverable loss is not calibrated and is excluded until a calibration for it is supplied. Re-registration to the reference view is not attempted.",
+  "Geometry alone cannot detect every incorrect pairing of image and pitch points; a mutually consistent mislabelling fits perfectly.",
+  "Foot points are projected as ground contact. Ball positions are projected the same way, so an airborne ball is displaced.",
+  "Smoothing window, step, noise floor and sprint thresholds are configuration choices, not validated on footage.",
+  "Synthetic noise is Gaussian and independent; real detection jitter is correlated and bounding-box dependent.",
+  "Ball control is an estimate from trusted foot-to-ball distance and excludes unseen players; unknown is reported explicitly.",
+  "Timing relies on supplied timestamps. video_timeline was tested on a synthetic container only; no footage was processed."
+ ]
+}

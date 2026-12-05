@@ -27,6 +27,16 @@ flowchart LR
     V --> F[Multi-view foul recognition]
 ```
 
+## Research Lab
+
+The [`lab`](lab) folder holds the Foulpraisal Research Lab, a local demonstration application. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics and advisory jersey reading on one computer, shows the speed and distance of each player on an annotated video, and keeps the raw output of every stage inspectable. It is built on the corrected components from the studies here.
+
+The Lab is a demonstration, not a result. The findings of this project are the audits, experiments and reports listed in the other sections, and the Lab does not add to or replace them. Its quantitative checks use generated scenes with known truth, its jersey readers keep the limits described below, and its calibration and camera compensation have not been validated on real footage. [Lab documentation](lab/README.md) · [Limitations](lab/LIMITATIONS.md)
+
+<img src="lab/baseline/results/screenshots/04-analytics.png" alt="Analytics view of the Research Lab for a generated demonstration scene" width="640">
+
+The screenshot shows a generated scene with scripted detections. No footage or image derived from footage is published.
+
 ## Jersey number recognition
 
 The central question is whether a model that reads shirt numbers well in one match can do so in another. A jersey reader here takes cropped tracklets of a player, samples up to five frames, scores each with an EfficientNet-B0 and averages the probabilities into one decision.
@@ -55,7 +65,7 @@ Reading fewer frames is the main saving found so far. Five uniform frames needed
 
 ## Limitations
 
-The refit comparisons use three matches, six squads and one fitting seed per recipe, and tracklets from the same player are correlated. They are reported as counts without intervals. Kit exposure was assessed by eye on sampled crops, and its overlap with player identity cannot be separated here. Every jersey experiment starts from supplied crops, so errors from upstream detection and tracking are not included. The detection validation images have no verified match grouping. The VARS comparison is blocked on video access. Source footage, model weights and per-tracklet predictions are licensed or private and are not published. The repository has no licence file yet.
+The refit comparisons use three matches, six squads and one fitting seed per recipe, and tracklets from the same player are correlated. They are reported as counts without intervals. Kit exposure was assessed by eye on sampled crops, and its overlap with player identity cannot be separated here. Every jersey experiment starts from supplied crops, so errors from upstream detection and tracking are not included. The detection validation images have no verified match grouping. The VARS comparison is blocked on video access. Source footage, model weights and per-tracklet predictions are licensed or private and are not published. The repository has no licence file yet, and the Research Lab depends on components whose terms are still to be resolved ([notices](lab/README.md#third-party-notices-and-licensing)).
 
 ## Next steps
 
@@ -74,5 +84,7 @@ python -m unittest discover -s tests -v
 ```
 
 Most tests run from a clean checkout. The checks that verify sealed predictions and tracklet-level results need the private archive and source data. [Recovery inventory](docs/recovery.json) · [Reference preservation](docs/reference-preservation.md)
+
+The Research Lab has its own installation, startup and test instructions in [lab/README.md](lab/README.md).
 
 The upstream application is [Foulpraisal](https://github.com/crestadev/Foulpraisal). Citation details are in [CITATION.cff](CITATION.cff).

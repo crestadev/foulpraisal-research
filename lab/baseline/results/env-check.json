@@ -1,0 +1,73 @@
+{
+ "python": "3.12.16",
+ "platform": "Windows-11-10.0.26300-SP0",
+ "libraries": {
+  "torch": "2.7.0+cu128",
+  "torchvision": "0.22.0+cu128",
+  "numpy": "2.4.2",
+  "cv2": "4.13.0",
+  "ultralytics": "8.4.12",
+  "torchreid": "0.2.5",
+  "lap": "0.5.12",
+  "scipy": "1.17.0",
+  "sklearn": "1.8.0",
+  "pandas": "3.0.0",
+  "PIL": "12.1.0"
+ },
+ "cuda": {
+  "available": true,
+  "built": "12.8",
+  "device": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+  "total_memory_mb": 12199.4375,
+  "capability": "sm_120",
+  "architecture_compiled": true,
+  "peak_allocated_mb": 322.0478515625
+ },
+ "model_sha256": {
+  "detector_best": "31754d7dcf84bdf3ad2717e9756bb2d4545df48daaa2592f18db3737b8c61879",
+  "detector_base": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
+  "reid_osnet_x0_25": "9a5a69b76f6164ed1b5fb87553b6899e88f617b3c6d4c1a3c7a3e9c2e9b1ec09",
+  "jersey_legacy": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d"
+ },
+ "detector": {
+  "classes": {
+   "0": "ball",
+   "1": "goalkeeper",
+   "2": "player",
+   "3": "referee"
+  },
+  "input_frame": "1920x1080 random noise",
+  "boxes_on_noise": 0,
+  "ms_per_frame": 8.560665000186418,
+  "device": "cuda:0"
+ },
+ "reid": {
+  "feature_shape": [
+   18,
+   512
+  ],
+  "finite": true,
+  "backbone": "OSNet",
+  "torchreid_available": true,
+  "checkpoint_backbone_tensors": 565,
+  "tensors_identical_to_checkpoint": 565,
+  "device": "cuda",
+  "ms_per_18_crops": 13.431114999912097
+ },
+ "jersey_legacy": {
+  "checkpoint_keys": [
+   "epoch",
+   "input_size",
+   "model_state_dict",
+   "num_classes",
+   "val_acc"
+  ],
+  "val_acc": 0.8466029915300054,
+  "output_shape": [
+   32,
+   100
+  ],
+  "finite": true,
+  "ms_per_batch32": 9.508144999927026
+ }
+}

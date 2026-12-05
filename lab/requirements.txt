@@ -1,0 +1,22 @@
+# Pinned to the versions in the original application's ai/requirements.txt, except where noted.
+# Install into a separate target directory, never into the research environments:
+#   python -m pip install --target .venv/demo -r lab/requirements.txt --extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.7.0+cu128
+torchvision==0.22.0+cu128
+numpy==2.4.2
+opencv-python==4.13.0.92
+Pillow==12.1.0
+ultralytics==8.4.12
+torchreid==0.2.5
+timm==1.0.25
+lap==0.5.12
+scipy==1.17.0
+scikit-learn==1.8.0
+pandas==3.0.0
+gdown==6.5.2
+tensorboard==2.20.0
+imageio-ffmpeg==0.8.2
+fastapi==0.165.2
+uvicorn==0.55.0
+python-multipart==0.0.34
+httpx==0.29.0

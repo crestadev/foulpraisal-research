@@ -1,0 +1,191 @@
+{
+ "scope": "Synthetic video with scripted detections. Appearance and jersey stages are real model inference. No footage.",
+ "runs": {
+  "calibrated": {
+   "frames": 90,
+   "tracks": 8,
+   "measured_players": 8,
+   "distance_error_m_max": 0.33410357944642755,
+   "distance_error_m_mean": 0.3023585091173546,
+   "camera_state_counts": {
+    "ok": 89,
+    "reference": 1
+   },
+   "ball_control": {
+    "team_1": 0.0,
+    "team_2": 0.0,
+    "unknown": 100.0,
+    "basis": "estimate from trusted foot-to-ball distance, no carry-forward",
+    "unknown_reasons": {
+     "no_trusted_player_in_range": 90
+    },
+    "ball_frames_observed": 90,
+    "ball_frames_interpolated": 0,
+    "ball_observations_rejected": 0
+   },
+   "jersey_status_counts": {
+    "1:unreadable": 7,
+    "5:unreadable": 8,
+    "25:unreadable": 8,
+    "1:abstain": 1
+   },
+   "stages": {
+    "detector": {
+     "kind": "scripted_synthetic",
+     "name": "scripted detections for a synthetic test"
+    },
+    "appearance": {
+     "kind": "model",
+     "name": "OSNet x0.25 appearance extractor (torchreid)",
+     "backbone": "OSNet",
+     "weights_sha256": "9a5a69b76f6164ed1b5fb87553b6899e88f617b3c6d4c1a3c7a3e9c2e9b1ec09",
+     "device": "cuda"
+    },
+    "tracker": "ByteTrackAssociator",
+    "camera": "translation-only compensation (service.pipeline.camera)",
+    "calibration": "calibrated",
+    "jersey": {
+     "recipe": "digit_head",
+     "fold": "4",
+     "checkpoint_sha256": "4ec2e985f4bf0e3a6db33142cc29bc3ab9850420049c7c4bf39ad34e65c8ad7e",
+     "precision": "float32"
+    }
+   },
+   "processing": {
+    "seconds": {
+     "timeline": 0.102,
+     "detect": 0.02,
+     "appearance": 6.551,
+     "track": 0.213,
+     "colour": 0.013,
+     "camera": 2.923,
+     "pass1": 10.387,
+     "jersey": 2.224,
+     "pass2_jersey": 2.405,
+     "analytics": 0.445,
+     "export": 0.047,
+     "annotated_video": 0.492
+    },
+    "ms_per_frame": {
+     "detect": 0.221,
+     "appearance": 72.788,
+     "track": 2.362,
+     "colour": 0.146,
+     "camera": 32.474
+    },
+    "peak_process_memory_mb": 2022.0,
+    "peak_gpu_allocated_mb": 35.1
+   },
+   "files": [
+    "annotated.mp4",
+    "ball_control.csv",
+    "camera.csv",
+    "checksums.json",
+    "detections.csv",
+    "heatmap_team_1.csv",
+    "heatmap_team_2.csv",
+    "jersey_advisory.csv",
+    "manifest.json",
+    "movement_observations.csv",
+    "players.csv",
+    "report.json",
+    "team_assignments.csv",
+    "teams.csv",
+    "tracks.csv",
+    "trajectories.csv"
+   ]
+  },
+  "uncalibrated": {
+   "frames": 90,
+   "tracks": 8,
+   "measured_players": 0,
+   "distance_error_m_max": null,
+   "distance_error_m_mean": null,
+   "camera_state_counts": {
+    "ok": 89,
+    "reference": 1
+   },
+   "ball_control": {
+    "team_1": 0.0,
+    "team_2": 0.0,
+    "unknown": 100.0,
+    "basis": "estimate from trusted foot-to-ball distance, no carry-forward",
+    "unknown_reasons": {
+     "ball_unavailable": 90
+    },
+    "ball_frames_observed": 0,
+    "ball_frames_interpolated": 0,
+    "ball_observations_rejected": 0
+   },
+   "jersey_status_counts": {
+    "1:unreadable": 7,
+    "5:unreadable": 8,
+    "25:unreadable": 8,
+    "1:abstain": 1
+   },
+   "stages": {
+    "detector": {
+     "kind": "scripted_synthetic",
+     "name": "scripted detections for a synthetic test"
+    },
+    "appearance": {
+     "kind": "model",
+     "name": "OSNet x0.25 appearance extractor (torchreid)",
+     "backbone": "OSNet",
+     "weights_sha256": "9a5a69b76f6164ed1b5fb87553b6899e88f617b3c6d4c1a3c7a3e9c2e9b1ec09",
+     "device": "cuda"
+    },
+    "tracker": "ByteTrackAssociator",
+    "camera": "translation-only compensation (service.pipeline.camera)",
+    "calibration": "uncalibrated",
+    "jersey": {
+     "recipe": "digit_head",
+     "fold": "4",
+     "checkpoint_sha256": "4ec2e985f4bf0e3a6db33142cc29bc3ab9850420049c7c4bf39ad34e65c8ad7e",
+     "precision": "float32"
+    }
+   },
+   "processing": {
+    "seconds": {
+     "timeline": 0.098,
+     "detect": 0.015,
+     "appearance": 6.81,
+     "track": 0.169,
+     "colour": 0.008,
+     "camera": 2.338,
+     "pass1": 9.654,
+     "jersey": 1.919,
+     "pass2_jersey": 2.091,
+     "analytics": 0.012,
+     "export": 0.049
+    },
+    "ms_per_frame": {
+     "detect": 0.162,
+     "appearance": 75.661,
+     "track": 1.881,
+     "colour": 0.094,
+     "camera": 25.982
+    },
+    "peak_process_memory_mb": 2043.2,
+    "peak_gpu_allocated_mb": 35.1
+   },
+   "files": [
+    "ball_control.csv",
+    "camera.csv",
+    "checksums.json",
+    "detections.csv",
+    "heatmap_team_1.csv",
+    "heatmap_team_2.csv",
+    "jersey_advisory.csv",
+    "manifest.json",
+    "movement_observations.csv",
+    "players.csv",
+    "report.json",
+    "team_assignments.csv",
+    "teams.csv",
+    "tracks.csv",
+    "trajectories.csv"
+   ]
+  }
+ }
+}
