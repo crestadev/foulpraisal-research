@@ -66,7 +66,7 @@ function FrameCanvas({ src, pairs, preview, pending, probe, onPick, onSize }) {
   }, [ready, pairs, preview, pending, probe]);
 
   return (
-    <canvas ref={canvas} className="w-full cursor-crosshair rounded-md border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900" aria-label="Video frame"
+    <canvas ref={canvas} className="block h-auto w-full cursor-crosshair rounded-md border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900" aria-label="Video frame"
       onClick={(e) => {
         const r = canvas.current.getBoundingClientRect();
         onPick([(e.clientX - r.left) * canvas.current.width / r.width, (e.clientY - r.top) * canvas.current.height / r.height]);

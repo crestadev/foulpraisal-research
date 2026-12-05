@@ -38,7 +38,7 @@ function FrameView({ jobId, frame, record }) {
     };
     el.src = api.urls.jobFrame(jobId, { index: frame });
   }, [jobId, frame, record]);
-  return <canvas ref={canvas} className="w-full rounded-md border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900" aria-label={`Frame ${frame}`} />;
+  return <canvas ref={canvas} className="block h-auto w-full rounded-md border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900" aria-label={`Frame ${frame}`} />;
 }
 
 function FrameDetail({ record }) {

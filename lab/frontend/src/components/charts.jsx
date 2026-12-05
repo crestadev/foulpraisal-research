@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, LabelList, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { Card, Empty } from "./ui.jsx";
 import { TEAM, fmt } from "../lib/format.js";
 
@@ -22,18 +22,20 @@ export function LeaderboardChart({ title, unit, entries, digits = 0, subtitle })
       {data.length === 0 ? <Empty title="No measured players">Leaderboards only include players with measured values.</Empty> : (
         <div style={{ height: Math.max(140, data.length * 26 + 40) }}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }}>
+            <BarChart data={data} layout="vertical" margin={{ left: 8, right: 44 }}>
               {grid}
-              <XAxis type="number" tick={axis} axisLine={false} tickLine={false} unit={unit ? ` ${unit}` : ""} />
+              <XAxis type="number" tick={axis} axisLine={false} tickLine={false} unit={unit ? ` ${unit}` : ""} domain={[0, (max) => Math.max(1, max)]} allowDecimals={digits > 0} />
               <YAxis type="category" dataKey="name" tick={axis} axisLine={false} tickLine={false} width={44} />
               <Tooltip content={<Tip rows={(d) => [["Track", d.name], [title, `${fmt(d.value, digits)} ${unit || ""}`], ["Team", TEAM[d.team]?.name]]} />} cursor={{ fillOpacity: 0.06 }} />
-              <Bar dataKey="value" radius={[0, 3, 3, 0]}>
+              <Bar dataKey="value" radius={[0, 3, 3, 0]} isAnimationActive={false}>
                 {data.map((d, i) => <Cell key={i} fill={TEAM[d.team]?.color || TEAM[0].color} fillOpacity={0.85} />)}
+                <LabelList dataKey="value" position="right" formatter={(v) => fmt(v, digits)} style={{ fontSize: 11, fill: "currentColor", fillOpacity: 0.7 }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
       )}
+      {data.length > 0 && data.every((d) => d.value === 0) && <p className="mt-1 text-center text-xs text-slate-500">Measured value is 0 for all {data.length} players.</p>}
     </Card>
   );
 }
@@ -47,7 +49,7 @@ export function SpeedDistanceScatter({ rows }) {
       {rows.length === 0 ? <Empty title="Nothing to plot" /> : (
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{ top: 8, right: 16, bottom: 22, left: 4 }}>
+            <ScatterChart margin={{ top: 4, right: 16, bottom: 26, left: 4 }}>
               {grid}
               <XAxis dataKey="x" type="number" name="Observed distance" unit=" m" tick={axis} axisLine={false} tickLine={false}
                 label={{ value: "Observed valid distance (m)", position: "insideBottom", offset: -12, fontSize: 11, fill: "currentColor", fillOpacity: 0.6 }} />
@@ -55,7 +57,7 @@ export function SpeedDistanceScatter({ rows }) {
                 label={{ value: "Average speed (km/h)", angle: -90, position: "insideLeft", fontSize: 11, fill: "currentColor", fillOpacity: 0.6 }} />
               <ZAxis range={[90, 90]} />
               <Tooltip content={<Tip rows={(d) => [["Track", `#${d.id}`], ["Distance", `${fmt(d.x, 0)} m`], ["Avg speed", `${fmt(d.y, 1)} km/h`], ["Max speed", `${fmt(d.max, 1)} km/h`]]} />} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Legend verticalAlign="top" height={28} wrapperStyle={{ fontSize: 12 }} />
               {t1.length > 0 && <Scatter name="Team 1" data={t1} fill={TEAM[1].color} fillOpacity={0.8} />}
               {t2.length > 0 && <Scatter name="Team 2" data={t2} fill={TEAM[2].color} fillOpacity={0.8} />}
               {t0.length > 0 && <Scatter name="Unassigned" data={t0} fill={TEAM[0].color} fillOpacity={0.8} />}
@@ -90,7 +92,7 @@ export function SpeedOverTime({ series, selected, onToggle }) {
                   label={{ value: "Time (s)", position: "insideBottom", offset: -10, fontSize: 11, fill: "currentColor", fillOpacity: 0.6 }} />
                 <YAxis tick={axis} axisLine={false} tickLine={false} unit=" km/h" width={64} />
                 <Tooltip formatter={(v) => (v === null || v === undefined ? "unavailable" : `${Number(v).toFixed(1)} km/h`)} labelFormatter={(t) => `${t} s`} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Legend verticalAlign="top" height={40} wrapperStyle={{ fontSize: 12 }} />
                 {keys.filter((k) => selected.includes(k.id)).map((k) => (
                   <Line key={k.key} type="monotone" dataKey={k.key} name={`#${k.id}`} stroke={TEAM[k.team]?.color} strokeOpacity={0.45} dot={false} strokeWidth={1.2} connectNulls={false} isAnimationActive={false} />
                 ))}

@@ -12,3 +12,9 @@ A clip is processed only after its row below states a source and a permission. A
 Both files sit in the original application's media folder, which is read only for this project. The 30-second clip is the intended first uncalibrated baseline once its row is completed.
 
 The original application's media folder also holds a survey export with names and email addresses. It is not used and must never be copied into this repository.
+
+## Real-footage smoke test: blocked
+
+Status on 5 December 2026: **not run**. Neither clip has an established source or permission to process, and no authorisation was supplied for this verification, so no real footage was processed and no result was substituted.
+
+When a row above is completed, the smoke test is: upload the clip with the authorisation confirmation, run YOLO26, ByteTrack and the fine-tuned OSNet, calibrate each camera segment manually, then check annotated playback, trajectories, heatmaps, movement coverage and the ball-control estimate, and compare the jersey readers on the same tracklets. Record processing time, peak memory, measurement coverage and every observed failure. It is a demonstration smoke test and not an accuracy benchmark.

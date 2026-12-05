@@ -15,16 +15,16 @@ function DocViewer({ docs, filter, initial }) {
   useEffect(() => { if (!id) return; setText(null); api.researchDocument(id).then((d) => setText(d.text)).catch(setError); }, [id]);
   if (!list.length) return <Empty title="No documents found" />;
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-      <Card className="!p-3 h-fit">
+    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <Card className="!p-3 h-fit min-w-0 overflow-hidden">
         <ul className="space-y-0.5 text-sm">
           {list.map((d) => (
-            <li key={d.id}><button onClick={() => setId(d.id)} className={`w-full rounded px-2 py-1.5 text-left ${id === d.id ? "bg-sky-50 font-medium dark:bg-sky-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+            <li key={d.id}><button onClick={() => setId(d.id)} className={`block w-full min-w-0 rounded px-2 py-1.5 text-left ${id === d.id ? "bg-sky-50 font-medium dark:bg-sky-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
               <span className="block truncate">{d.title}</span><span className="block truncate font-mono text-[10px] text-slate-400">{d.id}</span></button></li>
           ))}
         </ul>
       </Card>
-      <Card><ErrorBox error={error} />{text === null ? <Spinner label="Loading" /> : <Markdown text={text} />}</Card>
+      <Card className="min-w-0"><ErrorBox error={error} />{text === null ? <Spinner label="Loading" /> : <Markdown text={text} />}</Card>
     </div>
   );
 }
