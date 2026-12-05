@@ -26,7 +26,7 @@ from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_setti
                     write_json)
 
 LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "projection", "pitch", "motion")
-DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "pitch", "motion"]
+DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "motion"]
 ARMS = (1, 5, 25)
 VERSION = "1.1"
 

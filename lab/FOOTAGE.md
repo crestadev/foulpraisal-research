@@ -13,8 +13,8 @@ Both files sit in the original application's media folder, which is read only fo
 
 The original application's media folder also holds a survey export with names and email addresses. It is not used and must never be copied into this repository.
 
-## Real-footage smoke test: blocked
+## Real-footage use: diagnostic only, permission not established
 
-Status on 5 December 2026: **not run**. Neither clip has an established source or permission to process, and no authorisation was supplied for this verification, so no real footage was processed and no result was substituted.
+Status on 6 December 2026. Two clips were run locally by the repository owner to diagnose the camera and calibration code: a 74 s clip at 1280×720 and a short clip at 1920×1080. Neither has an established source or permission to process, so the rows above are unchanged and nothing derived from the clips is published. The runs found problems (camera tracking lost during a fast pan, calibration covering a small part of the pitch) that are described in [LIMITATIONS.md](LIMITATIONS.md). They are not an accuracy evaluation, and no figure from them appears in this repository.
 
-When a row above is completed, the smoke test is: upload the clip with the authorisation confirmation, run YOLO26, ByteTrack and the fine-tuned OSNet, calibrate each camera segment manually, then check annotated playback, trajectories, heatmaps, movement coverage and the ball-control estimate, and compare the jersey readers on the same tracklets. Record processing time, peak memory, measurement coverage and every observed failure. It is a demonstration smoke test and not an accuracy benchmark.
+Before any footage result is published, a row above must state the source and the permission. The smoke test then is: upload the clip with the authorisation confirmation, run YOLO26, ByteTrack and the fine-tuned OSNet, calibrate each camera shot, then check annotated playback, trajectories, heatmaps, movement coverage and the ball-control estimate, and compare the jersey readers on the same tracklets. Record processing time, peak memory, measurement coverage and every observed failure.

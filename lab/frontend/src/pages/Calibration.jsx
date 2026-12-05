@@ -326,7 +326,7 @@ export default function Calibration() {
     lab.reloadReport(); await lab.refreshJobs(); await load();
   });
   const redraw = run("redraw", async () => {
-    await api.annotate(activeJobId, [...new Set([...(freshness?.annotated?.layers || ["boxes", "ids", "teams", "jersey", "camera"]), "pitch", "motion"])]);
+    await api.annotate(activeJobId, [...new Set([...(freshness?.annotated?.layers || ["boxes", "ids", "teams", "jersey", "camera"]).filter((layer) => layer !== "pitch"), "motion"])]);
     setApplied((a) => ({ ...a, video: false, redrawing: true })); await lab.refreshJobs();
   });
   const removeSaved = run("remove", async () => {
@@ -442,7 +442,7 @@ export default function Calibration() {
           <div className="mt-2 flex flex-wrap gap-2">
             {applied.measured > 0 && <Link to="/analytics" className="btn btn-primary btn-sm">Match analytics<ArrowRight size={13} /></Link>}
             {applied.measured > 0 && <Link to="/tactical" className="btn btn-sm">Tactical view</Link>}
-            {applied.video && <button className="btn btn-sm" onClick={redraw} disabled={!!busy}>Redraw the annotated video with pitch lines</button>}
+            {applied.video && <button className="btn btn-sm" onClick={redraw} disabled={!!busy}>Redraw annotated video</button>}
             {shots.some((s) => !s.saved_payload && s.id !== segment && s.usable_frames >= fps && (s.mean_people ?? 0) >= 4) && <span className="self-center text-xs">Other wide shots are still uncalibrated.</span>}
           </div>
         </div>

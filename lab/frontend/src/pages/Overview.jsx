@@ -8,7 +8,7 @@ import { fmtBytes } from "../lib/format.js";
 import { STAGES, STEPS, fmtClock, workflow } from "../lib/workflow.js";
 
 const LAYERS = [["boxes", "Player boxes"], ["ids", "Track numbers"], ["teams", "Team colours"], ["jersey", "Shirt numbers"], ["motion", "Speed and distance per player"], ["pitch", "Pitch lines (after calibration)"], ["camera", "Frame and shot caption"], ["projection", "Measured or not, per player"]];
-const DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "pitch", "motion"];
+const DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "motion"];
 const RECIPES = [["historical", "Original Foulpraisal reader (EfficientNet-B0)"], ["whole_number", "Research: whole-number classifier"],
   ["digit_head", "Research: digit classifier"], ["colour_augmented_digit_head", "Research: colour-augmented digit classifier"]];
 const DEFAULTS = { detector: "yolo26", player_conf: 0.4, referee_conf: 0.4, ball_conf: 0.12, tracker_w_iou: 0.5, tracker_w_app: 0.5, tracker_app_thresh: 0.5,
@@ -302,7 +302,7 @@ export default function Overview() {
     if (!window.confirm(`Delete "${video.name}" and every analysis made from it?`)) return;
     await api.deleteVideo(video.id); selectVideo(null); await lab.refreshVideos(); await lab.refreshJobs();
   });
-  const redraw = wrap(async () => { await api.annotate(activeJobId, active?.config?.layers?.length ? [...new Set([...active.config.layers, "pitch", "motion"])] : DEFAULT_LAYERS); await lab.refreshJobs(); });
+  const redraw = wrap(async () => { await api.annotate(activeJobId, [...new Set([...(active?.config?.layers?.length ? active.config.layers : DEFAULT_LAYERS).filter((layer) => layer !== "pitch"), "motion"])]); await lab.refreshJobs(); });
 
   const showSettings = video && !running && (!shown || again || ["failed", "cancelled"].includes(shown.status));
   const results = mine && report && shown?.id === activeJobId && shown.status === "succeeded";

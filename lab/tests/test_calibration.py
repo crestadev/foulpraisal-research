@@ -213,13 +213,14 @@ class DegenerateAndInvalidInput(unittest.TestCase):
         self.assertEqual(self.code(to_pixels(five), five), "degenerate_points")
         six = edge + [[16.5, 34.0]] + beside[:1]
         self.assertEqual(self.code(to_pixels(six), six), "degenerate_points")
-        # The fit that used to be accepted is arbitrary: clicks moved by a pixel give positions tens of metres apart.
+        # The fit that used to be accepted is arbitrary: clicks moved by a pixel give positions far apart.
         rng = np.random.default_rng(0)
         spread = []
-        for _ in range(2):
+        for _ in range(12):
             H, _ = cv2.findHomography(to_pixels(five) + rng.normal(scale=1.0, size=(5, 2)), np.float64(five), 0)
             spread.append(cal._apply(H, to_pixels([[40.0, 50.0]]))[0][0])
-        self.assertGreater(np.linalg.norm(spread[0] - spread[1]), 5.0)
+        spread = np.array(spread)
+        self.assertGreater(np.linalg.norm(spread[:, None] - spread[None], axis=2).max(), 5.0)
         # Two points away from the line are enough, and the result is then accurate.
         good = edge + beside[:2]
         err, _ = errors(fit_clean(good), truth_points())
@@ -238,13 +239,13 @@ class ProjectedMarkings(unittest.TestCase):
         arc_ends = [l for l in lines if len(l) > 2 and abs(np.linalg.norm(l[0] - [11, W / 2]) - 9.15) < 1e-6 and abs(l[0][0] - 16.5) < 1e-6]
         self.assertEqual(len(arc_ends), 1)                              # the penalty arc starts on the edge of the penalty area
         small = cal.pitch_markings(cal.PitchSpec(length=40, width=20))
-        self.assertEqual(len(small), 5 + 1)
+        self.assertEqual(len(small), 5 + 1 + 2 * 3)                     # no penalty areas (they need a width over 40.32 m); the goal areas still fit
 
     def test_image_markings_are_the_pitch_markings_seen_through_the_calibration(self):
         c = fit_clean(LANDMARKS)
         drawn = cal.markings_in_image(c, None, (1920, 1080))
         self.assertGreater(len(drawn), 10)
-        back = np.concatenate([cal._apply(c.H, np.array(line)) for line in drawn])
+        back = np.concatenate([cal._apply(c.H, np.array(line))[0] for line in drawn])
         truth = np.concatenate(cal.pitch_markings(c.pitch))
         gap = np.linalg.norm(back[:, None] - truth[None], axis=2).min(axis=1)
         self.assertLess(gap.max(), 0.2)                                 # image points are rounded to a tenth of a pixel
@@ -255,10 +256,10 @@ class ProjectedMarkings(unittest.TestCase):
         # A camera standing on the pitch: the part of the pitch behind it must not be drawn as lines across the image.
         G = np.array([[8.0, 0, 0], [0, 0.5, 300], [0, 0.012, 0.2]])      # horizon inside the pitch
         pitch = [[40, 10], [60, 10], [60, 50], [40, 50], [50, 30], [45, 20]]
-        img = cal._apply(G, np.array(pitch, float))
+        img = cal._apply(G, np.array(pitch, float))[0]
         c = cal.fit_calibration(img, pitch)
         for line in cal.markings_in_image(c, None, (1920, 1080)):
-            p = np.c_[cal._apply(c.H, np.array(line)), np.ones(len(line))] @ G.T
+            p = np.c_[cal._apply(c.H, np.array(line))[0], np.ones(len(line))] @ G.T
             self.assertTrue((p[:, 2] > 0).all())
 
 

@@ -32,7 +32,7 @@ def reader_for(choice):
     return cached(("jersey", spec.label), lambda: jr.JerseyReader(jr.JerseyModel(spec)))
 
 
-DEFAULT_LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion")
+DEFAULT_LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "motion")
 
 
 def pipeline_config(cfg):

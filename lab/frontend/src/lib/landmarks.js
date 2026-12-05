@@ -47,6 +47,8 @@ export function fitQuality(preview, points) {
   const a = preview.assessment;
   const outliers = a.points - a.inliers;
   if (a.consistency_grade === "unassessed") return { tone: "amber", label: "Not checkable yet", text: `With ${a.points} points the fit cannot be checked. Add ${Math.max(1, 6 - a.points)} more landmark${6 - a.points > 1 ? "s" : ""}.` };
+  const coverageWarning = a.warnings?.find((warning) => warning.includes("The pitch points span only"));
+  if (coverageWarning) return { tone: "amber", label: "Limited pitch coverage", text: `${coverageWarning} Add landmarks farther across the field; positions outside their span are not used for speed or distance.` };
   if (a.consistency_grade === "consistent") return { tone: outliers ? "amber" : "green", label: outliers ? "Good fit, check the red point" : "Points agree well",
     text: outliers ? `${outliers} point${outliers > 1 ? "s do" : " does"} not agree with the others and ${outliers > 1 ? "are" : "is"} ignored. Remove or re-mark ${outliers > 1 ? "them" : "it"}.` : "The pink lines should lie on the painted pitch markings." };
   if (a.consistency_grade === "marginal") return { tone: "amber", label: "Points partly disagree", text: "Check that every marker sits exactly on its landmark, and that each one is paired with the right landmark." };

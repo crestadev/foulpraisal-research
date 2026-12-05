@@ -49,6 +49,7 @@ class CameraConfig:
     fb_error_px: float = 0.5
     ransac_px: float = 1.5
     max_residual_px: float = 1.0        # RMS misfit of the homography on inlier features
+    max_noise_scale: float = 2.5        # cap on scaling the three per-point gates above by the measured tracking noise (motion blur)
     max_hop_sigma_px: float = 1.0       # split-half standard error of one registration, averaged over the frame
     max_uncertainty_px: float = 3.0     # accumulated 1-sigma error along the keyframe chain beyond which frames are unusable
     lk_precision_px: float = 0.02       # floor of the standard error of one registration
@@ -210,7 +211,12 @@ def _register(src_gray, src_pts, gray, boxes, guess, cfg):
     p0 = pred[vis].reshape(-1, 1, 2)
     p1, s1, _ = cv2.calcOpticalFlowPyrLK(warped, gray, p0, None, **LK)
     back, s0, _ = cv2.calcOpticalFlowPyrLK(gray, warped, p1, None, **LK)
-    keep = (s1.ravel() == 1) & (s0.ravel() == 1) & (np.linalg.norm(back - p0, axis=2).ravel() < cfg.fb_error_px)
+    fb = np.linalg.norm(back - p0, axis=2).ravel()
+    tracked = (s1.ravel() == 1) & (s0.ravel() == 1)
+    # Blur spreads every track, not one region, so the per-point gates follow the measured noise. The fit-precision limits stay fixed.
+    noise = min(cfg.max_noise_scale, max(1.0, 2.0 * float(np.median(fb[tracked])) / cfg.fb_error_px)) if tracked.any() else 1.0
+    out["noise_scale"] = noise
+    keep = tracked & (fb < cfg.fb_error_px * noise)
     p1 = p1.reshape(-1, 2)
     keep &= (p1[:, 0] >= 0) & (p1[:, 0] < w) & (p1[:, 1] >= 0) & (p1[:, 1] < h)
     if mask is not None:
@@ -219,7 +225,7 @@ def _register(src_gray, src_pts, gray, boxes, guess, cfg):
     out["kept"] = len(a)
     if len(a) < cfg.min_features:
         return out
-    G, inl = cv2.findHomography(a, c, cv2.RANSAC, cfg.ransac_px, maxIters=2000, confidence=0.995)
+    G, inl = cv2.findHomography(a, c, cv2.RANSAC, cfg.ransac_px * noise, maxIters=2000, confidence=0.995)
     if G is None or inl is None or inl.sum() < cfg.min_features:
         out["inliers"] = 0 if inl is None else int(inl.sum())
         return out
@@ -235,7 +241,7 @@ def _register(src_gray, src_pts, gray, boxes, guess, cfg):
                occupancy=len(inlier_cells) / max(len(expected_cells), 1), cells=len(inlier_cells), resid_rms=resid, overlap=overlap, scale=scale,
                problem=INCONSISTENT_MOTION)
     if (out["ratio"] < cfg.min_inlier_ratio or out["support"] < cfg.min_support or out["occupancy"] < cfg.min_occupancy
-            or out["cells"] < cfg.min_cells or resid > cfg.max_residual_px or not _sane(G, shape)):
+            or out["cells"] < cfg.min_cells or resid > cfg.max_residual_px * noise or not _sane(G, shape)):
         return out
     out["sigma"] = max(_split_half_sigma(a, c, shape), cfg.lk_precision_px)
     if out["sigma"] > cfg.max_hop_sigma_px:
@@ -252,6 +258,8 @@ def _motion_generator(config):
     key = None              # keyframe: gray, pts, M (keyframe to reference), var, index
     guess = np.eye(3)       # keyframe to the last registered frame
     prev = None             # previous frame: gray, boxes, pts (found on demand), and M, var when it was registered
+    last, drift = None, None  # last registered frame, and the frame-to-frame motion since it (a prediction only, never a result)
+    velocity = None         # the latest measured motion between consecutive frames, used to bridge a step that could not be measured
     gap = streak = 0
     centre = None
 
@@ -280,6 +288,9 @@ def _motion_generator(config):
     def pair(a, f):
         return _register(a["gray"], points(a), f["gray"], f["boxes"], np.eye(3), cfg) if a is not None else dict(ok=False)
 
+    def moving(G):
+        return G is not None and np.abs(_apply(G, centre[None]) - centre).max() > 0.5   # duplicated frames carry no motion to extrapolate
+
     t = -1
     while True:
         item = yield (None if not states else dict(offset=offsets[-1], state=states[-1], event=events[-1], segment=segs[-1], confidence=conf[-1],
@@ -301,6 +312,7 @@ def _motion_generator(config):
             if ready:
                 start(t, gray, cur["pts"], "start" if not segments else LOST_TRACKING)
                 cur.update(M=np.eye(3), var=0.0)
+                last, drift = cur, np.eye(3)
             else:
                 fail(LOST_TRACKING if segments else INSUFFICIENT_FEATURES, seg_id)
             prev = cur
@@ -323,8 +335,10 @@ def _motion_generator(config):
                 if np.sqrt(source["var"]) > cfg.max_uncertainty_px and len(points(cur)) >= cfg.min_features:
                     start(t, gray, cur["pts"], UNCERTAINTY_EXCEEDED)   # the chain itself is exhausted: later frames cannot recover
                     cur.update(M=np.eye(3), var=0.0)
+                    last, drift = cur, np.eye(3)
                 else:
                     fail(UNCERTAINTY_EXCEEDED, seg_id, reg["inliers"])
+                    drift = None
                     if not chained:
                         guess = reg["G"]
                 prev = cur
@@ -332,6 +346,9 @@ def _motion_generator(config):
             emit(M, OK, None, sigma, float(max(0.0, min(1.0, reg["inliers"] / 100, reg["ratio"], 1 - sigma / cfg.max_uncertainty_px))),
                  reg["inliers"], seg_id)
             cur.update(M=M, var=var)
+            if prev is not None and prev["M"] is not None and moving(np.linalg.inv(M) @ prev["M"]):
+                velocity = np.linalg.inv(M) @ prev["M"]
+            last, drift = cur, np.eye(3)
             aged = reg["inliers"] < cfg.keyframe_min_inliers and t - key["index"] >= cfg.keyframe_min_age
             moved = reg["overlap"] < cfg.keyframe_overlap or not (1 / cfg.keyframe_scale < reg["scale"] < cfg.keyframe_scale)
             if chained or ((aged or moved) and len(points(cur)) >= cfg.min_features):
@@ -342,11 +359,32 @@ def _motion_generator(config):
             continue
 
         gap += 1
-        streak = streak + 1 if pair(prev, cur)["ok"] else 0
+        step = pair(prev, cur)
+        streak = streak + 1 if step["ok"] else 0
+        if step["ok"] and moving(step["G"]):
+            velocity = step["G"]
+        motion = step["G"] if step["ok"] else velocity
+        drift = motion @ drift if motion is not None and drift is not None else None
+        # Before calling this a new shot, register the frame directly against the last registered one, with the frame-to-frame motion
+        # as the starting guess. The result must pass the same tests as any registration, so a real cut still starts a new shot.
+        back = _register(last["gray"], points(last), gray, boxes, drift, cfg) if drift is not None and last is not None else dict(ok=False)
+        if back["ok"] and len(points(cur)) >= cfg.min_features:
+            M = last["M"] @ np.linalg.inv(back["G"])
+            M = M / M[2, 2]
+            var = last["var"] + back["sigma"] ** 2
+            sigma = float(np.sqrt(var))
+            if sigma <= cfg.max_uncertainty_px:
+                emit(M, OK, None, sigma, float(max(0.0, min(1.0, back["inliers"] / 100, back["ratio"], 1 - sigma / cfg.max_uncertainty_px))),
+                     back["inliers"], seg_id)
+                cur.update(M=M, var=var)
+                key, guess, last, drift, gap, streak = dict(gray=gray, pts=cur["pts"], M=M, var=var, index=t), np.eye(3), cur, np.eye(3), 0, 0
+                prev = cur
+                continue
         if streak >= cfg.new_shot_frames and len(points(cur)) >= cfg.min_features:
             # Abrupt: every frame since the last registered one belongs to the run that confirms the new view.
             start(t, gray, cur["pts"], CAMERA_CUT if gap <= cfg.new_shot_frames + 1 else LOST_TRACKING)
             cur.update(M=np.eye(3), var=0.0)
+            last, drift = cur, np.eye(3)
         elif gap > cfg.max_gap_frames:
             key = None
             fail(LOST_TRACKING, seg_id, reg["inliers"])

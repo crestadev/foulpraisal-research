@@ -64,7 +64,7 @@ class PipelineConfig:
     jersey_full: bool = False
     jersey_batch: int = 64
     annotate: bool = True
-    layers: tuple = ("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion")
+    layers: tuple = ("boxes", "ids", "teams", "jersey", "camera", "motion")
     constant_fps: float | None = None
     pitch: tuple = (105.0, 68.0)
     movement: mv.MovementConfig = field(default_factory=mv.MovementConfig)
@@ -182,6 +182,37 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
     (raw_dir / "teams.json").write_text(json.dumps({str(k): v for k, v in teams.items()}, indent=1, allow_nan=False))
     (raw_dir / "camera_segments.json").write_text(json.dumps(motion.segments, indent=1))
     return dict(frames=index, width=width, height=height, tracks=len(classes))
+
+
+def reregister_camera(video, raw_dir, config=PipelineConfig(), control=None):
+    """Re-run only the camera registration over the saved player boxes and rewrite the camera records. No model is run."""
+    control = control or Control()
+    raw_dir = Path(raw_dir)
+    src, tmp = raw_dir / "frames.jsonl", raw_dir / "frames.jsonl.tmp"
+    camera = CameraTracker(config.camera)
+    cap = cv2.VideoCapture(str(video))
+    try:
+        with src.open(encoding="utf-8") as f, tmp.open("w", encoding="utf-8") as out:
+            for line in f:
+                ok, frame = cap.read()
+                if not ok:
+                    raise ValueError("The video has fewer frames than the saved records")
+                control.check()
+                r = json.loads(line)
+                cam = camera.update(frame, [t["xyxy"] for t in r["tracks"]])
+                r["camera"] = dict(offset=[_num(v, 3) for v in cam["offset"]], state=cam["state"], event=cam["event"], segment=int(cam["segment"]),
+                                   confidence=_num(cam["confidence"], 3), inliers=int(cam["inliers"]), uncertainty_px=_num(cam["uncertainty"], 3),
+                                   h=None if cam["h"] is None else [float(f"{v:.10g}") for v in cam["h"]])
+                out.write(json.dumps(r, allow_nan=False) + "\n")
+        motion = camera.finish()
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    finally:
+        cap.release()
+    os.replace(tmp, src)
+    (raw_dir / "camera_segments.json").write_text(json.dumps(motion.segments, indent=1))
+    return motion
 
 
 # ---------------------------------------------------------------- raw records

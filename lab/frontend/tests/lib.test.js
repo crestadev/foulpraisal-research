@@ -105,6 +105,12 @@ describe("calibration wording", () => {
     expect(fitQuality(preview("inconsistent", 8), 8).tone).toBe("red");
     expect(fitQuality({ ok: false, code: "collinear_image_points" }, 4).text).toContain("one line");
   });
+  it("warns when a consistent fit covers too little of the pitch", () => {
+    const limited = { ok: true, assessment: { consistency_grade: "consistent", points: 6, inliers: 6,
+      warnings: ["The pitch points span only 5% of the pitch. Projections away from them are extrapolated."] } };
+    expect(fitQuality(limited, 6)).toMatchObject({ tone: "amber", label: "Limited pitch coverage" });
+    expect(fitQuality(limited, 6).text).toContain("not used for speed or distance");
+  });
 });
 
 describe("workflow", () => {

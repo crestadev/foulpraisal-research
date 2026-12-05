@@ -1,10 +1,12 @@
 ﻿# Foulpraisal Research Lab
 
-A standalone, local-first demonstration of the Foulpraisal football analysis pipeline, built on the corrected components from this research repository. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics, estimated ball control and advisory jersey recognition on one machine, and keeps the raw output of every stage inspectable.
+# Foulpraisal Research Lab
 
-It is a research instrument, not a product. Jersey readers are development evidence, physical measurements are only as good as the calibration, and nothing here is an accuracy benchmark. See [Limitations](#limitations).
+A local demonstration of the Foulpraisal football analysis pipeline, built on the corrected components from this research repository. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics, estimated ball control and advisory jersey recognition on one machine, and keeps the raw output of every stage inspectable.
 
-![Analytics view](baseline/results/screenshots/04-analytics.png)
+It is a demonstration and an inspection tool, not a research result and not a product. The findings of the project are in the experiments and reports of the parent repository. Here, physical measurements are only as good as the calibration, jersey readers are development evidence, and nothing is an accuracy benchmark. See [Limitations](#limitations).
+
+![Analytics view of a generated demonstration scene](baseline/results/screenshots/04-analytics.png)
 
 ## Architecture
 
@@ -15,7 +17,7 @@ flowchart LR
     Q --> P["Headless pipeline<br/>service/pipeline"]
     P --> D["YOLO26 detector"]
     P --> T["ByteTrack + OSNet appearance"]
-    P --> C["Camera compensation<br/>translation, segments"]
+    P --> C["Camera compensation<br/>homography per shot"]
     P --> J["Jersey readers<br/>service/jersey"]
     P --> R[("Raw records<br/>JSONL, CSV, JSON")]
     R --> A["Analytics<br/>calibration, movement, ball control"]
@@ -26,26 +28,28 @@ flowchart LR
     CK[("Private research checkpoints<br/>runs/")] -.-> J
 ```
 
-Stages write to disk, not memory: frames are decoded one at a time and the analytics read the saved raw records. A camera segment can therefore be recalibrated and every statistic recomputed without repeating any inference.
+Stages write to disk, not memory: frames are decoded one at a time and the analytics read the saved raw records. A camera shot can therefore be recalibrated, and every statistic recomputed, without repeating any inference.
 
 ## Features
 
-| Area | What it does |
-|---|---|
-| Workspace | Drag-and-drop upload, detector and tracker settings, jersey model with an explicit held-out-match fold, frame budgets 1, 5, 25 and full tracklet, staged progress, cancel and retry, original and annotated playback with selectable layers |
-| Pitch calibration | One homography from your own image and pitch points, configurable pitch size, per-segment calibration, consistency assessment, reprojection diagnostics, probe mode, extrapolation and invalid-projection warnings, reanalysis without detection |
-| Analytics | Player table, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and missing-data reasons |
-| Tactical | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
-| Raw inference | Paginated frame records, track and team data, appearance diagnostics, camera offsets, projection status, jersey candidates, movement observations, stage provenance |
-| Experiments | Compare the four jersey readers on the same tracklets: checkpoint identity, fitting exposure, frame budget, inference time, disagreements. Agreement, never accuracy |
-| Research | The repository's figures, protocols, results, manuscript and limitations, read only |
+The interface has five sections.
 
-Missing measurements are shown as a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
+| Section | What it does |
+|---|---|
+| Overview and Analysis | Upload, optional pitch calibration, analysis settings with defaults (detector, tracker and jersey model under *Advanced settings*), staged progress, cancel and retry, original and annotated playback. The annotated video shows each player's speed (km/h) and distance so far (m), or N/A when there is no valid measurement |
+| Pitch Calibration | Pair pitch landmarks with points on a video frame, before or after the analysis. Pitch size, camera shot selection, undo and reset, a live preview of the projected pitch lines, and an *Advanced diagnostics* panel with the point table, residuals, probe mode and homography |
+| Match Analytics | Player table, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
+| Tactical Analysis | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
+| Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
+
+Missing measurements are shown as N/A or a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
+
+The screenshots below show a generated scene with scripted detections, taken before the navigation was consolidated into five sections. They are the only images published: no screenshot or frame from real footage is included.
 
 | | |
 |---|---|
 | ![Workspace](baseline/results/screenshots/01-workspace.png) | ![Calibration](baseline/results/screenshots/03-calibration-reanalysed.png) |
-| ![Camera cut segments](baseline/results/screenshots/10-calibration-camera-cut.png) | ![Tactical](baseline/results/screenshots/05-tactical.png) |
+| ![Camera cut shots](baseline/results/screenshots/10-calibration-camera-cut.png) | ![Tactical](baseline/results/screenshots/05-tactical.png) |
 | ![Inspector](baseline/results/screenshots/06-inspector.png) | ![Experiments](baseline/results/screenshots/07-experiments.png) |
 
 ## Requirements
@@ -77,28 +81,44 @@ npm run build
 
 ## Start
 
-Run from the `lab` directory:
+Set `FOULPRAISAL_ORIGINAL_AI` to the `ai` folder of the original application, then run the launcher from the repository root.
+
+Command Prompt:
 
 ```
-set FOULPRAISAL_ORIGINAL_AI=<path to original application>\ai
-set PYTHONPATH=<repository>\.venv\demo
-python -m service.api
+set FOULPRAISAL_ORIGINAL_AI=C:\path\to\original\ai
+lab\start.cmd
 ```
 
-Open <http://127.0.0.1:8765/>. `start.cmd` does the same. The service binds to localhost only, has no accounts, and keeps all data under the git-ignored `lab/data`. Set `FOULPRAISAL_MAX_UPLOAD_MB`, `FOULPRAISAL_HOST`, `FOULPRAISAL_PORT` or `FOULPRAISAL_LAB_DATA` to change defaults.
+PowerShell:
+
+```
+$env:FOULPRAISAL_ORIGINAL_AI = "C:\path\to\original\ai"
+.\lab\start.cmd
+```
+
+The launcher looks for Python in this order: an argument (`lab\start.cmd "C:\path\to\python.exe"`), `FOULPRAISAL_PYTHON`, `.venv\Scripts\python.exe`, the `py` launcher, then `python` on the PATH. It uses packages installed with `--target` from `FOULPRAISAL_SITE` or `.venv\demo`, checks that the interpreter and the required packages are present, and says what is missing before it starts. Open <http://127.0.0.1:8765/>.
+
+On another system, run from the `lab` directory with `PYTHONPATH` pointing at the installed packages:
+
+```
+FOULPRAISAL_ORIGINAL_AI=/path/to/original/ai PYTHONPATH=../.venv/demo python -m service.api
+```
+
+The service binds to localhost only, has no accounts, and keeps all data under the git-ignored `lab/data`. Set `FOULPRAISAL_MAX_UPLOAD_MB`, `FOULPRAISAL_HOST`, `FOULPRAISAL_PORT` or `FOULPRAISAL_LAB_DATA` to change the defaults. A running service has to be restarted to pick up code changes.
 
 For frontend development run `npm run dev` in `lab/frontend` (port 5173, proxies `/api`).
 
 Without the interface, the headless pipeline is `python -m service.headless VIDEO OUT [--calibration FILE] [--jersey digit_head:6]`, and `--reanalyse OUT --calibration FILE` recomputes from saved records.
 
-## Demonstration workflow
+## Workflow
 
-1. **Workspace**: choose *Generate synthetic demonstration* (a generated scene with known trajectories; detections are scripted and labelled as not a model). Pick a jersey model and a fold, then *Run analysis*. The appearance and jersey stages are real model inference.
-2. **Pitch calibration**: *Demo points* fills the true correspondences. Save, then *Reanalyse*. The annotated video turns stale and is re-rendered on demand from the Workspace.
-3. **Analytics**, **Tactical** and **Raw inference** show the calibrated results and their provenance.
-4. **Experiment laboratory** compares jersey readers on the same tracklets.
+1. **Upload** a video and confirm you are allowed to process it. *Create a synthetic demonstration clip* gives a generated scene with known trajectories; its detections are scripted and labelled as not a model.
+2. **Calibrate the pitch** (recommended). Choose a frame with clear pitch lines, click a landmark on the pitch diagram and then the same landmark in the video. Four points are the minimum; six or more, spread over the visible pitch, make the result checkable. Without a calibration the analysis still tracks players but reports no distance or speed.
+3. **Analyse.** The defaults suit most broadcast footage. The appearance and jersey stages are real model inference.
+4. **View the results** in Match Analytics, Tactical Analysis and the Research Lab inspector.
 
-Uploading footage requires a confirmation that you are authorised to process it.
+Calibrating after the analysis is an optional correction, shot by shot. It recomputes every statistic from the saved tracks without detection; the annotated video is marked stale and redrawn on demand.
 
 ## Tests
 
@@ -122,16 +142,16 @@ Synthetic results against the original implementation are in `baseline/results/`
 
 The full list is in [LIMITATIONS.md](LIMITATIONS.md) and the footage record in [FOOTAGE.md](FOOTAGE.md). In short:
 
-- **No real footage has been processed.** Authorisation for both candidate clips is not established. Every result shown comes from synthetic scenes with known truth, and none is an accuracy benchmark.
-- **Jersey readers** reach their published figures only on the research crops of matches the historical model was fitted on. Cross-match accuracy was markedly lower and no independent validation exists. Predictions are advisory and never replace a tracker ID.
-- **Camera model** is translation only. Zoom, strong perspective, cuts and tracking loss end a calibrated segment, which then needs its own calibration.
-- **Calibration residuals** measure consistency, not physical accuracy. Geometry cannot detect every incorrect pairing.
+- **Footage.** Quantitative checks use synthetic scenes with known truth, and none is an accuracy benchmark. Two real clips were run locally to diagnose the camera and calibration code. Permission to process or publish them is not established, nothing derived from them is published, and they are not an evaluation.
+- **Calibration coverage.** A calibration is trusted only inside the region its landmarks span. Marking a small part of the pitch, such as one penalty area (about 5%), leaves most players outside it, and they show N/A. This is deliberate, because outside that region the projection is an extrapolation. Residuals measure consistency, not physical accuracy, and geometry cannot detect every incorrect pairing.
+- **Camera compensation.** Each frame is registered to its shot by a homography, with measured uncertainty. Heavy motion blur, strong zoom, replays and cuts can end a shot, and a new shot needs its own calibration. The original application applies a per-frame translation that never reports failure; the Lab withholds a measurement when the camera position is unknown, so it reports N/A where the original reports a number. Registration has not been checked against ground truth on real footage.
+- **Jersey generalisation.** The readers reach their published figures only on research crops of matches the historical model was fitted on. Cross-match accuracy was markedly lower and no independent validation exists. Predictions are advisory and never replace a tracker ID.
 - **Team assignment** is two-colour clustering; team numbers are arbitrary.
-- **Local service**: no authentication, one job at a time, not hardened for network exposure.
+- **Local service.** No authentication, one job at a time, not hardened for network exposure.
 
-## Third-party notices
+## Third-party notices and licensing
 
-This table summarises licences for orientation. Check the terms of every component before redistributing, and this is not legal advice.
+This table summarises licences for orientation. Check the terms of every component before redistributing; it is not legal advice.
 
 | Component | Licence | Note |
 |---|---|---|
@@ -147,6 +167,14 @@ This table summarises licences for orientation. Check the terms of every compone
 | SoccerNet data (tracking and jersey releases) | Dataset terms, access conditions apply | Held privately; never committed |
 | ImageNet-pretrained EfficientNet-B0 weights | Per the torchvision weights licence | Initialisation of the research refits |
 | Foulpraisal logo and original component patterns | Original Foulpraisal application | From the original Foulpraisal application (same project) |
+
+**Unresolved obligations.** The repository does not yet contain a licence file, so it grants no permission to reuse the code. Before it is published as open source or the Lab is offered to others, the following need a decision:
+
+- The terms of the original Foulpraisal application and of the detector and appearance weights it ships have not been verified here. They are used in place and are not redistributed.
+- Ultralytics YOLO is AGPL-3.0. Distributing the Lab, or running a modified version for others over a network, carries source obligations unless a commercial licence is held.
+- `imageio-ffmpeg` bundles an FFmpeg executable with libx264 (GPL). Redistributing it carries GPL obligations.
+- SoccerNet data and the research checkpoints fitted on it are held privately under the dataset's access terms.
+- Permission to process or publish the candidate footage is not established ([FOOTAGE.md](FOOTAGE.md)).
 
 Footage, survey data, model weights and credentials are never part of the repository. `tests/test_repository_safety.py` enforces this.
 

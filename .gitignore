@@ -35,6 +35,7 @@ lab/**/*.csv
 *.zip
 *.tmp
 *.log
+*.err
 .vscode/
 .DS_Store
 Thumbs.db
