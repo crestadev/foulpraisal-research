@@ -2,6 +2,8 @@
 
 ## Next scientific milestone
 
+**Update, 5 December 2026.** The independent test described below is complete and did not meet its criteria. A development-only diagnosis on game 8 then found that wrong number candidates, more than thresholds or calibration, limit the frozen reader. The current milestone is to measure match shift in the fitting recipe with held-out-match refits and to test an explicit legibility output. [Independent study](../experiments/jersey-independent-001/results.md) · [Game 8 diagnosis](../experiments/jersey-game8-diagnosis-001/results.md)
+
 Test whether five prespecified offline observations retain useful accuracy at lower cost on independent football tracklets, including those labeled unreadable. On the recovered known-number holdout, going from five frames to all frames recovered three correct decisions and lost two. Uncertainty about those discordant cases matters more than the one-decision difference in totals. The current experiment motivated this hypothesis. It cannot confirm it. [Paired validation readback](../results/jersey-validation-001/vote-analysis.json)
 
 Before scoring a new cohort, establish its release, rights, match provenance and any shared players, and freeze eligibility, grouping and code. Reserve a development cohort for decision rules and a match-disjoint evaluation cohort. Retain the benchmark's unknown-number outcome and distinguish it from a system abstention. Compare one, five and all frames with two simple aggregators at the same budgets (unweighted plurality and mean class probability). Store full class scores for the planned top-k and probability analyses. Define acceptable accuracy loss and a coverage requirement with the intended use case before examining new evaluation labels.
