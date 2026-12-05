@@ -1,0 +1,64 @@
+{
+  "id": "jersey-lomo-001",
+  "seed": "jersey-lomo-001",
+  "games": ["4", "6", "9"],
+  "eligible_roles": ["player", "goalkeeper", "goalkeepers"],
+  "inner_fraction": 0.15,
+  "kits": {
+    "4a": "green",
+    "4b": "white-blue",
+    "6a": "dark-yellow",
+    "6b": "red",
+    "9a": "red-black",
+    "9b": "white-blue",
+    "8a": "white-green",
+    "8b": "red-black"
+  },
+  "squad_anchor_numbers": {"4a": 93, "4b": 28, "6a": 62, "6b": 31, "9a": 55, "9b": 40, "8a": 93, "8b": 55},
+  "kit_evidence": "Squad number sets from the tracking annotations and one unblinded review of 12 sampled outfield crops per squad on 5 December 2026. Club identity is not certified by metadata.",
+  "initialization": {
+    "weights": "torchvision EfficientNet_B0_Weights.IMAGENET1K_V1",
+    "url": "https://download.pytorch.org/models/efficientnet_b0_rwightman-7f5810bc.pth",
+    "sha256": "7f5810bc96def8f7552d5b7e68d53c4786f81167d28291b21c0d90e1fca14934"
+  },
+  "model": {"architecture": "torchvision efficientnet_b0", "classes": 100, "dropout": 0.4, "input_size": [256, 128]},
+  "historical_recipe": {
+    "script_sha256": "88431e462342b8ae72fea7f7cdaf92e570bd24256dfe026a87c79d9b63fdc6ee",
+    "device": "cuda",
+    "precision": "bfloat16 autocast",
+    "batch": 256,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "label_smoothing": 0.1,
+    "frames_per_tracklet_per_epoch": 200,
+    "maximum_epochs": 50,
+    "cosine_epochs": 50,
+    "patience": 12,
+    "selected_epoch": 15,
+    "selection": "frame accuracy on a tracklet holdout drawn from the same three matches"
+  },
+  "training": {
+    "device": "cuda",
+    "precision": "bfloat16 autocast",
+    "batch": 256,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "label_smoothing": 0.1,
+    "frames_per_tracklet": 200,
+    "presentations_per_epoch": 106496,
+    "epochs": 15,
+    "cosine_epochs": 50,
+    "head_seed": 42,
+    "cpu_threads": 4,
+    "data_threads": 8,
+    "data_workers": 4
+  },
+  "evaluation": {
+    "frames_per_tracklet": 25,
+    "arms": [1, 5, 25],
+    "batch": 64,
+    "selection": "none",
+    "primary": "five rank-uniform frames, mean probability, top-1 on known-number tracklets, by held-out squad",
+    "adequate_inner_five_frame_top1": 0.8
+  }
+}

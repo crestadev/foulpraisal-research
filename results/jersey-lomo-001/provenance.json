@@ -1,0 +1,1143 @@
+{
+  "archive_sha256": "3af2f15150bac924e9c40d2d01c864ee95da581b1ff13beb3ac38dd6d67972f1",
+  "crops": 733001,
+  "distinct_numbers": 44,
+  "eligible": {
+    "known": 950,
+    "unreadable": 274
+  },
+  "eligible_label_versus_tracking_number": {
+    "known_matching": 950,
+    "unreadable_without_number": 274
+  },
+  "folders": 1427,
+  "folds": {
+    "4": {
+      "fit_crops": 291071,
+      "fit_frames": 109829,
+      "fit_frames_at_budget": {
+        "100": 55651,
+        "200": 109829,
+        "25": 13925,
+        "5": 2785,
+        "50": 27850
+      },
+      "fit_games": [
+        "6",
+        "9"
+      ],
+      "fit_numbers": 37,
+      "fit_tracklets": 557,
+      "held_out_crops": 219865,
+      "held_out_known": 296,
+      "held_out_known_with_absent_number": 44,
+      "held_out_numbers": 28,
+      "held_out_numbers_absent_from_fit": [
+        15,
+        38,
+        44,
+        50,
+        75,
+        93
+      ],
+      "held_out_squads": {
+        "4a": {
+          "kit": "green",
+          "kit_in_fit": 0,
+          "kit_number_in_fit": 0,
+          "known": 149,
+          "number_in_fit": 106,
+          "unreadable": 39
+        },
+        "4b": {
+          "kit": "white-blue",
+          "kit_in_fit": 147,
+          "kit_number_in_fit": 96,
+          "known": 147,
+          "number_in_fit": 146,
+          "unreadable": 48
+        }
+      },
+      "held_out_unreadable": 87,
+      "inner_tracklets": 97
+    },
+    "6": {
+      "fit_crops": 295584,
+      "fit_frames": 104355,
+      "fit_frames_at_budget": {
+        "100": 52741,
+        "200": 104355,
+        "25": 13200,
+        "5": 2640,
+        "50": 26400
+      },
+      "fit_games": [
+        "4",
+        "9"
+      ],
+      "fit_numbers": 37,
+      "fit_tracklets": 528,
+      "held_out_crops": 203421,
+      "held_out_known": 330,
+      "held_out_known_with_absent_number": 78,
+      "held_out_numbers": 25,
+      "held_out_numbers_absent_from_fit": [
+        18,
+        31,
+        33,
+        34,
+        35,
+        62
+      ],
+      "held_out_squads": {
+        "6a": {
+          "kit": "dark-yellow",
+          "kit_in_fit": 0,
+          "kit_number_in_fit": 0,
+          "known": 164,
+          "number_in_fit": 132,
+          "unreadable": 44
+        },
+        "6b": {
+          "kit": "red",
+          "kit_in_fit": 0,
+          "kit_number_in_fit": 0,
+          "known": 166,
+          "number_in_fit": 120,
+          "unreadable": 44
+        }
+      },
+      "held_out_unreadable": 88,
+      "inner_tracklets": 92
+    },
+    "9": {
+      "fit_crops": 303911,
+      "fit_frames": 105222,
+      "fit_frames_at_budget": {
+        "100": 53204,
+        "200": 105222,
+        "25": 13325,
+        "5": 2665,
+        "50": 26650
+      },
+      "fit_games": [
+        "4",
+        "6"
+      ],
+      "fit_numbers": 37,
+      "fit_tracklets": 533,
+      "held_out_crops": 205792,
+      "held_out_known": 324,
+      "held_out_known_with_absent_number": 59,
+      "held_out_numbers": 28,
+      "held_out_numbers_absent_from_fit": [
+        2,
+        19,
+        23,
+        26,
+        40,
+        55,
+        56
+      ],
+      "held_out_squads": {
+        "9a": {
+          "kit": "red-black",
+          "kit_in_fit": 0,
+          "kit_number_in_fit": 0,
+          "known": 163,
+          "number_in_fit": 117,
+          "unreadable": 45
+        },
+        "9b": {
+          "kit": "white-blue",
+          "kit_in_fit": 161,
+          "kit_number_in_fit": 127,
+          "known": 161,
+          "number_in_fit": 148,
+          "unreadable": 54
+        }
+      },
+      "held_out_unreadable": 99,
+      "inner_tracklets": 93
+    }
+  },
+  "game8_frozen_classifier_by_squad": {
+    "diagnostics_sha256": "405c1402fec8d18430c13685bb2394b9475b391b5fcdfca7008e35a78cd8ad16",
+    "scope": "Post hoc readback of the completed development diagnosis; no new inference",
+    "squads": {
+      "8a": {
+        "kit": "white-green",
+        "kit_new_number_new": 5,
+        "kit_new_number_new_top1": 0,
+        "kit_new_number_seen_elsewhere": 155,
+        "kit_new_number_seen_elsewhere_top1": 6,
+        "known": 160,
+        "top1": 6
+      },
+      "8b": {
+        "kit": "red-black",
+        "kit_and_number_seen_together": 126,
+        "kit_and_number_seen_together_top1": 114,
+        "kit_seen_number_new_to_kit": 35,
+        "kit_seen_number_new_to_kit_top1": 0,
+        "known": 161,
+        "top1": 114
+      }
+    }
+  },
+  "games": {
+    "4": {
+      "clips_per_squad_number": {
+        "max": 18.0,
+        "median": 10.5,
+        "min": 1.0,
+        "p25": 1.0,
+        "p75": 14.0
+      },
+      "clips_with_swapped_sides": 9,
+      "crops": 254042,
+      "eligible_known": 296,
+      "eligible_known_crops": 179301,
+      "eligible_unreadable": 87,
+      "eligible_unreadable_crops": 40564,
+      "eligible_without_squad": 0,
+      "first_sequence": "SNMOT-060",
+      "folders": 449,
+      "folders_by_role_and_label": {
+        "ball": {
+          "known": 22
+        },
+        "goalkeeper": {
+          "known": 3,
+          "unreadable": 11
+        },
+        "goalkeepers": {
+          "known": 1,
+          "unreadable": 9
+        },
+        "other": {
+          "known": 3
+        },
+        "player": {
+          "known": 292,
+          "unreadable": 67
+        },
+        "referee": {
+          "unreadable": 41
+        }
+      },
+      "known_frames_per_tracklet": {
+        "max": 750.0,
+        "median": 671.5,
+        "min": 69.0,
+        "p25": 498.75,
+        "p75": 750.0
+      },
+      "known_tracklets_by_number": {
+        "1": 4,
+        "3": 13,
+        "4": 28,
+        "5": 14,
+        "6": 3,
+        "8": 34,
+        "9": 11,
+        "10": 29,
+        "11": 7,
+        "13": 1,
+        "14": 18,
+        "15": 14,
+        "16": 1,
+        "17": 8,
+        "22": 1,
+        "24": 14,
+        "25": 14,
+        "27": 14,
+        "28": 9,
+        "29": 5,
+        "30": 10,
+        "35": 1,
+        "36": 13,
+        "38": 1,
+        "44": 14,
+        "50": 13,
+        "75": 1,
+        "93": 1
+      },
+      "last_sequence": "SNMOT-077",
+      "overlapping_clip_windows": 0,
+      "sequences": 18,
+      "sequences_by_half": {
+        "1": 9,
+        "2": 9
+      },
+      "squad_number_pairs": 34,
+      "squad_number_pairs_in_one_clip": 10,
+      "tracklets_in_minority_squad_for_number": 2,
+      "tracklets_per_squad_number": {
+        "max": 18.0,
+        "median": 10.5,
+        "min": 1.0,
+        "p25": 1.0,
+        "p75": 14.0
+      }
+    },
+    "6": {
+      "clips_per_squad_number": {
+        "max": 18.0,
+        "median": 14.0,
+        "min": 1.0,
+        "p25": 2.0,
+        "p75": 15.0
+      },
+      "clips_with_swapped_sides": 6,
+      "crops": 236442,
+      "eligible_known": 330,
+      "eligible_known_crops": 173712,
+      "eligible_unreadable": 88,
+      "eligible_unreadable_crops": 29709,
+      "eligible_without_squad": 0,
+      "first_sequence": "SNMOT-097",
+      "folders": 482,
+      "folders_by_role_and_label": {
+        "ball": {
+          "known": 22,
+          "unreadable": 2
+        },
+        "goalkeeper": {
+          "known": 4,
+          "unreadable": 8
+        },
+        "goalkeepers": {
+          "known": 3,
+          "unreadable": 11
+        },
+        "player": {
+          "known": 323,
+          "unreadable": 69
+        },
+        "referee": {
+          "unreadable": 40
+        }
+      },
+      "known_frames_per_tracklet": {
+        "max": 750.0,
+        "median": 546.5,
+        "min": 80.0,
+        "p25": 384.5,
+        "p75": 701.0
+      },
+      "known_tracklets_by_number": {
+        "1": 4,
+        "3": 14,
+        "4": 18,
+        "6": 14,
+        "7": 18,
+        "8": 6,
+        "9": 31,
+        "10": 18,
+        "13": 1,
+        "14": 31,
+        "16": 12,
+        "17": 1,
+        "18": 3,
+        "20": 17,
+        "21": 1,
+        "24": 31,
+        "25": 4,
+        "27": 14,
+        "31": 15,
+        "32": 1,
+        "33": 31,
+        "34": 16,
+        "35": 1,
+        "36": 16,
+        "62": 12
+      },
+      "last_sequence": "SNMOT-115",
+      "overlapping_clip_windows": 0,
+      "sequences": 19,
+      "sequences_by_half": {
+        "1": 10,
+        "2": 9
+      },
+      "squad_number_pairs": 33,
+      "squad_number_pairs_in_one_clip": 6,
+      "tracklets_in_minority_squad_for_number": 4,
+      "tracklets_per_squad_number": {
+        "max": 18.0,
+        "median": 14.0,
+        "min": 1.0,
+        "p25": 2.0,
+        "p75": 15.0
+      }
+    },
+    "9": {
+      "clips_per_squad_number": {
+        "max": 19.0,
+        "median": 10.0,
+        "min": 1.0,
+        "p25": 3.5,
+        "p75": 15.0
+      },
+      "clips_with_swapped_sides": 9,
+      "crops": 242517,
+      "eligible_known": 324,
+      "eligible_known_crops": 165481,
+      "eligible_unreadable": 99,
+      "eligible_unreadable_crops": 40311,
+      "eligible_without_squad": 0,
+      "first_sequence": "SNMOT-151",
+      "folders": 496,
+      "folders_by_role_and_label": {
+        "ball": {
+          "known": 26,
+          "unreadable": 2
+        },
+        "goalkeeper": {
+          "known": 3,
+          "unreadable": 12
+        },
+        "goalkeepers": {
+          "known": 3,
+          "unreadable": 11
+        },
+        "other": {
+          "known": 1
+        },
+        "player": {
+          "known": 318,
+          "unreadable": 76
+        },
+        "referee": {
+          "unreadable": 44
+        }
+      },
+      "known_frames_per_tracklet": {
+        "max": 750.0,
+        "median": 511.0,
+        "min": 55.0,
+        "p25": 391.5,
+        "p75": 643.5
+      },
+      "known_tracklets_by_number": {
+        "1": 5,
+        "2": 1,
+        "3": 15,
+        "4": 5,
+        "5": 16,
+        "6": 23,
+        "7": 1,
+        "8": 16,
+        "9": 30,
+        "10": 36,
+        "11": 12,
+        "14": 17,
+        "17": 4,
+        "19": 4,
+        "20": 9,
+        "21": 4,
+        "22": 16,
+        "23": 15,
+        "24": 1,
+        "25": 13,
+        "26": 18,
+        "28": 12,
+        "29": 15,
+        "30": 14,
+        "32": 1,
+        "40": 6,
+        "55": 14,
+        "56": 1
+      },
+      "last_sequence": "SNMOT-170",
+      "overlapping_clip_windows": 0,
+      "sequences": 20,
+      "sequences_by_half": {
+        "1": 9,
+        "2": 11
+      },
+      "squad_number_pairs": 36,
+      "squad_number_pairs_in_one_clip": 7,
+      "tracklets_in_minority_squad_for_number": 5,
+      "tracklets_per_squad_number": {
+        "max": 19.0,
+        "median": 10.0,
+        "min": 1.0,
+        "p25": 3.5,
+        "p75": 15.0
+      }
+    }
+  },
+  "historical_split": {
+    "fit": {
+      "by_game": {
+        "4": 274,
+        "6": 302,
+        "9": 295
+      },
+      "by_role": {
+        "ball": 60,
+        "other": 3,
+        "player_or_goalkeeper": 808
+      },
+      "frames_per_epoch_at_cap_200": 171314
+    },
+    "validation": {
+      "by_game": {
+        "4": 47,
+        "6": 50,
+        "9": 56
+      },
+      "by_role": {
+        "ball": 10,
+        "other": 1,
+        "player_or_goalkeeper": 142
+      },
+      "frames_per_epoch_at_cap_200": 29999
+    }
+  },
+  "ineligible_known_frames_per_tracklet": {
+    "max": 750.0,
+    "median": 701.0,
+    "min": 23.0,
+    "p25": 467.0,
+    "p75": 736.25
+  },
+  "ineligible_known_labels": {
+    "ball": {
+      "1": 57,
+      "2": 13
+    },
+    "other": {
+      "1": 2,
+      "2": 1,
+      "3": 1
+    }
+  },
+  "jersey_revision": "c33a74e58d41d9fc931810cd40aecd4adea822d6",
+  "kit_evidence": "Squad number sets from the tracking annotations and one unblinded review of 12 sampled outfield crops per squad on 5 December 2026. Club identity is not certified by metadata.",
+  "kits": {
+    "4a": "green",
+    "4b": "white-blue",
+    "6a": "dark-yellow",
+    "6b": "red",
+    "8a": "white-green",
+    "8b": "red-black",
+    "9a": "red-black",
+    "9b": "white-blue"
+  },
+  "numbers_in_all_games": 11,
+  "protocol_sha256": "bff7326b438dc2fa931554b1b9d4f9026948bc27a629a29f8f007200c1789a87",
+  "roster_sha256": "a72700043c0cb22c3f496d1de0f6c42181d22893f3346bbc504cbebf53bb193f",
+  "shared_crop_digests": {
+    "4/6": 0,
+    "4/9": 0,
+    "6/9": 0
+  },
+  "shared_numbers": {
+    "4/6": 16,
+    "4/9": 17,
+    "6/9": 15
+  },
+  "squads": {
+    "pairs": [
+      {
+        "first": "8b",
+        "jaccard": 0.48,
+        "same_match": false,
+        "second": "9a",
+        "shared": [
+          3,
+          4,
+          8,
+          9,
+          10,
+          14,
+          20,
+          23,
+          25,
+          26,
+          55,
+          56
+        ]
+      },
+      {
+        "first": "4b",
+        "jaccard": 0.4074074074074074,
+        "same_match": false,
+        "second": "9b",
+        "shared": [
+          1,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11,
+          25,
+          28,
+          29,
+          30
+        ]
+      },
+      {
+        "first": "4a",
+        "jaccard": 0.4,
+        "same_match": false,
+        "second": "8a",
+        "shared": [
+          4,
+          5,
+          10,
+          14,
+          15,
+          27,
+          36,
+          44,
+          50,
+          93
+        ]
+      },
+      {
+        "first": "4b",
+        "jaccard": 0.38461538461538464,
+        "same_match": false,
+        "second": "9a",
+        "shared": [
+          1,
+          3,
+          4,
+          6,
+          8,
+          9,
+          10,
+          17,
+          24,
+          25
+        ]
+      },
+      {
+        "first": "6b",
+        "jaccard": 0.375,
+        "same_match": false,
+        "second": "9a",
+        "shared": [
+          1,
+          4,
+          8,
+          9,
+          10,
+          14,
+          20,
+          24,
+          25
+        ]
+      },
+      {
+        "first": "4b",
+        "jaccard": 0.34615384615384615,
+        "same_match": false,
+        "second": "6b",
+        "shared": [
+          1,
+          4,
+          8,
+          9,
+          10,
+          24,
+          25,
+          35,
+          36
+        ]
+      },
+      {
+        "first": "4b",
+        "jaccard": 0.3333333333333333,
+        "same_match": false,
+        "second": "6a",
+        "shared": [
+          3,
+          6,
+          8,
+          9,
+          13,
+          17,
+          24,
+          25,
+          36
+        ]
+      },
+      {
+        "first": "6b",
+        "jaccard": 0.3333333333333333,
+        "same_match": false,
+        "second": "8b",
+        "shared": [
+          4,
+          8,
+          9,
+          10,
+          14,
+          16,
+          20,
+          25,
+          36
+        ]
+      },
+      {
+        "first": "6a",
+        "jaccard": 0.32,
+        "same_match": true,
+        "second": "6b",
+        "shared": [
+          8,
+          9,
+          14,
+          24,
+          25,
+          33,
+          34,
+          36
+        ]
+      },
+      {
+        "first": "6a",
+        "jaccard": 0.3076923076923077,
+        "same_match": false,
+        "second": "9a",
+        "shared": [
+          3,
+          6,
+          8,
+          9,
+          14,
+          17,
+          24,
+          25
+        ]
+      },
+      {
+        "first": "4a",
+        "jaccard": 0.2916666666666667,
+        "same_match": false,
+        "second": "6b",
+        "shared": [
+          1,
+          4,
+          8,
+          10,
+          14,
+          16,
+          36
+        ]
+      },
+      {
+        "first": "9a",
+        "jaccard": 0.2857142857142857,
+        "same_match": true,
+        "second": "9b",
+        "shared": [
+          1,
+          6,
+          8,
+          9,
+          10,
+          22,
+          23,
+          25
+        ]
+      },
+      {
+        "first": "6a",
+        "jaccard": 0.27586206896551724,
+        "same_match": false,
+        "second": "8b",
+        "shared": [
+          3,
+          7,
+          8,
+          9,
+          14,
+          25,
+          27,
+          36
+        ]
+      },
+      {
+        "first": "4b",
+        "jaccard": 0.25806451612903225,
+        "same_match": false,
+        "second": "8b",
+        "shared": [
+          3,
+          4,
+          8,
+          9,
+          10,
+          25,
+          30,
+          36
+        ]
+      },
+      {
+        "first": "8b",
+        "jaccard": 0.25806451612903225,
+        "same_match": false,
+        "second": "9b",
+        "shared": [
+          2,
+          7,
+          8,
+          9,
+          10,
+          23,
+          25,
+          30
+        ]
+      },
+      {
+        "first": "4a",
+        "jaccard": 0.25,
+        "same_match": false,
+        "second": "8b",
+        "shared": [
+          4,
+          8,
+          10,
+          14,
+          16,
+          27,
+          36
+        ]
+      },
+      {
+        "first": "6a",
+        "jaccard": 0.23333333333333334,
+        "same_match": false,
+        "second": "8a",
+        "shared": [
+          3,
+          14,
+          17,
+          27,
+          32,
+          33,
+          36
+        ]
+      },
+      {
+        "first": "4a",
+        "jaccard": 0.23076923076923078,
+        "same_match": false,
+        "second": "9a",
+        "shared": [
+          1,
+          4,
+          8,
+          10,
+          14,
+          22
+        ]
+      },
+      {
+        "first": "4b",
+        "jaccard": 0.21875,
+        "same_match": false,
+        "second": "8a",
+        "shared": [
+          3,
+          4,
+          5,
+          10,
+          11,
+          17,
+          36
+        ]
+      },
+      {
+        "first": "4a",
+        "jaccard": 0.21428571428571427,
+        "same_match": true,
+        "second": "4b",
+        "shared": [
+          1,
+          4,
+          5,
+          8,
+          10,
+          36
+        ]
+      },
+      {
+        "first": "8a",
+        "jaccard": 0.21212121212121213,
+        "same_match": true,
+        "second": "8b",
+        "shared": [
+          3,
+          4,
+          10,
+          14,
+          27,
+          36,
+          56
+        ]
+      },
+      {
+        "first": "6b",
+        "jaccard": 0.20689655172413793,
+        "same_match": false,
+        "second": "9b",
+        "shared": [
+          1,
+          8,
+          9,
+          10,
+          21,
+          25
+        ]
+      },
+      {
+        "first": "6a",
+        "jaccard": 0.2,
+        "same_match": false,
+        "second": "9b",
+        "shared": [
+          6,
+          7,
+          8,
+          9,
+          25,
+          32
+        ]
+      },
+      {
+        "first": "8a",
+        "jaccard": 0.1935483870967742,
+        "same_match": false,
+        "second": "9a",
+        "shared": [
+          3,
+          4,
+          10,
+          14,
+          17,
+          56
+        ]
+      },
+      {
+        "first": "4a",
+        "jaccard": 0.1724137931034483,
+        "same_match": false,
+        "second": "9b",
+        "shared": [
+          1,
+          5,
+          8,
+          10,
+          22
+        ]
+      },
+      {
+        "first": "6b",
+        "jaccard": 0.16129032258064516,
+        "same_match": false,
+        "second": "8a",
+        "shared": [
+          4,
+          10,
+          14,
+          33,
+          36
+        ]
+      },
+      {
+        "first": "4a",
+        "jaccard": 0.14285714285714285,
+        "same_match": false,
+        "second": "6a",
+        "shared": [
+          8,
+          14,
+          27,
+          36
+        ]
+      },
+      {
+        "first": "8a",
+        "jaccard": 0.11428571428571428,
+        "same_match": false,
+        "second": "9b",
+        "shared": [
+          5,
+          10,
+          11,
+          32
+        ]
+      }
+    ],
+    "squads": {
+      "4a": [
+        1,
+        4,
+        5,
+        8,
+        10,
+        14,
+        15,
+        16,
+        22,
+        27,
+        36,
+        44,
+        50,
+        75,
+        93
+      ],
+      "4b": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        13,
+        17,
+        24,
+        25,
+        28,
+        29,
+        30,
+        35,
+        36,
+        38
+      ],
+      "6a": [
+        3,
+        6,
+        7,
+        8,
+        9,
+        13,
+        14,
+        17,
+        18,
+        24,
+        25,
+        27,
+        32,
+        33,
+        34,
+        36,
+        62
+      ],
+      "6b": [
+        1,
+        4,
+        8,
+        9,
+        10,
+        14,
+        16,
+        20,
+        21,
+        24,
+        25,
+        31,
+        33,
+        34,
+        35,
+        36
+      ],
+      "8a": [
+        3,
+        4,
+        5,
+        10,
+        11,
+        14,
+        15,
+        17,
+        27,
+        32,
+        33,
+        36,
+        43,
+        44,
+        45,
+        50,
+        56,
+        76,
+        78,
+        93
+      ],
+      "8b": [
+        2,
+        3,
+        4,
+        7,
+        8,
+        9,
+        10,
+        12,
+        14,
+        16,
+        20,
+        23,
+        25,
+        26,
+        27,
+        30,
+        36,
+        55,
+        56,
+        99
+      ],
+      "9a": [
+        1,
+        3,
+        4,
+        6,
+        8,
+        9,
+        10,
+        14,
+        17,
+        20,
+        22,
+        23,
+        24,
+        25,
+        26,
+        55,
+        56
+      ],
+      "9b": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        19,
+        21,
+        22,
+        23,
+        25,
+        28,
+        29,
+        30,
+        32,
+        40
+      ]
+    }
+  },
+  "study": "jersey-lomo-001",
+  "tracking_revision": "3777f456d908570e10b19e7354744640e77c351e"
+}

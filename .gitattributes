@@ -8,3 +8,7 @@
 /scripts/replay_detection.py text eol=lf
 /results/jersey-independent-001/*.json text eol=lf
 /results/jersey-game8-diagnosis-001/*.json text eol=lf
+/scripts/jersey_lomo.py text eol=lf
+/scripts/train_jersey_lomo.py text eol=lf
+/experiments/jersey-lomo-001/protocol.json text eol=lf
+/results/jersey-lomo-001/*.json text eol=lf
