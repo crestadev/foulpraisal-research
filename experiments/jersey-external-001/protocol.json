@@ -1,0 +1,95 @@
+{
+  "study": "jersey-external-001",
+  "version": 1,
+  "status": "protocol frozen; cohort not enrolled; no results",
+  "evidence_commit": "989fbfa2eb5c5627166f67abb87c3faecc7e1490",
+  "cohort": {
+    "excluded_soccernet_games": [
+      "4",
+      "6",
+      "7",
+      "8",
+      "9",
+      "11"
+    ],
+    "match_target": 144,
+    "minimum_matches_for_kit_endpoint": 100,
+    "minimum_matches_for_overall_endpoint": 144,
+    "minimum_matches_for_operational_gates": 100,
+    "min_tracks_before_draw": 50,
+    "max_tracks_per_match": 100,
+    "rank_seed": "jersey-external-001-v1"
+  },
+  "readers": {
+    "refit_epoch": 15,
+    "fold_order": [
+      "4",
+      "6",
+      "9"
+    ],
+    "weights_sha256": {
+      "lomo": {
+        "4": "88922411f92c7c5b66f8d74acf88a5fb398b87098e3e2025547ef8b3be255d6f",
+        "6": "389ca9446c299283f90c7e0007bc54c79f75f9d8ff89ad990f51c8295895eb95",
+        "9": "dab07a613823a00011e8d3ace35770e22eb5e0fef072d82ec21e350a83e04036"
+      },
+      "digit": {
+        "4": "4ec2e985f4bf0e3a6db33142cc29bc3ab9850420049c7c4bf39ad34e65c8ad7e",
+        "6": "aa4bc3aedd241cf446ff3eaae5ca85ae95d59bdbe360b9bf70cc6026fc475a0a",
+        "9": "5c0f9cd38aa950eba5d19302afc84888da5707cb8f526fd6b9ebdd88c4047e33"
+      },
+      "colour": {
+        "4": "8a2b6eeb36630ad5a61feb9bf3ee819a7bd26f73f25956b4295f17582ddeb611",
+        "6": "20d19d365ddcbf7a7985cd368a262ca20ed6f75fa58583bb553d36bec378ec2b",
+        "9": "8c3f584b62281f47a8cf87bbf88eeed1390691b8dd825afe84377973fdd67bb8"
+      }
+    },
+    "historical_checkpoint_sha256": "7a65410ac141ba47e0027c9d8a81f3c069140d34d6007a36c43bbb0522999f3d",
+    "probe_file": "results/jersey-game8-diagnosis-001/frozen-rule.json",
+    "probe_file_sha256": "272c1313a52c7184fe1499ad7d403989ff1cae542a6f4a78daa5a01276c889e0",
+    "probe_source_sha256": "2101130cf25e7d20df8c6e09e56d34c8d27b8a9ad2e40424a98a2483552c652b"
+  },
+  "scoring": {
+    "crop_height": 256,
+    "crop_width": 128,
+    "frames": 5,
+    "precision": "CPU FP32",
+    "inter_op_threads": 1,
+    "intra_op_threads": 6,
+    "pool": "mean of normalized per-frame probabilities in float64",
+    "tie": "smallest output index",
+    "unknown_below": 0.35,
+    "numeric_at_least": 0.6,
+    "unknown_label": -1,
+    "abstention": null,
+    "invalid_numeric_index": 0,
+    "historical_probe_unreadable_at_least": 0.19,
+    "top_k": [
+      1,
+      3,
+      5,
+      10
+    ]
+  },
+  "confirmation": {
+    "primary": "colour minus digit, five-frame known top-1 on absent kit with fitted number",
+    "primary_lower_bound_floor": 0.05,
+    "guard": "colour minus digit, five-frame top-1 on all known tracks",
+    "guard_lower_bound_floor": -0.02,
+    "one_sided_alpha": 0.05,
+    "unit": "source match",
+    "interval": "paired Student t over match-level differences",
+    "operational_floors": {
+      "coverage": 0.9,
+      "known_numeric_coverage": 0.85,
+      "unreadable_recall": 0.5
+    }
+  },
+  "planning": {
+    "target_marginal_power": 0.9,
+    "assumed_sd_kit_match_difference": 0.1,
+    "assumed_true_kit_difference": 0.08,
+    "assumed_sd_overall_match_difference": 0.08,
+    "assumed_true_overall_difference": 0
+  }
+}
