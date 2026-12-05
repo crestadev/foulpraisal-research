@@ -14,7 +14,10 @@ GROUPS = (("kit_and_number_in_fit_together", "Kit and number\nseen together"),
           ("number_absent_from_fit", "Number absent\nfrom fitting"))
 
 
-def plot(summary, path):
+DEFAULT_TITLE = "Historical jersey recipe refit with one match held out  |  exposed release, development evidence"
+
+
+def plot(summary, path, title=DEFAULT_TITLE):
     d = json.loads(summary.read_text())
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.6), layout="constrained")
     ax = axes[0]
@@ -47,7 +50,7 @@ def plot(summary, path):
     for ax in axes:
         ax.grid(alpha=.18)
         ax.spines[["top", "right"]].set_visible(False)
-    fig.suptitle("Historical jersey recipe refit with one match held out  |  exposed release, development evidence",
+    fig.suptitle(title,
                  x=.01, ha="left", fontsize=13, weight="bold")
     with path.open("xb") as stream:
         fig.savefig(stream, format="png", dpi=130, facecolor="white")
@@ -58,5 +61,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("summary", type=Path)
     p.add_argument("output", type=Path)
+    p.add_argument("--title", default=DEFAULT_TITLE, help="Study-specific figure title")
     a = p.parse_args()
-    plot(a.summary, a.output)
+    plot(a.summary, a.output, a.title)
