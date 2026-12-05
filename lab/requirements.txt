@@ -16,3 +16,7 @@ pandas==3.0.0
 gdown==6.5.2
 tensorboard==2.20.0
 imageio-ffmpeg==0.8.2
+fastapi==0.165.2
+uvicorn==0.55.0
+python-multipart==0.0.34
+httpx==0.29.0

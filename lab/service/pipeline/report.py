@@ -130,7 +130,7 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
         ball_report = dict(team_1=None, team_2=None, unknown=100.0, basis="no ball observations", unknown_reasons={"ball_unavailable": n})
     segs = [dict(s, calibrated=s["id"] in calibrations) for s in camera.segments]
     return _clean(dict(
-        schema_version=SCHEMA_VERSION, scope=SCOPE, frame_count=n, has_movement_data=bool(measured),
+        schema_version=SCHEMA_VERSION, scope=SCOPE, frame_count=n, has_movement_data=bool(measured), pitch=[length, width],
         timing=dict(fps=timeline.fps, duration_s=clip, irregular=timeline.irregular, warnings=list(timeline.warnings)),
         camera=dict(state_counts=camera.state_counts(), segments=segs, usable_fraction=float(camera.usable.mean())),
         trusted_projection=dict(include_extrapolated=cfg.include_extrapolated),

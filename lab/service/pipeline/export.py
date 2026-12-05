@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 import subprocess
 from collections import Counter
 from pathlib import Path
@@ -110,43 +111,70 @@ def write_manifest_hashes(out):
     (out / "checksums.json").write_text(json.dumps(sums, indent=1))
 
 
-def annotated_video(video, out, raw, timeline, jersey, report):
+def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", "ids", "teams", "jersey", "camera"), control=None):
+    """Layers: boxes, ids, teams, jersey, camera, projection. Written to a partial file and renamed on success."""
     try:
         import imageio_ffmpeg
     except ImportError as e:
         raise RuntimeError("Annotated video needs imageio-ffmpeg (pip install imageio-ffmpeg)") from e
+    layers = set(layers)
     out = Path(out)
     teams = json.loads((out / "raw" / "teams.json").read_text())
     calibrated = {int(k) for k, v in report["calibration"]["segments"].items() if v["status"] == "calibrated"}
+    status = {}
+    if "projection" in layers:
+        with (out / "tracks.csv").open(newline="", encoding="utf-8") as tf:
+            status = {(int(r["frame"]), r["track_id"]): r["projection_status"] for r in csv.DictReader(tf)}
     w, h = raw.width, raw.height
+    partial = out / "annotated.partial.mp4"
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{timeline.fps:.6f}",
            "-i", "-", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-           str(out / "annotated.mp4")]
+           str(partial)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     cap = cv2.VideoCapture(str(video))
     advisory = {}
     for tid, t in ((jersey or {}).get("tracks") or {}).items():
         r = t["arms"].get("5") or {}
         advisory[int(tid)] = f"~{r['number']}" if r.get("status") == "number" else ("?" if r.get("status") else "")
-    with (out / "raw" / "frames.jsonl").open(encoding="utf-8") as f:
-        for line in f:
-            ok, frame = cap.read()
-            if not ok:
-                break
-            r = json.loads(line)
-            for t in r["tracks"]:
-                tid = t["track_id"]
-                info = teams.get(str(tid), {})
-                colour = REFEREE_COLOUR if info.get("cls") == "referee" else TEAM_COLOURS[info.get("team", 0)]
-                x1, y1, x2, y2 = (int(v) for v in t["xyxy"])
-                cv2.rectangle(frame, (x1, y1), (x2, y2), colour, 2)
-                cv2.putText(frame, f"{tid} {advisory.get(tid, '')}".strip(), (x1, max(14, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
-            c = r["camera"]
-            banner = f"frame {r['frame']}  t={r['t']:.2f}s  camera:{c['state']}  segment {c['segment']} {'calibrated' if c['segment'] in calibrated else 'uncalibrated'}"
-            cv2.putText(frame, banner, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
-            cv2.putText(frame, "jersey numbers: advisory (~ = predicted, ? = abstain or unreadable)", (10, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
-            proc.stdin.write(frame.tobytes())
-    cap.release()
-    proc.stdin.close()
-    if proc.wait() != 0:
-        raise RuntimeError("ffmpeg failed to encode the annotated video")
+    try:
+        with (out / "raw" / "frames.jsonl").open(encoding="utf-8") as f:
+            for line in f:
+                ok, frame = cap.read()
+                if not ok:
+                    break
+                r = json.loads(line)
+                if control:
+                    control.check()
+                    control.report("annotate", r["frame"], timeline.n)
+                for t in r["tracks"]:
+                    tid = t["track_id"]
+                    info = teams.get(str(tid), {})
+                    colour = REFEREE_COLOUR if info.get("cls") == "referee" else TEAM_COLOURS[info.get("team", 0)]
+                    if "teams" not in layers:
+                        colour = (230, 230, 230)
+                    x1, y1, x2, y2 = (int(v) for v in t["xyxy"])
+                    if "boxes" in layers:
+                        cv2.rectangle(frame, (x1, y1), (x2, y2), colour, 2)
+                    label = " ".join(p for p in (str(tid) if "ids" in layers else "", advisory.get(tid, "") if "jersey" in layers else "") if p)
+                    if label:
+                        cv2.putText(frame, label, (x1, max(14, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
+                    if "projection" in layers:
+                        trusted = status.get((r["frame"], str(tid))) == "trusted"
+                        cv2.circle(frame, ((x1 + x2) // 2, y2), 5, (80, 200, 80) if trusted else (60, 60, 230), -1)
+                c = r["camera"]
+                if "camera" in layers:
+                    banner = f"frame {r['frame']}  t={r['t']:.2f}s  camera:{c['state']}  segment {c['segment']} {'calibrated' if c['segment'] in calibrated else 'uncalibrated'}"
+                    cv2.putText(frame, banner, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
+                if "jersey" in layers:
+                    cv2.putText(frame, "jersey numbers: advisory (~ = predicted, ? = abstain or unreadable)", (10, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+                proc.stdin.write(frame.tobytes())
+        cap.release()
+        proc.stdin.close()
+        if proc.wait() != 0:
+            raise RuntimeError("ffmpeg failed to encode the annotated video")
+        os.replace(partial, out / "annotated.mp4")
+    except BaseException:
+        cap.release()
+        proc.kill()
+        partial.unlink(missing_ok=True)
+        raise

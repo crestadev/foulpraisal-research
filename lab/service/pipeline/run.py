@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import threading
 import time
 from array import array
 from collections import Counter, defaultdict
@@ -30,6 +31,25 @@ SCHEMA = "foulpraisal-lab-output/1"
 PEOPLE = ("player", "goalkeeper")
 
 
+class Cancelled(Exception):
+    pass
+
+
+class Control:
+    """Cooperative cancellation and progress reporting, checked once per frame."""
+
+    def __init__(self, on_progress=None):
+        self.cancel_event, self.on_progress = threading.Event(), on_progress
+
+    def check(self):
+        if self.cancel_event.is_set():
+            raise Cancelled()
+
+    def report(self, stage, done, total):
+        if self.on_progress:
+            self.on_progress(stage, done, total)
+
+
 @dataclass
 class PipelineConfig:
     player_conf: float = 0.40       # detector confidence settings of the original application, not jersey thresholds
@@ -37,10 +57,14 @@ class PipelineConfig:
     ball_conf: float = 0.12
     colour_every: int = 10
     colour_max: int = 12
+    tracker_w_iou: float = 0.50
+    tracker_w_app: float = 0.50
+    tracker_app_thresh: float = 0.50
     jersey_arms: tuple = (1, 5, 25)
     jersey_full: bool = False
     jersey_batch: int = 64
     annotate: bool = True
+    layers: tuple = ("boxes", "ids", "teams", "jersey", "camera")
     constant_fps: float | None = None
     pitch: tuple = (105.0, 68.0)
     movement: mv.MovementConfig = field(default_factory=mv.MovementConfig)
@@ -89,9 +113,10 @@ class Timer:
 
 
 # ---------------------------------------------------------------- pass 1
-def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer):
+def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer, control=None):
+    control = control or Control()
     cap = cv2.VideoCapture(str(video))
-    associator = st.ByteTrackAssociator(timeline.fps)
+    associator = st.ByteTrackAssociator(timeline.fps, config.tracker_w_iou, config.tracker_w_app, config.tracker_app_thresh)
     camera = CameraTracker(config.camera)
     votes, colours, seen = defaultdict(Counter), defaultdict(list), Counter()
     width = height = None
@@ -101,6 +126,8 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
             ok, frame = cap.read()
             if not ok:
                 break
+            control.check()
+            control.report("detect_and_track", index, timeline.n)
             if index >= timeline.n:
                 raise ValueError("The video has more frames than its timeline")
             height, width = frame.shape[:2]
@@ -197,8 +224,9 @@ def load_raw(raw_dir):
 
 
 # ---------------------------------------------------------------- pass 2
-def read_jerseys(video, raw, reader, config, timer):
+def read_jerseys(video, raw, reader, config, timer, control=None):
     """Offline, registered frame positions over each complete tracklet. Predictions are advisory and never touch track identifiers."""
+    control = control or Control()
     people = {tid: t for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
     needed, rows, sums, counts = defaultdict(list), defaultdict(dict), {}, Counter()
     positions = {}
@@ -233,6 +261,8 @@ def read_jerseys(video, raw, reader, config, timer):
         ok, frame = cap.read()
         if not ok:
             break
+        control.check()
+        control.report("jersey", index, max(needed))
         for tid, p in needed.get(index, ()):
             x1, y1, x2, y2 = (int(round(v)) for v in people[tid]["boxes"][4 * p:4 * p + 4])
             crop = frame[max(0, y1):min(frame.shape[0], y2), max(0, x1):min(frame.shape[1], x2)]
@@ -325,7 +355,8 @@ def reanalyse(out_dir, payloads, config=PipelineConfig(), timeline=None):
 
 
 # ---------------------------------------------------------------- driver
-def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), jersey_reader=None, calibrations=None, timeline=None):
+def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), jersey_reader=None, calibrations=None, timeline=None, control=None):
+    control = control or Control()
     started, timer = time.perf_counter(), Timer()
     out = Path(out_dir)
     raw_dir = out / "raw"
@@ -337,20 +368,22 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
             else:
                 timeline = mv.video_timeline(video)
     with timer("pass1"):
-        summary = detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer)
+        summary = detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer, control)
     raw = load_raw(raw_dir)
     jersey = None
     if jersey_reader is not None:
         with timer("pass2_jersey"):
-            jersey = read_jerseys(video, raw, jersey_reader, config, timer)
+            jersey = read_jerseys(video, raw, jersey_reader, config, timer, control)
         (raw_dir / "jersey.json").write_text(json.dumps(jersey, indent=1, allow_nan=False, default=float))
+    control.check()
+    control.report("analytics", 0, 1)
     with timer("analytics"):
         report, samples = analyse_raw(raw, timeline, calibrations, config, jersey)
     with timer("export"):
         export.write_all(out, report, raw, samples, jersey)
     if config.annotate:
         with timer("annotated_video"):
-            export.annotated_video(video, out, raw, timeline, jersey, report)
+            export.annotated_video(video, out, raw, timeline, jersey, report, config.layers, control)
     gpu = None
     try:
         import torch

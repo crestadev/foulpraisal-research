@@ -1,0 +1,266 @@
+"""Single-worker job queue (one job at a time, so one GPU), with progress, cancellation and retry."""
+from __future__ import annotations
+
+import queue
+import shutil
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from ..jersey import inference as jr
+from ..pipeline import export, run, stages
+from ..pipeline import movement as mv
+from .store import calibration_hash, now, new_id, read_json, write_json
+
+STAGES = ["timeline", "detect_and_track", "jersey", "analytics", "export", "annotate"]
+TERMINAL = {"succeeded", "failed", "cancelled"}
+_models = {}
+_models_lock = threading.Lock()
+
+
+def cached(key, factory):
+    with _models_lock:
+        if key not in _models:
+            _models[key] = factory()
+        return _models[key]
+
+
+def reader_for(choice):
+    spec = jr.select_model(choice["recipe"], choice.get("fold"))
+    return cached(("jersey", spec.label), lambda: jr.JerseyReader(jr.JerseyModel(spec)))
+
+
+def pipeline_config(cfg):
+    jersey = cfg.get("jersey") or {}
+    return run.PipelineConfig(
+        player_conf=cfg.get("player_conf", 0.40), referee_conf=cfg.get("referee_conf", 0.40), ball_conf=cfg.get("ball_conf", 0.12),
+        tracker_w_iou=cfg.get("tracker_w_iou", 0.5), tracker_w_app=cfg.get("tracker_w_app", 0.5), tracker_app_thresh=cfg.get("tracker_app_thresh", 0.5),
+        jersey_arms=tuple(jersey.get("arms") or (1, 5, 25)), jersey_full=bool(jersey.get("full")), annotate=bool(cfg.get("annotate", True)),
+        layers=tuple(cfg.get("layers") or ("boxes", "ids", "teams", "jersey", "camera")))
+
+
+class JobManager:
+    def __init__(self, store):
+        self.store, self.jobs, self.controls = store, {}, {}
+        self.queue = queue.Queue()
+        self.lock = threading.Lock()
+        for d in store.jobs.iterdir():
+            job = read_json(d / "job.json")
+            if job:
+                if job["status"] in ("queued", "running"):
+                    job.update(status="failed", error="The service restarted before this job finished.", finished=now())
+                    write_json(d / "job.json", job)
+                self.jobs[job["id"]] = job
+        threading.Thread(target=self._loop, daemon=True, name="job-worker").start()
+
+    # state
+    def _save(self, job):
+        write_json(self.store.jobs / job["id"] / "job.json", job)
+
+    def get(self, job_id):
+        return self.jobs[job_id]
+
+    def list(self):
+        return sorted(self.jobs.values(), key=lambda j: j["created"], reverse=True)
+
+    def busy(self, job_id):
+        return any(j["status"] in ("queued", "running") and (j["id"] == job_id or j.get("parent_job") == job_id) for j in self.jobs.values())
+
+    def submit(self, kind, video_id, config, parent_job=None, retry_of=None, calibrations=None):
+        job_id = new_id()
+        d = self.store.jobs / job_id
+        d.mkdir(parents=True)
+        if calibrations:
+            write_json(d / "calibrations.json", calibrations)
+        job = dict(id=job_id, type=kind, video_id=video_id, parent_job=parent_job, retry_of=retry_of, status="queued", config=config, created=now(),
+                   started=None, finished=None, error=None, cancel_requested=False,
+                   stages={s: "pending" for s in STAGES}, progress=dict(stage=None, done=0, total=0, fraction=0.0), attempt=1)
+        with self.lock:
+            self.jobs[job_id] = job
+            self._save(job)
+        self.queue.put(job_id)
+        return job
+
+    def cancel(self, job_id):
+        job = self.jobs[job_id]
+        if job["status"] in TERMINAL:
+            return job
+        job["cancel_requested"] = True
+        control = self.controls.get(job_id)
+        if control:
+            control.cancel_event.set()
+        elif job["status"] == "queued":
+            job.update(status="cancelled", finished=now())
+        self._save(job)
+        return job
+
+    def retry(self, job_id):
+        old = self.jobs[job_id]
+        if old["status"] not in ("failed", "cancelled"):
+            raise ValueError("Only failed or cancelled jobs can be retried")
+        calibrations = read_json(self.store.jobs / job_id / "calibrations.json")
+        new = self.submit(old["type"], old["video_id"], old["config"], old.get("parent_job"), retry_of=job_id, calibrations=calibrations)
+        new["attempt"] = old.get("attempt", 1) + 1
+        self._save(new)
+        return new
+
+    # worker
+    def _progress(self, job):
+        last = [0.0]
+
+        def on_progress(stage, done, total):
+            if stage not in STAGES:
+                return
+            if job["progress"]["stage"] != stage:
+                for s in STAGES[:STAGES.index(stage)]:
+                    if job["stages"][s] in ("running", "pending") and not (s == "jersey" and not (job["config"].get("jersey"))) \
+                            and not (s == "annotate"):
+                        job["stages"][s] = "done"
+                job["stages"][stage] = "running"
+            job["progress"] = dict(stage=stage, done=int(done), total=int(total), fraction=float(done / total) if total else 0.0)
+            if time.time() - last[0] > 0.5:
+                last[0] = time.time()
+                self._save(job)
+        return on_progress
+
+    def _loop(self):
+        while True:
+            job_id = self.queue.get()
+            job = self.jobs[job_id]
+            if job["status"] != "queued":
+                continue
+            control = run.Control(self._progress(job))
+            self.controls[job_id] = control
+            job.update(status="running", started=now())
+            self._save(job)
+            try:
+                {"analysis": run_analysis, "experiment": run_experiment, "annotate": run_annotate}[job["type"]](self, job, control)
+                job.update(status="succeeded")
+                for s in STAGES:
+                    if job["stages"][s] in ("running", "pending"):
+                        job["stages"][s] = "done" if self._expected(job, s) else "skipped"
+                job["progress"]["fraction"] = 1.0
+            except run.Cancelled:
+                job.update(status="cancelled", error=None)
+                for s in STAGES:
+                    if job["stages"][s] == "running":
+                        job["stages"][s] = "cancelled"
+            except Exception as e:  # reported to the user, never swallowed
+                job.update(status="failed", error=f"{type(e).__name__}: {e}")
+                for s in STAGES:
+                    if job["stages"][s] == "running":
+                        job["stages"][s] = "failed"
+            finally:
+                job["finished"] = now()
+                self.controls.pop(job_id, None)
+                self._save(job)
+
+    @staticmethod
+    def _expected(job, stage):
+        if job["type"] == "experiment":
+            return stage == "jersey"
+        if job["type"] == "annotate":
+            return stage == "annotate"
+        return not (stage == "jersey" and not job["config"].get("jersey")) and not (stage == "annotate" and not job["config"].get("annotate", True))
+
+
+# ------------------------------------------------------------------ runners
+def _context(out):
+    raw = run.load_raw(out / "raw")
+    manifest = read_json(out / "manifest.json")
+    timeline = mv.Timeline.from_timestamps(np.array(manifest["timeline"]["t"]))
+    jersey = read_json(out / "raw" / "jersey.json")
+    return raw, timeline, jersey, read_json(out / "report.json")
+
+
+def build_detector(cfg, store, video_id):
+    meta = store.video_meta(video_id)
+    if cfg.get("detector", "yolo26") == "scripted_synthetic":
+        if meta["source_kind"] != "synthetic_demo":
+            raise ValueError("Scripted detections exist only for synthetic demonstration videos")
+        from ..demo import synthetic
+        return synthetic.scripted_detector_from(store.video_dir(video_id))
+    return cached("yolo", stages.YoloDetector)
+
+
+def run_analysis(mgr, job, control):
+    store, d = mgr.store, mgr.store.jobs / job["id"]
+    meta = store.video_meta(job["video_id"])
+    if meta["source_kind"] == "user_upload" and not meta.get("authorisation_acknowledged"):
+        raise PermissionError("Processing requires the authorisation acknowledgement made at upload")
+    out = d / "out"
+    shutil.rmtree(out, ignore_errors=True)
+    job["stages"]["timeline"] = "running"
+    cfg = job["config"]
+    detector = build_detector(cfg, store, job["video_id"])
+    embedder = cached("reid", stages.ReidEmbedder)
+    reader = reader_for(cfg["jersey"]) if cfg.get("jersey") else None
+    payloads = read_json(d / "calibrations.json") or None
+    config = pipeline_config(cfg)
+    try:
+        run.run_pipeline(store.video_path(job["video_id"]), out, detector, embedder, config, reader, payloads, control=control)
+    except BaseException:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
+    if config.annotate:
+        write_json(out / "annotated_meta.json", dict(calibration_hash=calibration_hash(payloads), layers=list(config.layers), generated=now()))
+    write_json(out / "report_meta.json", dict(calibration_hash=calibration_hash(payloads), generated=now()))
+
+
+def run_annotate(mgr, job, control):
+    store = mgr.store
+    parent = job["parent_job"]
+    out = store.jobs / parent / "out"
+    raw, timeline, jersey, report = _context(out)
+    layers = tuple(job["config"].get("layers") or ("boxes", "ids", "teams", "jersey", "camera"))
+    video = store.video_path(mgr.jobs[parent]["video_id"])
+    export.annotated_video(video, out, raw, timeline, jersey, report, layers, control)
+    write_json(out / "annotated_meta.json", dict(calibration_hash=calibration_hash(read_json(store.jobs / parent / "calibrations.json")),
+                                                 layers=list(layers), generated=now()))
+
+
+def run_experiment(mgr, job, control):
+    store = mgr.store
+    parent = mgr.jobs[job["parent_job"]]
+    out = store.jobs / parent["id"] / "out"
+    raw, _, _, _ = _context(out)
+    video = store.video_path(parent["video_id"])
+    cfg = job["config"]
+    config = run.PipelineConfig(jersey_arms=tuple(cfg.get("arms") or (1, 5, 25)), jersey_full=bool(cfg.get("full")), annotate=False)
+    results, total = [], len(cfg["models"])
+    for k, choice in enumerate(cfg["models"]):
+        control.check()
+        reader = reader_for(choice)
+        timer = run.Timer()
+        started = time.perf_counter()
+        sub = run.Control(lambda s, d, t, k=k: control.report("jersey", k * 1000 + int(1000 * d / max(t, 1)), total * 1000))
+        sub.cancel_event = control.cancel_event
+        jersey = run.read_jerseys(video, raw, reader, config, timer, sub)
+        crops = sum(r.get("frames_used", 0) for t in jersey["tracks"].values() for a, r in t["arms"].items() if a != "full" and r.get("frames_used"))
+        seconds = time.perf_counter() - started
+        results.append(dict(label=reader.model.spec.label, model=jersey["model"], published_evidence=jersey["published_evidence"], seconds=round(seconds, 3),
+                            model_seconds=round(timer.seconds["jersey"], 3), crops_scored_arms_total=crops,
+                            ms_per_scored_crop=round(1000 * timer.seconds["jersey"] / crops, 3) if crops else None, tracks=jersey["tracks"]))
+    primary = "5" if "5" in {a for r in results for t in r["tracks"].values() for a in t["arms"]} else None
+    disagreements, agree = [], {}
+    if primary:
+        ids = sorted(set.intersection(*[set(r["tracks"]) for r in results]), key=int) if results else []
+        for tid in ids:
+            by = {r["label"]: {k: r["tracks"][tid]["arms"][primary].get(k) for k in ("status", "number", "candidate_number", "confidence")} for r in results
+                  if primary in r["tracks"][tid]["arms"]}
+            cands = {v["candidate_number"] for v in by.values()}
+            statuses = {v["status"] for v in by.values()}
+            if len(cands) > 1 or len(statuses) > 1:
+                disagreements.append(dict(track_id=int(tid), by_model=by, candidate_differs=len(cands) > 1, status_differs=len(statuses) > 1))
+        for i, a in enumerate(results):
+            for b in results[i + 1:]:
+                common = [t for t in ids if primary in a["tracks"][t]["arms"] and primary in b["tracks"][t]["arms"]]
+                same = sum(a["tracks"][t]["arms"][primary].get("candidate_number") == b["tracks"][t]["arms"][primary].get("candidate_number") for t in common)
+                agree[f"{a['label']} vs {b['label']}"] = dict(tracks=len(common), same_candidate=same)
+    write_json(store.jobs / job["id"] / "experiment.json", dict(
+        parent_job=parent["id"], frame_budget_for_comparison=primary, arms=list(config.jersey_arms), full=config.jersey_full, models=results,
+        disagreements=disagreements, pairwise_agreement=agree, accuracy=None,
+        accuracy_note="No ground-truth jersey labels exist for this video, so no accuracy is computed. Agreement between models is not accuracy.",
+        data_source=read_json(out / "manifest.json")["stages"]))
