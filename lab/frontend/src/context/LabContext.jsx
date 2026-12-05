@@ -64,6 +64,16 @@ export function LabProvider({ children }) {
   const activeSucceeded = active?.status === "succeeded" && active.type === "analysis";
   const succeededCount = jobs.filter((j) => j.status === "succeeded").length;
 
+  // The analysis shown must exist and still have its video. Otherwise fall back to the newest finished analysis.
+  useEffect(() => {
+    if (!jobs.length) return;
+    const usable = (j) => j.type === "analysis" && j.status === "succeeded" && !j.video_missing;
+    const current = jobs.find((j) => j.id === activeJobId);
+    if (current && usable(current)) return;
+    const fallback = jobs.find((j) => usable(j) && j.video_id === activeVideoId) || jobs.find(usable);
+    if ((fallback?.id || null) !== activeJobId) setActiveJobId(fallback?.id || null);
+  }, [jobs, activeJobId, activeVideoId, setActiveJobId]);
+
   useEffect(() => {
     if (!activeJobId || !activeSucceeded) {
       setBundle(null);
@@ -72,16 +82,18 @@ export function LabProvider({ children }) {
     }
     let cancelled = false;
     api.report(activeJobId)
-      .then((b) => { if (!cancelled) { setBundle(b); setBundleError(null); } })
+      .then((b) => { if (!cancelled) { setBundle({ ...b, jobId: activeJobId }); setBundleError(null); } })
       .catch((e) => { if (!cancelled) { setBundle(null); setBundleError(e.message); } });
     return () => { cancelled = true; };
   }, [activeJobId, activeSucceeded, version, succeededCount]);
 
+  // Results are exposed only while they belong to the analysis that is selected now.
+  const current = bundle?.jobId === activeJobId ? bundle : null;
   const value = useMemo(() => ({
-    health, config, models, videos, jobs, active, activeJobId, setActiveJobId, activeVideoId, selectVideo, bundle, bundleError, offline, busy,
-    report: bundle?.report || null, freshness: bundle?.freshness || null, provenance: bundle?.provenance || null, manifest: bundle?.manifest || null,
+    health, config, models, videos, jobs, active, activeJobId, setActiveJobId, activeVideoId, selectVideo, bundle: current, bundleError, offline, busy,
+    report: current?.report || null, freshness: current?.freshness || null, provenance: current?.provenance || null, manifest: current?.manifest || null,
     refreshJobs, refreshVideos, refreshModels, reloadReport,
-  }), [health, config, models, videos, jobs, active, activeJobId, setActiveJobId, activeVideoId, selectVideo, bundle, bundleError, offline, busy,
+  }), [health, config, models, videos, jobs, active, activeJobId, setActiveJobId, activeVideoId, selectVideo, current, bundleError, offline, busy,
     refreshJobs, refreshVideos, refreshModels, reloadReport]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

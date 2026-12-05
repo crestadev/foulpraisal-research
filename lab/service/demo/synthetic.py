@@ -67,9 +67,11 @@ def make_demo(folder, frames=120, cut=None, seed=1):
     (folder / "scripted_detections.json").write_text(json.dumps(script))
     truth = dict(fps=FPS, players=[dict(index=k, start_m=START[k].tolist(), velocity_m_s=VELOCITY[k].tolist(), speed_m_s=float(np.linalg.norm(VELOCITY[k])))
                                     for k in range(len(START))], cut_frame=cut)
-    payloads = {"0": dict(image_points=_px(LANDMARKS).tolist(), pitch_points=LANDMARKS, court_length=L, court_width=W)}
+    payloads = {"0": dict(image_points=_px(LANDMARKS).tolist(), pitch_points=LANDMARKS, court_length=L, court_width=W, frame_index=0)}
     if cut is not None:
-        payloads["1"] = dict(image_points=_px(LANDMARKS, SHIFT).tolist(), pitch_points=LANDMARKS, court_length=L, court_width=W)
+        # Given on a frame ten frames into the second shot: a new shot is only confirmed a few frames after the cut.
+        payloads["1"] = dict(image_points=(_px(LANDMARKS, SHIFT) + [-10.0, 0.0]).tolist(), pitch_points=LANDMARKS, court_length=L, court_width=W,
+                             frame_index=cut + 10)
     return dict(frames=frames, fps=FPS, truth=truth, calibration_payloads=payloads)
 
 

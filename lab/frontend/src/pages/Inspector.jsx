@@ -50,10 +50,10 @@ function FrameDetail({ record }) {
         <div><span className="text-slate-500">Frame </span>{record.frame}</div><div><span className="text-slate-500">Time </span>{record.t.toFixed(3)} s</div>
         <div><span className="text-slate-500">Size </span>{record.width}×{record.height}</div>
         <div><span className="text-slate-500">Camera </span><Chip tone={c.state === "ok" || c.state === "reference" ? "green" : "amber"}>{c.state}</Chip></div>
-        <div><span className="text-slate-500">Offset </span>{c.offset.map((v) => (v === null ? MISSING : v.toFixed(2))).join(", ")} px</div>
-        <div><span className="text-slate-500">Confidence </span>{fmt(c.confidence, 2)}</div><div><span className="text-slate-500">Segment </span>{c.segment}</div>
-        <div><span className="text-slate-500">Uncertainty </span>{fmt(c.uncertainty_px, 2)} px</div>
-        {c.event && <div className="col-span-2"><Chip tone="violet">segment started: {c.event}</Chip></div>}
+        <div><span className="text-slate-500">Centre shift </span>{c.offset.map((v) => (v === null ? MISSING : v.toFixed(2))).join(", ")} px</div>
+        <div><span className="text-slate-500">Confidence </span>{fmt(c.confidence, 2)}</div><div><span className="text-slate-500">Shot </span>{c.segment + 1}</div>
+        <div><span className="text-slate-500">Registration sigma </span>{fmt(c.uncertainty_px, 2)} px</div>
+        {c.event && <div className="col-span-2"><Chip tone="violet">shot started: {c.event}</Chip></div>}
       </div>
       <div>
         <h3 className="mb-1">Tracks ({record.tracks.length})</h3>
@@ -115,7 +115,7 @@ function Movement({ jobId }) {
   );
 }
 
-export default function Inspector() {
+export default function Inspector({ embedded }) {
   const { activeJobId, active, provenance, manifest } = useLab();
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState(null);
@@ -126,13 +126,13 @@ export default function Inspector() {
     if (!activeJobId || active?.status !== "succeeded") return;
     api.rawFrames(activeJobId, offset, PAGE).then((p) => { setPage(p); setError(null); }).catch(setError);
   }, [activeJobId, active?.status, offset]);
-  if (!activeJobId || active?.status !== "succeeded") return (<><PageHeader title="Raw inference inspector" /><NeedAnalysis /></>);
+  if (!activeJobId || active?.status !== "succeeded") return (<>{!embedded && <PageHeader title="Raw inference inspector" />}<NeedAnalysis /></>);
   const record = page?.items.find((r) => r.frame === frame);
   const go = (f) => { const n = Math.max(0, Math.min((page?.total ?? 1) - 1, f)); setFrame(n); setOffset(Math.floor(n / PAGE) * PAGE); };
 
   return (
     <>
-      <PageHeader title="Raw inference inspector" subtitle="Frame-level records exactly as the pipeline wrote them, joined with team, projection and jersey data. Nothing is recomputed here."
+      <PageHeader title={embedded ? null : "Raw inference inspector"} subtitle="Frame-level records exactly as the pipeline wrote them, joined with team, projection and jersey data. Nothing is recomputed here."
         actions={<>
           <a className="btn" href={api.urls.artifact(activeJobId, "raw-frames.jsonl")}><Download size={13} />raw frames (JSONL)</a>
           <a className="btn" href={api.urls.artifact(activeJobId, "tracks.csv")}><Download size={13} />tracks.csv</a>
@@ -166,10 +166,10 @@ export default function Inspector() {
             <>
               <div className="mb-3 max-h-60 overflow-y-auto">
                 <table className="w-full text-xs">
-                  <thead><tr className="border-b border-slate-200 dark:border-slate-700">{["Frame", "t (s)", "Det.", "Tracks", "Camera", "Seg."].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+                  <thead><tr className="border-b border-slate-200 dark:border-slate-700">{["Frame", "t (s)", "Det.", "Tracks", "Camera", "Shot"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
                   <tbody>{page.items.map((r) => (
-                    <tr key={r.frame} onClick={() => setFrame(r.frame)} className={`cursor-pointer ${r.frame === frame ? "bg-sky-50 dark:bg-sky-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`}>
-                      <td className="td">{r.frame}</td><td className="td">{r.t.toFixed(2)}</td><td className="td">{r.detections.length}</td><td className="td">{r.tracks.length}</td><td className="td">{r.camera.state}</td><td className="td">{r.camera.segment}</td></tr>))}</tbody>
+                    <tr key={r.frame} onClick={() => setFrame(r.frame)} className={`cursor-pointer ${r.frame === frame ? "bg-blue-50 dark:bg-blue-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-700/50"}`}>
+                      <td className="td">{r.frame}</td><td className="td">{r.t.toFixed(2)}</td><td className="td">{r.detections.length}</td><td className="td">{r.tracks.length}</td><td className="td">{r.camera.state}</td><td className="td">{r.camera.segment + 1}</td></tr>))}</tbody>
                 </table>
               </div>
               <FrameDetail record={record} />

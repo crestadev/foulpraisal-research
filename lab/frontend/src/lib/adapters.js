@@ -15,6 +15,7 @@ export function playerRows(report) {
     sprints: p.sprints,
     observed_seconds: p.observed_seconds,
     coverage: p.coverage_of_clip,
+    seen: isNum(p.detections) && report.timing?.fps ? p.detections / report.timing.fps : null,
     missing: p.missing_by_reason || {},
     jersey: report.players?.[p.player_id]?.jersey_advisory || null,
   }));
@@ -50,6 +51,13 @@ export function missingSummary(report) {
   const totals = {};
   (report?.player_table || []).forEach((p) => Object.entries(p.missing_by_reason || {}).forEach(([k, v]) => { totals[k] = (totals[k] || 0) + v; }));
   return totals;
+}
+
+// Breaks a track into runs so that no line is drawn across a stretch without measured positions.
+export function splitRuns(points, maxGap = 1.0) {
+  const out = [];
+  points.forEach((p, i) => { if (!i || p.t - points[i - 1].t > maxGap) out.push([]); out[out.length - 1].push(p); });
+  return out;
 }
 
 // Heatmap grid built from sampled trajectory points inside a time range. Returns null when no point qualifies.

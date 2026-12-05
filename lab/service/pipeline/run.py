@@ -64,7 +64,7 @@ class PipelineConfig:
     jersey_full: bool = False
     jersey_batch: int = 64
     annotate: bool = True
-    layers: tuple = ("boxes", "ids", "teams", "jersey", "camera")
+    layers: tuple = ("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion")
     constant_fps: float | None = None
     pitch: tuple = (105.0, 68.0)
     movement: mv.MovementConfig = field(default_factory=mv.MovementConfig)
@@ -164,7 +164,8 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
             out.write(json.dumps(dict(
                 frame=index, t=round(float(timeline.t[index]), 6), width=width, height=height,
                 camera=dict(offset=[_num(v, 3) for v in cam["offset"]], state=cam["state"], event=cam["event"], segment=int(cam["segment"]),
-                            confidence=_num(cam["confidence"], 3), inliers=int(cam["inliers"]), uncertainty_px=_num(cam["uncertainty"], 3)),
+                            confidence=_num(cam["confidence"], 3), inliers=int(cam["inliers"]), uncertainty_px=_num(cam["uncertainty"], 3),
+                            h=None if cam["h"] is None else [float(f"{v:.10g}") for v in cam["h"]]),
                 detections=[dict(cls=st.CLASS_NAMES[int(c)], conf=round(float(s), 4), xyxy=[round(float(v), 1) for v in b])
                             for b, s, c in zip(d.xyxy, d.conf, d.cls)], tracks=records, ball=ball), allow_nan=False) + "\n")
             index += 1
@@ -201,13 +202,15 @@ def load_raw(raw_dir):
     segments = json.loads((raw_dir / "camera_segments.json").read_text())
     tracks = {int(k): dict(cls=v["cls"], team=v["team"], team_status=v["status"], frames=array("l"), boxes=array("f"), conf=array("f"))
               for k, v in teams.items()}
-    offsets, states, events, segs, conf, inl, unc = [], [], [], [], [], [], []
+    offsets, states, events, segs, conf, inl, unc, mats = [], [], [], [], [], [], [], []
     ball_frames, ball_centres, width, height = [], [], 0, 0
     with (raw_dir / "frames.jsonl").open(encoding="utf-8") as f:
         for line in f:
             r = json.loads(line)
             width, height, c = r["width"], r["height"], r["camera"]
             offsets.append([np.nan if v is None else v for v in c["offset"]])
+            if "h" in c:
+                mats.append(np.full(9, np.nan) if c["h"] is None else c["h"])
             states.append(c["state"]); events.append(c["event"]); segs.append(c["segment"]); conf.append(c["confidence"] or 0.0)
             inl.append(c["inliers"]); unc.append(np.nan if c["uncertainty_px"] is None else c["uncertainty_px"])
             for t in r["tracks"]:
@@ -218,8 +221,10 @@ def load_raw(raw_dir):
             if r["ball"]:
                 x1, y1, x2, y2 = r["ball"]["xyxy"]
                 ball_frames.append(r["frame"]); ball_centres.append([(x1 + x2) / 2, (y1 + y2) / 2])
+    # Records written before the homography model carry offsets only; CameraMotion then derives translations from them.
+    matrix = np.array(mats, float).reshape(-1, 3, 3) if len(mats) == len(states) and mats else None
     motion = CameraMotion(np.array(offsets, float).reshape(-1, 2), states, events, np.array(segs, int), np.array(conf), np.array(inl),
-                          np.array(unc, float), segments)
+                          np.array(unc, float), segments, matrix)
     return Raw(len(states), width, height, motion, tracks, ball_frames, ball_centres)
 
 
@@ -298,14 +303,55 @@ def read_jerseys(video, raw, reader, config, timer, control=None):
 
 
 # ---------------------------------------------------------------- analytics
-def build_calibrations(payloads):
+def point_frames(payload):
+    """The frame each image point was clicked on, or None when the points are already in the reference coordinates of their shot."""
+    n = len(payload["image_points"])
+    if payload.get("frame_indices") is not None:
+        frames = [int(f) for f in payload["frame_indices"]]
+        if len(frames) != n:
+            raise cal.CalibrationError("length_mismatch", "frame_indices and image_points must have the same length")
+        return frames
+    if payload.get("frame_index") is not None:
+        return [int(payload["frame_index"])] * n
+    return None
+
+
+def reference_payload(payload, camera=None, segment=None):
+    """The payload with its image points in the reference coordinates of its shot.
+
+    Points may be clicked on any usable frames of the shot (frame_indices, one per point, or frame_index for all), so landmarks that
+    come into view at different moments of a panning shot can be combined. The camera registration carries them to the shot's first
+    frame, and one homography serves the whole shot. Without frame information the points are taken to be on the first frame.
+    """
+    frames = point_frames(payload) if camera is not None else None
+    if frames is None:
+        return payload
+    for frame in sorted(set(frames)):
+        if not 0 <= frame < len(camera.state):
+            raise cal.CalibrationError("frame_out_of_range", f"frame {frame} is not in this video")
+        if segment is not None and int(camera.segment[frame]) != int(segment):
+            raise cal.CalibrationError("frame_in_other_shot", f"frame {frame} belongs to shot {int(camera.segment[frame])}, not shot {segment}")
+        if not camera.usable[frame]:
+            raise cal.CalibrationError("frame_unusable", f"the camera position is not known on frame {frame} ({camera.state[frame]}), choose another frame")
+    pts = np.asarray(payload["image_points"], float).reshape(-1, 2)
+    return dict(payload, image_points=camera.map_to_reference(frames, pts).tolist())
+
+
+def shot_payloads(payload, camera):
+    """A calibration marked on one frame before the analysis, keyed by the shot that frame turned out to belong to."""
+    frame = (point_frames(payload) or [0])[0]
+    return {str(int(camera.segment[frame]) if 0 <= frame < len(camera.segment) else 0): payload}
+
+
+def build_calibrations(payloads, camera=None):
     """payloads: {segment: payload}. Invalid ones are excluded, with the reason recorded, and that segment stays uncalibrated."""
     cals, info = {}, {}
     for seg, payload in (payloads or {}).items():
         try:
-            c = cal.calibration_from_payload(payload)
+            c = cal.calibration_from_payload(reference_payload(payload, camera, seg))
             cals[int(seg)] = c
-            info[str(seg)] = dict(status="calibrated", assessment=cal.assess(c), calibration=c.to_dict())
+            frames = point_frames(payload)
+            info[str(seg)] = dict(status="calibrated", assessment=cal.assess(c), calibration=c.to_dict(), frames_marked=sorted(set(frames)) if frames else None)
         except cal.CalibrationError as e:
             info[str(seg)] = dict(status="invalid", code=e.code, message=str(e))
         except (KeyError, TypeError, ValueError, IndexError) as e:
@@ -319,7 +365,7 @@ def _foot_points(boxes):
 
 
 def analyse_raw(raw, timeline, payloads, config, jersey=None):
-    cals, info = build_calibrations(payloads)
+    cals, info = build_calibrations(payloads, raw.camera)
     tracks = {tid: dict(team=t["team"], frames=np.asarray(t["frames"], dtype=np.int64), foot_px=_foot_points(t["boxes"]))
               for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
     ball = dict(frames=np.array(raw.ball_frames, int), centre_px=np.array(raw.ball_centres, float).reshape(-1, 2)) if raw.ball_frames else None
@@ -327,7 +373,12 @@ def analyse_raw(raw, timeline, payloads, config, jersey=None):
     samples = {}
     report = rp.analyse_match(timeline, tracks, raw.camera, cals, ball, config.movement, pitch=pitch, samples_out=samples)
     report["calibration"] = dict(mode="calibrated" if cals else "uncalibrated", segments=info,
-                                 note="A calibration describes the first frame of its segment. Uncalibrated segments report null physical measurements.")
+                                 note="A calibration holds for one shot. It is carried to every frame of that shot by the camera registration. "
+                                      "Shots without a calibration report null physical measurements.")
+    classes = Counter(t["cls"] for t in raw.tracks.values() if len(t["frames"]))
+    report["tracking"] = dict(frames=raw.n, person_tracks=len(tracks), referee_tracks=classes.get("referee", 0), goalkeeper_tracks=classes.get("goalkeeper", 0),
+                              ball_frames_detected=len(raw.ball_frames),
+                              team_tracks={str(k): sum(1 for t in tracks.values() if int(t["team"] or 0) == k) for k in (1, 2, 0)})
     if jersey:
         arm = "5"
         for pid, row in report["players"].items():
@@ -355,7 +406,10 @@ def reanalyse(out_dir, payloads, config=PipelineConfig(), timeline=None):
 
 
 # ---------------------------------------------------------------- driver
-def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), jersey_reader=None, calibrations=None, timeline=None, control=None):
+def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), jersey_reader=None, calibrations=None, timeline=None, control=None,
+                 pre_calibration=None):
+    """calibrations: {segment: payload}. pre_calibration: one payload marked on a single frame before the shots were known. It becomes
+    the calibration of the shot holding that frame, unless calibrations already has one for that shot."""
     control = control or Control()
     started, timer = time.perf_counter(), Timer()
     out = Path(out_dir)
@@ -370,6 +424,8 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
     with timer("pass1"):
         summary = detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer, control)
     raw = load_raw(raw_dir)
+    if pre_calibration:
+        calibrations = {**shot_payloads(pre_calibration, raw.camera), **{str(k): v for k, v in (calibrations or {}).items()}}
     jersey = None
     if jersey_reader is not None:
         with timer("pass2_jersey"):
@@ -383,7 +439,7 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
         export.write_all(out, report, raw, samples, jersey)
     if config.annotate:
         with timer("annotated_video"):
-            export.annotated_video(video, out, raw, timeline, jersey, report, config.layers, control)
+            export.annotated_video(video, out, raw, timeline, jersey, report, config.layers, control, build_calibrations(calibrations, raw.camera)[0])
     gpu = None
     try:
         import torch
@@ -395,7 +451,7 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
         schema=SCHEMA, input=dict(sha256=jr.sha256(video), frames=summary["frames"], width=summary["width"], height=summary["height"]),
         timeline=dict(fps=timeline.fps, irregular=timeline.irregular, warnings=list(timeline.warnings), t=[round(float(v), 6) for v in timeline.t]),
         stages=dict(detector=detector.provenance, appearance=embedder.provenance,
-                    tracker=st.ByteTrackAssociator.__name__, camera="translation-only compensation (service.pipeline.camera)",
+                    tracker=st.ByteTrackAssociator.__name__, camera="keyframe-chained homography registration per shot (service.pipeline.camera)",
                     calibration=report["calibration"]["mode"], jersey=jersey["model"] if jersey else None),
         processing=dict(total_seconds=round(time.perf_counter() - started, 3), seconds={k: round(v, 3) for k, v in timer.seconds.items()},
                         ms_per_frame={k: round(1000 * v / frames, 3) for k, v in timer.seconds.items() if k in ("detect", "appearance", "track", "camera", "colour")},
@@ -405,4 +461,4 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
                     jersey_full=config.jersey_full, movement=config.movement.__dict__, camera=config.camera.__dict__))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, allow_nan=False, default=float))
     export.write_manifest_hashes(out)
-    return dict(manifest=manifest, report=report)
+    return dict(manifest=manifest, report=report, calibrations=calibrations)

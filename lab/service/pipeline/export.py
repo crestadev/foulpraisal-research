@@ -67,9 +67,10 @@ def write_all(out, report, raw, samples, jersey):
     out = Path(out)
     teams = json.loads((out / "raw" / "teams.json").read_text())
     _frame_csvs(out, teams, samples)
-    _csv(out / "movement_observations.csv", ["track_id", "frame", "t", "pitch_x_m", "pitch_y_m", "speed_kmh"],
-         ((pid, int(f), round(float(t), 4), round(float(x), 3), round(float(y), 3), None if not np.isfinite(v) else round(float(v), 2))
-          for pid, s in samples.items() for f, t, (x, y), v in zip(s["frames"], s["t"], s["xy"], s["speed_kmh"]) if np.isfinite(x)))
+    _csv(out / "movement_observations.csv", ["track_id", "frame", "t", "pitch_x_m", "pitch_y_m", "speed_kmh", "cumulative_distance_m"],
+         ((pid, int(f), round(float(t), 4), round(float(x), 3), round(float(y), 3), None if not np.isfinite(v) else round(float(v), 2),
+           None if not np.isfinite(d) else round(float(d), 2))
+          for pid, s in samples.items() for f, t, (x, y), v, d in zip(s["frames"], s["t"], s["xy"], s["speed_kmh"], s["cumulative_distance_m"]) if np.isfinite(x)))
     cols = ["player_id", "team", "status", "detections", "used_samples", "observed_seconds", "coverage_of_clip", "observed_distance_m", "avg_speed_kmh",
             "max_speed_kmh", "sprints", "runs", "discontinuities", "rejected_steps", "distance_scope"]
     _csv(out / "players.csv", cols + ["jersey_status", "jersey_number", "jersey_candidate", "jersey_confidence", "missing_by_reason"],
@@ -111,8 +112,34 @@ def write_manifest_hashes(out):
     (out / "checksums.json").write_text(json.dumps(sums, indent=1))
 
 
-def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", "ids", "teams", "jersey", "camera"), control=None):
-    """Layers: boxes, ids, teams, jersey, camera, projection. Written to a partial file and renamed on success."""
+def _outlined(frame, text, org, scale=0.5):
+    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 3, cv2.LINE_AA)
+    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), 1, cv2.LINE_AA)
+
+
+def _motion_table(out):
+    """{(track_id, frame): (speed km/h or None, cumulative distance m or None)} from the trusted observations of this analysis."""
+    path = Path(out) / "movement_observations.csv"
+    table = {}
+    if path.is_file():
+        with path.open(newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                table[(int(r["track_id"]), int(r["frame"]))] = (float(r["speed_kmh"]) if r["speed_kmh"] else None,
+                                                                 float(r["cumulative_distance_m"]) if r.get("cumulative_distance_m") else None)
+    return table
+
+
+def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion"), control=None, calibrations=None):
+    """Layers: boxes, ids, teams, jersey, camera, projection, pitch, motion. Written to a partial file and renamed on success.
+
+    motion writes each player's speed (km/h) and distance observed so far (m) under the feet, as the original application does. The values
+    are the camera-compensated, calibrated measurements of the report; N/A where a player has none at that moment. Distance is held
+    between observations and stays N/A for a player the report could not measure.
+
+    pitch draws the calibrated pitch markings onto every frame where the camera position is known, so a wrong calibration or a
+    drifting camera registration is visible as lines that leave the painted markings.
+    """
+    from .calibration import markings_in_image
     try:
         import imageio_ffmpeg
     except ImportError as e:
@@ -126,6 +153,8 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
         with (out / "tracks.csv").open(newline="", encoding="utf-8") as tf:
             status = {(int(r["frame"]), r["track_id"]): r["projection_status"] for r in csv.DictReader(tf)}
     w, h = raw.width, raw.height
+    motion = _motion_table(out) if "motion" in layers else {}
+    last_distance = {}
     partial = out / "annotated.partial.mp4"
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{timeline.fps:.6f}",
            "-i", "-", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
@@ -161,12 +190,28 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                     if "projection" in layers:
                         trusted = status.get((r["frame"], str(tid))) == "trusted"
                         cv2.circle(frame, ((x1 + x2) // 2, y2), 5, (80, 200, 80) if trusted else (60, 60, 230), -1)
+                    if "motion" in layers and info.get("cls") in ("player", "goalkeeper"):
+                        speed, dist = motion.get((tid, r["frame"]), (None, None))
+                        if dist is not None:
+                            last_distance[tid] = dist
+                        held = last_distance.get(tid)
+                        x, y = (x1 + x2) // 2 - 34, min(h - 6, y2 + 16)
+                        _outlined(frame, "N/A" if speed is None else f"{speed:.1f} km/h", (x, y))
+                        _outlined(frame, "N/A" if held is None else f"{held:.1f} m", (x, min(h - 6, y + 16)))
                 c = r["camera"]
+                if "pitch" in layers and calibrations and c["segment"] in calibrations:
+                    to_frame = raw.camera.from_reference(r["frame"])
+                    if to_frame is not None:
+                        for line in markings_in_image(calibrations[c["segment"]], to_frame, (w, h)):
+                            cv2.polylines(frame, [np.int32(np.round(line)).reshape(-1, 1, 2)], False, (255, 0, 255), 1, cv2.LINE_AA)
                 if "camera" in layers:
-                    banner = f"frame {r['frame']}  t={r['t']:.2f}s  camera:{c['state']}  segment {c['segment']} {'calibrated' if c['segment'] in calibrated else 'uncalibrated'}"
-                    cv2.putText(frame, banner, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
-                if "jersey" in layers:
-                    cv2.putText(frame, "jersey numbers: advisory (~ = predicted, ? = abstain or unreadable)", (10, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+                    known = c["state"] in ("ok", "reference")
+                    banner = (f"frame {r['frame']}  t={r['t']:.2f}s  shot {c['segment'] + 1}: {'calibrated' if c['segment'] in calibrated else 'not calibrated'}"
+                              f"{'' if known else '  camera position unknown'}")
+                    cv2.putText(frame, banner, (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3, cv2.LINE_AA)
+                    cv2.putText(frame, banner, (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+                if "jersey" in layers and advisory:
+                    cv2.putText(frame, "jersey numbers: advisory (~ = predicted, ? = abstain or unreadable)", (10, h - 36), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
                 proc.stdin.write(frame.tobytes())
         cap.release()
         proc.stdin.close()

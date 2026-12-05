@@ -205,6 +205,62 @@ class DegenerateAndInvalidInput(unittest.TestCase):
         self.assertGreater(s["median_m_per_px"], 0)
         self.assertGreaterEqual(s["max_m_per_px"], s["median_m_per_px"])
 
+    def test_points_that_do_not_determine_a_homography_are_rejected_however_many_there_are(self):
+        """Points on one line fix a homography only along that line. Four on a line and one beside it leave it free."""
+        edge = [[16.5, 54.16], [16.5, 41.312], [16.5, 26.688], [16.5, 13.84]]          # the edge of the penalty area
+        beside = [[52.5, 24.85], [52.5, 43.15], [0.0, 0.0]]
+        five = edge + beside[:1]                                                        # a set that a user saved on real footage
+        self.assertEqual(self.code(to_pixels(five), five), "degenerate_points")
+        six = edge + [[16.5, 34.0]] + beside[:1]
+        self.assertEqual(self.code(to_pixels(six), six), "degenerate_points")
+        # The fit that used to be accepted is arbitrary: clicks moved by a pixel give positions tens of metres apart.
+        rng = np.random.default_rng(0)
+        spread = []
+        for _ in range(2):
+            H, _ = cv2.findHomography(to_pixels(five) + rng.normal(scale=1.0, size=(5, 2)), np.float64(five), 0)
+            spread.append(cal._apply(H, to_pixels([[40.0, 50.0]]))[0][0])
+        self.assertGreater(np.linalg.norm(spread[0] - spread[1]), 5.0)
+        # Two points away from the line are enough, and the result is then accurate.
+        good = edge + beside[:2]
+        err, _ = errors(fit_clean(good), truth_points())
+        self.assertLess(err.max(), 0.01)
+        self.assertLess(errors(fit_clean(edge[:3] + beside), truth_points())[0].max(), 0.01)
+
+
+class ProjectedMarkings(unittest.TestCase):
+    def test_markings_cover_the_standard_pitch_and_leave_out_areas_that_do_not_fit(self):
+        lines = cal.pitch_markings(cal.PitchSpec())
+        pts = np.concatenate(lines)
+        self.assertTrue(((pts >= -1e-9) & (pts <= [L + 1e-9, W + 1e-9])).all())
+        self.assertEqual(len(lines), 5 + 1 + 2 * (3 + 1 + 3))           # outline and halfway line, centre circle, two ends
+        for line in lines:                                              # no polyline jumps: consecutive points are close
+            self.assertLess(np.linalg.norm(np.diff(line, axis=0), axis=1).max(), 1.5)
+        arc_ends = [l for l in lines if len(l) > 2 and abs(np.linalg.norm(l[0] - [11, W / 2]) - 9.15) < 1e-6 and abs(l[0][0] - 16.5) < 1e-6]
+        self.assertEqual(len(arc_ends), 1)                              # the penalty arc starts on the edge of the penalty area
+        small = cal.pitch_markings(cal.PitchSpec(length=40, width=20))
+        self.assertEqual(len(small), 5 + 1)
+
+    def test_image_markings_are_the_pitch_markings_seen_through_the_calibration(self):
+        c = fit_clean(LANDMARKS)
+        drawn = cal.markings_in_image(c, None, (1920, 1080))
+        self.assertGreater(len(drawn), 10)
+        back = np.concatenate([cal._apply(c.H, np.array(line)) for line in drawn])
+        truth = np.concatenate(cal.pitch_markings(c.pitch))
+        gap = np.linalg.norm(back[:, None] - truth[None], axis=2).min(axis=1)
+        self.assertLess(gap.max(), 0.2)                                 # image points are rounded to a tenth of a pixel
+        shifted = cal.markings_in_image(c, np.array([[1, 0, 25.0], [0, 1, -10.0], [0, 0, 1]]), (1920, 1080))
+        self.assertTrue(np.allclose(np.array(shifted[0]) - np.array(drawn[0]), [25.0, -10.0], atol=0.11))
+
+    def test_markings_behind_the_camera_are_not_drawn(self):
+        # A camera standing on the pitch: the part of the pitch behind it must not be drawn as lines across the image.
+        G = np.array([[8.0, 0, 0], [0, 0.5, 300], [0, 0.012, 0.2]])      # horizon inside the pitch
+        pitch = [[40, 10], [60, 10], [60, 50], [40, 50], [50, 30], [45, 20]]
+        img = cal._apply(G, np.array(pitch, float))
+        c = cal.fit_calibration(img, pitch)
+        for line in cal.markings_in_image(c, None, (1920, 1080)):
+            p = np.c_[cal._apply(c.H, np.array(line)), np.ones(len(line))] @ G.T
+            self.assertTrue((p[:, 2] > 0).all())
+
 
 if __name__ == "__main__":
     unittest.main()

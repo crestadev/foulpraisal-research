@@ -327,6 +327,42 @@ class Api(unittest.TestCase):
         self.assertEqual(c.put("/api/research/documents").status_code, 405)
         self.assertEqual(c.delete("/api/research/document").status_code, 405)
 
+    # ---------------------------------------------------------------- calibration before the analysis
+    def test_11_calibration_before_analysis(self):
+        c = self.client
+        v = c.post("/api/demo/synthetic", json={"frames": 120}).json()
+        url, payload = f"/api/videos/{v['id']}/calibration", v["demo_calibration"]["0"]
+        self.assertFalse(c.get(f"/api/videos/{v['id']}").json()["calibrated"])
+        before = c.get(url).json()
+        self.assertTrue(before["before_analysis"])
+        self.assertEqual((len(before["segments"]), before["segments"][0]["saved_payload"]), (1, None))
+
+        two_frames = dict(payload, frame_index=None, frame_indices=[0] * (len(payload["image_points"]) - 1) + [5])
+        self.assertEqual(c.post(f"{url}/preview", json=two_frames).json()["code"], "several_frames")
+        self.assertEqual(c.put(url, json=dict(payload, frame_index=9999)).status_code, 422)
+        shown = c.post(f"{url}/preview", json=dict(payload, view_frame=0)).json()
+        self.assertTrue(shown["ok"] and shown["view"]["usable"] and shown["view"]["markings"])
+        elsewhere = c.post(f"{url}/preview", json=dict(payload, view_frame=20)).json()   # the camera is not registered yet
+        self.assertEqual((elsewhere["ok"], elsewhere["view"]["usable"], elsewhere["view"]["markings"]), (True, False, []))
+
+        self.assertTrue(c.put(url, json=payload).json()["saved"])
+        self.assertTrue(c.get(f"/api/videos/{v['id']}").json()["calibrated"])
+        job = c.post("/api/jobs", json=dict(video_id=v["id"], detector="scripted_synthetic", annotate=True)).json()
+        done = wait(c, job["id"])
+        self.assertEqual(done["status"], "succeeded", done.get("error"))
+        # measured and drawn in the one pass: nothing to reanalyse or redraw
+        self.assertTrue(done["freshness"]["annotated"]["fresh"] and done["freshness"]["report_matches_calibration"])
+        rep = c.get(f"/api/jobs/{job['id']}/report").json()["report"]
+        self.assertEqual(rep["calibration"]["mode"], "calibrated")
+        self.assertGreaterEqual(sum(p["status"] == "measured" for p in rep["players"].values()), 6)
+        shot = c.get(f"/api/jobs/{job['id']}/calibration").json()["segments"][0]
+        self.assertEqual(shot["saved_payload"]["image_points"], payload["image_points"])   # stays editable as the shot's calibration
+        self.assertTrue(shot["diagnostics"]["ok"])
+
+        self.assertTrue(c.delete(url).json()["removed"])
+        plain = wait(c, c.post("/api/jobs", json=dict(video_id=v["id"], detector="scripted_synthetic", annotate=False)).json()["id"])
+        self.assertEqual(c.get(f"/api/jobs/{plain['id']}/report").json()["report"]["calibration"]["mode"], "uncalibrated")
+
     def test_99_research_records_unchanged(self):
         self.assertEqual(tree_hash("results", "docs", "experiments", "README.md", "ROADMAP.md"), self.research_before)
 

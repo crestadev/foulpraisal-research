@@ -32,13 +32,16 @@ def reader_for(choice):
     return cached(("jersey", spec.label), lambda: jr.JerseyReader(jr.JerseyModel(spec)))
 
 
+DEFAULT_LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion")
+
+
 def pipeline_config(cfg):
     jersey = cfg.get("jersey") or {}
     return run.PipelineConfig(
         player_conf=cfg.get("player_conf", 0.40), referee_conf=cfg.get("referee_conf", 0.40), ball_conf=cfg.get("ball_conf", 0.12),
         tracker_w_iou=cfg.get("tracker_w_iou", 0.5), tracker_w_app=cfg.get("tracker_w_app", 0.5), tracker_app_thresh=cfg.get("tracker_app_thresh", 0.5),
         jersey_arms=tuple(jersey.get("arms") or (1, 5, 25)), jersey_full=bool(jersey.get("full")), annotate=bool(cfg.get("annotate", True)),
-        layers=tuple(cfg.get("layers") or ("boxes", "ids", "teams", "jersey", "camera")))
+        layers=tuple(cfg.get("layers") or DEFAULT_LAYERS))
 
 
 class JobManager:
@@ -68,12 +71,23 @@ class JobManager:
     def busy(self, job_id):
         return any(j["status"] in ("queued", "running") and (j["id"] == job_id or j.get("parent_job") == job_id) for j in self.jobs.values())
 
-    def submit(self, kind, video_id, config, parent_job=None, retry_of=None, calibrations=None):
+    def remove_jobs_of(self, video_id):
+        """Forget and delete every finished job of a video. The caller has checked that none is queued or running."""
+        with self.lock:
+            ids = [j["id"] for j in self.jobs.values() if j["video_id"] == video_id]
+            for job_id in ids:
+                del self.jobs[job_id]
+                shutil.rmtree(self.store.jobs / job_id, ignore_errors=True)
+        return ids
+
+    def submit(self, kind, video_id, config, parent_job=None, retry_of=None, calibrations=None, pre_calibration=None):
         job_id = new_id()
         d = self.store.jobs / job_id
         d.mkdir(parents=True)
         if calibrations:
             write_json(d / "calibrations.json", calibrations)
+        if pre_calibration:
+            write_json(d / "pre_calibration.json", pre_calibration)
         job = dict(id=job_id, type=kind, video_id=video_id, parent_job=parent_job, retry_of=retry_of, status="queued", config=config, created=now(),
                    started=None, finished=None, error=None, cancel_requested=False,
                    stages={s: "pending" for s in STAGES}, progress=dict(stage=None, done=0, total=0, fraction=0.0), attempt=1)
@@ -101,7 +115,8 @@ class JobManager:
         if old["status"] not in ("failed", "cancelled"):
             raise ValueError("Only failed or cancelled jobs can be retried")
         calibrations = read_json(self.store.jobs / job_id / "calibrations.json")
-        new = self.submit(old["type"], old["video_id"], old["config"], old.get("parent_job"), retry_of=job_id, calibrations=calibrations)
+        new = self.submit(old["type"], old["video_id"], old["config"], old.get("parent_job"), retry_of=job_id, calibrations=calibrations,
+                          pre_calibration=read_json(self.store.videos / old["video_id"] / "calibration.json"))
         new["attempt"] = old.get("attempt", 1) + 1
         self._save(new)
         return new
@@ -198,12 +213,18 @@ def run_analysis(mgr, job, control):
     embedder = cached("reid", stages.ReidEmbedder)
     reader = reader_for(cfg["jersey"]) if cfg.get("jersey") else None
     payloads = read_json(d / "calibrations.json") or None
+    pre = read_json(d / "pre_calibration.json")
     config = pipeline_config(cfg)
     try:
-        run.run_pipeline(store.video_path(job["video_id"]), out, detector, embedder, config, reader, payloads, control=control)
+        result = run.run_pipeline(store.video_path(job["video_id"]), out, detector, embedder, config, reader, payloads, control=control, pre_calibration=pre)
     except BaseException:
         shutil.rmtree(out, ignore_errors=True)
         raise
+    if pre:   # kept as its shot's saved calibration only where the analysis could use it
+        status = result["report"]["calibration"]["segments"]
+        payloads = {k: v for k, v in result["calibrations"].items() if v is not pre or status[k]["status"] == "calibrated"} or None
+        if payloads:
+            write_json(d / "calibrations.json", payloads)
     if config.annotate:
         write_json(out / "annotated_meta.json", dict(calibration_hash=calibration_hash(payloads), layers=list(config.layers), generated=now()))
     write_json(out / "report_meta.json", dict(calibration_hash=calibration_hash(payloads), generated=now()))
@@ -214,11 +235,11 @@ def run_annotate(mgr, job, control):
     parent = job["parent_job"]
     out = store.jobs / parent / "out"
     raw, timeline, jersey, report = _context(out)
-    layers = tuple(job["config"].get("layers") or ("boxes", "ids", "teams", "jersey", "camera"))
+    layers = tuple(job["config"].get("layers") or DEFAULT_LAYERS)
     video = store.video_path(mgr.jobs[parent]["video_id"])
-    export.annotated_video(video, out, raw, timeline, jersey, report, layers, control)
-    write_json(out / "annotated_meta.json", dict(calibration_hash=calibration_hash(read_json(store.jobs / parent / "calibrations.json")),
-                                                 layers=list(layers), generated=now()))
+    payloads = read_json(store.jobs / parent / "calibrations.json")
+    export.annotated_video(video, out, raw, timeline, jersey, report, layers, control, run.build_calibrations(payloads, raw.camera)[0])
+    write_json(out / "annotated_meta.json", dict(calibration_hash=calibration_hash(payloads), layers=list(layers), generated=now()))
 
 
 def run_experiment(mgr, job, control):

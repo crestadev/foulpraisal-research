@@ -35,15 +35,15 @@ export function sortByNullable(rows, key, desc = true) {
 export const TEAM = { 1: { name: "Team 1", color: "#3b82f6" }, 2: { name: "Team 2", color: "#ef4444" }, 0: { name: "Unassigned", color: "#94a3b8" } };
 
 export const REASON_LABELS = {
-  segment_not_calibrated: "segment not calibrated",
-  camera_unreliable: "camera estimate unreliable",
-  extrapolated: "extrapolated outside the calibrated region",
-  outside_pitch: "outside the pitch",
-  behind_horizon: "behind the horizon",
-  non_finite: "non-finite projection",
-  no_foot_point: "no foot point",
-  implausible_displacement: "implausible displacement",
-  short_run: "observed run too short",
+  segment_not_calibrated: "in a camera shot that is not calibrated",
+  camera_unreliable: "camera movement could not be followed",
+  extrapolated: "outside the area between the calibration landmarks",
+  outside_pitch: "placed outside the pitch",
+  behind_horizon: "above the pitch horizon",
+  non_finite: "position could not be computed",
+  no_foot_point: "no foot position",
+  implausible_displacement: "impossible jump in position",
+  short_run: "seen too briefly without a break",
 };
 
 export const reasonLabel = (r) => REASON_LABELS[r] || r;

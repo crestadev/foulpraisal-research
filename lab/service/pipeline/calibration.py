@@ -117,6 +117,30 @@ def _orientation_conflicts(img, pit, area_ratio):
     return int(min((np.array(signs) > 0).sum(), (np.array(signs) < 0).sum())) if signs else 0
 
 
+def _collinear_triples(p, area_ratio):
+    """[i, j, k] is True when the three points are almost on one line, by the same measure as _worst_triple."""
+    d = p[None, :, :] - p[:, None, :]                       # d[i, j] = p[j] - p[i]
+    cross = np.abs(d[:, :, None, 0] * d[:, None, :, 1] - d[:, :, None, 1] * d[:, None, :, 0])
+    side = np.linalg.norm(d, axis=2)
+    longest = np.maximum(np.maximum(side[:, :, None], side[:, None, :]), side[None, :, :])
+    return cross / np.maximum(longest ** 2, 1e-12) < area_ratio
+
+
+def _degeneracy(img, pit, area_ratio):
+    """None when four of the correspondences form a quadrilateral with no three points on one line, in the image and on the pitch.
+
+    Otherwise the points do not determine a homography, however many there are: points on one line fix it only along that line, so
+    four on a line and one beside it still leave it free. Returns the size of the largest set of points on one line.
+    """
+    n = len(img)
+    bad = _collinear_triples(img, area_ratio) | _collinear_triples(pit, area_ratio)
+    quads = np.array(list(itertools.combinations(range(n), 4)))
+    a, b, c, d = quads.T
+    if (~(bad[a, b, c] | bad[a, b, d] | bad[a, c, d] | bad[b, c, d])).any():
+        return None
+    return max(2 + sum(bool(bad[i, j, k]) for k in range(n) if k not in (i, j)) for i, j in itertools.combinations(range(n), 2))
+
+
 def _solve(src, dst, method, threshold):
     if method == "ransac":
         H, mask = cv2.findHomography(src, dst, cv2.RANSAC, threshold, maxIters=5000, confidence=0.999)
@@ -148,6 +172,11 @@ def fit_calibration(image_points, pitch_points, pitch=PitchSpec(), thresholds=Th
         for name, p in (("image", src), ("pitch", dst)):
             if _worst_triple(p) < thresholds.triple_area_ratio:
                 raise CalibrationError(f"collinear_{name}_points", f"three of the four {name} points are almost collinear")
+    else:
+        on_line = _degeneracy(src, dst, thresholds.triple_area_ratio)
+        if on_line is not None:
+            raise CalibrationError("degenerate_points", f"{on_line} of the {n} points lie on one line, which leaves the calibration undetermined: "
+                                                        "at least two points are needed away from any line through the others")
     method = "exact" if n == 4 else "least_squares" if n < thresholds.min_ransac_points else "ransac"
     H, inliers = _solve(src, dst, "ransac" if method == "ransac" else "ls", thresholds.ransac_m)
     if H is None or not np.isfinite(H).all() or abs(np.linalg.det(H)) < 1e-18:
@@ -156,6 +185,8 @@ def fit_calibration(image_points, pitch_points, pitch=PitchSpec(), thresholds=Th
     if inliers.sum() < 4:
         raise CalibrationError("too_few_inliers", "fewer than four points agree with one homography")
     s_in, d_in = src[inliers], dst[inliers]
+    if inliers.sum() < n and inliers.sum() > 4 and _degeneracy(s_in, d_in, thresholds.triple_area_ratio) is not None:
+        raise CalibrationError("degenerate_points", "the points that agree with each other lie on one line, which leaves the calibration undetermined")
     _, w = _apply(H, s_in)
     if not (np.all(w > 1e-12) or np.all(w < -1e-12)):
         raise CalibrationError("points_across_horizon", "the points lie on both sides of the homography's horizon")
@@ -330,3 +361,58 @@ def validate_independent(cal, image_points, pitch_points, min_separation_px=2.0)
     return dict(kind="independent_holdout", points=int(len(img)), returned=int(returned.sum()), status_counts=by_status,
                 error_m=_stats(err) if len(err) else None,
                 note="Holds for the sampled region only. Not a global accuracy claim.")
+
+
+def pitch_markings(pitch, step=1.0):
+    """Standard markings as polylines in pitch metres. Areas that do not fit a small pitch are left out."""
+    L, W = pitch.length, pitch.width
+
+    def seg(a, b):
+        return np.linspace(a, b, max(2, int(np.hypot(b[0] - a[0], b[1] - a[1]) / step) + 1))
+
+    def arc(c, r, a0, a1):
+        a = np.linspace(a0, a1, max(8, int(abs(a1 - a0) * r / step) + 1))
+        return np.c_[c[0] + r * np.cos(a), c[1] + r * np.sin(a)]
+
+    lines = [seg((0, 0), (L, 0)), seg((L, 0), (L, W)), seg((L, W), (0, W)), seg((0, W), (0, 0)), seg((L / 2, 0), (L / 2, W))]
+    if min(L, W) > 2 * 9.15:
+        lines.append(arc((L / 2, W / 2), 9.15, 0, 2 * np.pi))
+    pa, ga = (W - 40.32) / 2, (W - 18.32) / 2
+    for x0, d in ((0.0, 1.0), (L, -1.0)):
+        if pa > 0 and L > 2 * 16.5:
+            lines += [seg((x0, pa), (x0 + d * 16.5, pa)), seg((x0 + d * 16.5, pa), (x0 + d * 16.5, W - pa)), seg((x0 + d * 16.5, W - pa), (x0, W - pa))]
+            half, mid = np.arccos(5.5 / 9.15), 0.0 if d > 0 else np.pi
+            lines.append(arc((x0 + d * 11.0, W / 2), 9.15, mid - half, mid + half))
+        if ga > 0 and L > 2 * 5.5:
+            lines += [seg((x0, ga), (x0 + d * 5.5, ga)), seg((x0 + d * 5.5, ga), (x0 + d * 5.5, W - ga)), seg((x0 + d * 5.5, W - ga), (x0, W - ga))]
+    return lines
+
+
+def markings_in_image(cal, from_reference=None, size=None):
+    """The pitch markings as image polylines, for checking a calibration by eye.
+
+    from_reference maps the image coordinates the calibration was fitted in to the target frame; None draws in those coordinates.
+    Points behind the camera are dropped, and so are points far outside a frame of the given (width, height).
+    """
+    P = cal.H_inv if from_reference is None else np.asarray(from_reference, float) @ cal.H_inv
+    sign = np.sign(np.median((np.c_[cal.pitch_points[cal.inliers], np.ones(int(cal.inliers.sum()))] @ P.T)[:, 2]))
+    out = []
+    for line in pitch_markings(cal.pitch):
+        p = np.c_[line, np.ones(len(line))] @ P.T
+        ok = p[:, 2] * sign > 1e-9
+        with np.errstate(divide="ignore", invalid="ignore"):
+            xy = p[:, :2] / p[:, 2:3]
+        ok &= np.isfinite(xy).all(1)
+        if size is not None:
+            ok &= (xy[:, 0] > -size[0]) & (xy[:, 0] < 2 * size[0]) & (xy[:, 1] > -size[1]) & (xy[:, 1] < 2 * size[1])
+        run = []
+        for good, q in zip(ok, xy):
+            if good:
+                run.append([round(float(q[0]), 1), round(float(q[1]), 1)])
+            else:
+                if len(run) > 1:
+                    out.append(run)
+                run = []
+        if len(run) > 1:
+            out.append(run)
+    return out

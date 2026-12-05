@@ -19,7 +19,7 @@ function DocViewer({ docs, filter, initial }) {
       <Card className="!p-3 h-fit min-w-0 overflow-hidden">
         <ul className="space-y-0.5 text-sm">
           {list.map((d) => (
-            <li key={d.id}><button onClick={() => setId(d.id)} className={`block w-full min-w-0 rounded px-2 py-1.5 text-left ${id === d.id ? "bg-sky-50 font-medium dark:bg-sky-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+            <li key={d.id}><button onClick={() => setId(d.id)} className={`block w-full min-w-0 rounded-lg px-2 py-1.5 text-left ${id === d.id ? "bg-blue-50 font-medium dark:bg-blue-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-700"}`}>
               <span className="block truncate">{d.title}</span><span className="block truncate font-mono text-[10px] text-slate-400">{d.id}</span></button></li>
           ))}
         </ul>
@@ -53,7 +53,7 @@ function Figures() {
   );
 }
 
-export default function Research() {
+export default function Research({ embedded }) {
   const [tab, setTab] = useState("overview");
   const [docs, setDocs] = useState(null);
   const [error, setError] = useState(null);
@@ -67,10 +67,10 @@ export default function Research() {
   }), []);
   return (
     <>
-      <PageHeader title="Research findings" subtitle="The repository's research records, shown as written and read-only: figures, experiment protocols and results, methodology and the preliminary manuscript." />
+      <PageHeader title={embedded ? null : "Research findings"} subtitle="The repository's research records, shown as written and read-only: figures, experiment protocols and results, methodology and the preliminary manuscript." />
       <ErrorBox error={error} />
-      <div className="mb-4 flex flex-wrap gap-1.5 border-b border-slate-200 pb-3 dark:border-slate-700">
-        {TABS.map(([k, l]) => <button key={k} className={`btn ${tab === k ? "!border-sky-600 !bg-sky-50 dark:!bg-sky-950/40" : ""}`} onClick={() => setTab(k)}>{l}</button>)}
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {TABS.map(([k, l]) => <button key={k} className={`btn btn-sm ${tab === k ? "btn-on" : ""}`} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {tab === "limitations" && <div className="mb-4"><Notice>{config?.notice}</Notice></div>}
       {tab === "manuscript" && <div className="mb-4"><Notice tone="info">A preliminary working draft. It has not been peer reviewed.</Notice></div>}

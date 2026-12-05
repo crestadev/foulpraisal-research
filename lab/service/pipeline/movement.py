@@ -105,7 +105,7 @@ def project_samples(frames, foot_px, camera, calibrations, include_extrapolated=
             by_segment.setdefault(int(camera.segment[f]), []).append(i)
     for seg, ids in by_segment.items():
         ids = np.array(ids)
-        proj = calibrations[seg].project(foot[ids] - camera.offset[frames[ids]])
+        proj = calibrations[seg].project(camera.map_to_reference(frames[ids], foot[ids]))
         for j, i in enumerate(ids):
             if proj.status[j] == OK or (proj.status[j] == EXTRAPOLATED and include_extrapolated):
                 xy[i] = (proj.x[j], proj.y[j])
@@ -183,6 +183,7 @@ def analyse_track(t, xy, cfg=MovementConfig()):
     if cur:
         runs.append(cur)
     speed, distance, observed, used, rejected_steps, used_runs = np.full(len(t), np.nan), 0.0, 0.0, 0, 0, 0
+    cumulative = np.full(len(t), np.nan)
     for run in runs:
         ii = np.array(run)
         tr = t[ii]
@@ -200,7 +201,10 @@ def analyse_track(t, xy, cfg=MovementConfig()):
         steps, dts = np.linalg.norm(np.diff(P, axis=0), axis=1), np.diff(grid)
         v = steps / dts * 3.6
         rejected_steps += int((v > cfg.max_speed_kmh).sum())
-        distance += float(steps[(v <= cfg.max_speed_kmh) & (v >= cfg.stationary_kmh)].sum())
+        distance_before = distance
+        valid = (v <= cfg.max_speed_kmh) & (v >= cfg.stationary_kmh)
+        distance += float(steps[valid].sum())
+        cumulative[ii] = distance_before + np.interp(tr, grid, np.r_[0.0, np.cumsum(np.where(valid, steps, 0.0))])
         observed += float(tr[-1] - tr[0])
         used += len(ii)
         used_runs += 1
@@ -212,7 +216,8 @@ def analyse_track(t, xy, cfg=MovementConfig()):
                 distance_m=distance if measured else None,
                 avg_speed_kmh=distance / observed * 3.6 if measured else None,
                 max_speed_kmh=float(finite.max()) if measured and len(finite) else None,
-                sprints=len(sprint_events) if measured else None, sprint_events=sprint_events if measured else [], speed_kmh=speed)
+                sprints=len(sprint_events) if measured else None, sprint_events=sprint_events if measured else [], speed_kmh=speed,
+                cumulative_distance_m=cumulative if measured else np.full(len(t), np.nan))
 
 
 def bounded_ball_track(timeline, frames, xy, cfg=MovementConfig()):

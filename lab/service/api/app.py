@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import threading
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -16,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..jersey import inference as jr
 from ..pipeline import calibration as cal
+from ..pipeline import camera as cam
 from ..pipeline import run
 from . import raw as rawmod
 from . import research
@@ -23,9 +25,10 @@ from .jobs import JobManager, pipeline_config
 from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_settings, new_id, now, probe_video, read_frame_jpeg, read_json, sha256_file,
                     write_json)
 
-LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "projection")
+LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "projection", "pitch", "motion")
+DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "pitch", "motion"]
 ARMS = (1, 5, 25)
-VERSION = "1.0"
+VERSION = "1.1"
 
 
 def safe(obj):
@@ -75,7 +78,7 @@ class AnalysisRequest(BaseModel):
     tracker_app_thresh: float = Field(0.50, ge=0, le=1)
     jersey: Optional[JerseyChoice] = None
     annotate: bool = True
-    layers: list[str] = Field(default_factory=lambda: ["boxes", "ids", "teams", "jersey", "camera"])
+    layers: list[str] = Field(default_factory=lambda: list(DEFAULT_LAYERS))
     calibrations: Optional[dict] = None
 
     @field_validator("layers")
@@ -91,7 +94,10 @@ class CalibrationPayload(BaseModel):
     pitch_points: list[list[float]]
     court_length: float = 105.0
     court_width: float = 68.0
-    probe_points: Optional[list[list[float]]] = None
+    frame_indices: Optional[list[int]] = None           # the frame each image point was clicked on, any usable frames of the shot
+    frame_index: Optional[int] = Field(None, ge=0)      # one frame for all points
+    probe_points: Optional[list[list[float]]] = None    # points on the view frame
+    view_frame: Optional[int] = Field(None, ge=0)       # the frame of the shot to draw the points and the projected pitch markings on
 
 
 class ExperimentRequest(BaseModel):
@@ -108,7 +114,7 @@ class ExperimentRequest(BaseModel):
 
 
 class AnnotateRequest(BaseModel):
-    layers: list[str] = Field(default_factory=lambda: ["boxes", "ids", "teams", "jersey", "camera"])
+    layers: list[str] = Field(default_factory=lambda: list(DEFAULT_LAYERS))
 
     @field_validator("layers")
     @classmethod
@@ -123,29 +129,85 @@ class DemoRequest(BaseModel):
     camera_cut: Optional[int] = Field(None, ge=30)
 
 
-def calibration_diagnostics(payload):
-    """Fit, consistency assessment and reprojection diagnostics. Residuals are consistency, not physical accuracy."""
+def _view(camera, segment, frame, size, clicked, frames, c=None):
+    """What one frame of the shot shows: every clicked point carried to it by the camera registration and, with a fit, the projected
+    pitch markings and the outline of the region inside which positions are trusted."""
+    n = len(camera.state)
+    inside = 0 <= frame < n
+    same = inside and (segment is None or int(camera.segment[frame]) == int(segment))
+    to_frame = camera.from_reference(frame) if same else None
+    if to_frame is None:
+        return dict(frame=frame, usable=False, state="out_of_range" if not inside else "other_shot" if not same else camera.state[frame],
+                    markings=[], points=[None] * len(clicked), trusted_region=None)
+    points = []
+    for p, f in zip(clicked, frames):
+        if f == frame:
+            points.append([float(p[0]), float(p[1])])
+        elif 0 <= f < n and camera.usable[f] and camera.segment[f] == camera.segment[frame]:
+            points.append(cam._apply(to_frame, camera.map_to_reference([f], [p]))[0].tolist())
+        else:
+            points.append(None)
+    return dict(frame=frame, usable=True, state=camera.state[frame], points=points,
+                markings=cal.markings_in_image(c, to_frame, size) if c is not None else [],
+                trusted_region=cam._apply(to_frame, c.hull).tolist() if c is not None else None)
+
+
+def calibration_diagnostics(payload, camera=None, segment=None, size=None):
+    """Fit, consistency assessment and reprojection diagnostics. Residuals are consistency, not physical accuracy.
+
+    With a camera, each image point is in the pixels of the frame it was clicked on. The points are carried to the reference frame of
+    the shot before the fit, which is the fit used for every projection. `view` describes one frame of the shot (view_frame, by
+    default the frame of the first point), and is returned even when there are too few points to fit.
+    """
+    view_of = None
     try:
-        c = cal.calibration_from_payload(payload)
+        clicked = np.asarray(payload["image_points"], float).reshape(-1, 2)
+        frames = run.point_frames(payload) if camera is not None else None
+        if frames:
+            target = int(payload["view_frame"]) if payload.get("view_frame") is not None else frames[0]
+            view_of = lambda c: _view(camera, segment, target, size, clicked, frames, c)  # noqa: E731
+        c = cal.calibration_from_payload(run.reference_payload(payload, camera, segment))
     except cal.CalibrationError as e:
-        return dict(ok=False, code=e.code, message=str(e))
-    except (KeyError, TypeError, ValueError) as e:
-        return dict(ok=False, code="bad_payload", message=str(e))
+        return dict(ok=False, code=e.code, message=str(e), view=view_of(None) if view_of else None)
+    except (KeyError, TypeError, ValueError, IndexError) as e:
+        return dict(ok=False, code="bad_payload", message=str(e), view=None)
+    view = view_of(c) if view_of else None
     assessment = cal.assess(c)
     fitted, _ = cal._apply(c.H, c.image_points)
     back = c.to_image(c.pitch_points)
-    per_point = [dict(index=i, image=c.image_points[i].tolist(), pitch=c.pitch_points[i].tolist(), projected_pitch=fitted[i].tolist(),
-                      error_m=float(np.linalg.norm(fitted[i] - c.pitch_points[i])), back_projected_image=back[i].tolist(),
-                      error_px=float(np.linalg.norm(back[i] - c.image_points[i])), inlier=bool(c.inliers[i]),
+    if frames:   # back-projection of each pitch point in the pixels of the frame its image point was clicked on
+        back = np.array([cam._apply(camera.from_reference(f), back[i:i + 1])[0] for i, f in enumerate(frames)])
+    per_point = [dict(index=i, image=clicked[i].tolist(), frame=frames[i] if frames else None, pitch=c.pitch_points[i].tolist(),
+                      projected_pitch=fitted[i].tolist(), error_m=float(np.linalg.norm(fitted[i] - c.pitch_points[i])),
+                      back_projected_image=back[i].tolist(), error_px=float(np.linalg.norm(back[i] - clicked[i])), inlier=bool(c.inliers[i]),
                       leave_one_out_m=(assessment["leave_one_out_m"]["per_point_m"][i] if assessment["leave_one_out_m"] else None))
                  for i in range(len(c.image_points))]
     probes = None
-    if payload.get("probe_points"):
-        p = c.project(payload["probe_points"])
+    if payload.get("probe_points") and (view is None or view["usable"]):
+        pts = np.asarray(payload["probe_points"], float).reshape(-1, 2)
+        p = c.project(pts if view is None else camera.map_to_reference(np.full(len(pts), view["frame"]), pts))
         probes = [dict(image=pt, status=s, x_m=x, y_m=y) for pt, s, x, y in zip(payload["probe_points"], p.status, p.x, p.y)]
-    return dict(ok=True, assessment=assessment, per_point=per_point, calibration=c.to_dict(), pitch_outline_image=c.to_image(
-        [[0, 0], [c.pitch.length, 0], [c.pitch.length, c.pitch.width], [0, c.pitch.width]]).tolist(), probes=probes,
-        hull_image=c.hull.tolist())
+    return dict(ok=True, assessment=assessment, per_point=per_point, calibration=c.to_dict(), view=view, probes=probes)
+
+
+def pre_analysis_diagnostics(payload, meta):
+    """Diagnostics of a calibration marked before the analysis. The camera is not registered yet, so every point is on one frame and
+    the fit can be drawn on that frame only. The analysis carries it through the shot that frame belongs to."""
+    try:
+        frames = sorted(set(run.point_frames(payload) or [0]))
+    except (cal.CalibrationError, KeyError, TypeError, ValueError) as e:
+        return dict(ok=False, code=getattr(e, "code", "bad_payload"), message=str(e), view=None)
+    if len(frames) > 1:
+        return dict(ok=False, code="several_frames", message="Before the analysis, every point must be marked on the same frame", view=None)
+    if not 0 <= frames[0] < meta["frames"]:
+        return dict(ok=False, code="frame_out_of_range", message=f"frame {frames[0]} is not in this video", view=None)
+    d = calibration_diagnostics(dict(payload, frame_index=frames[0], frame_indices=None), cam.CameraMotion.static(meta["frames"]), 0,
+                                (meta["width"], meta["height"]))
+    view = d.get("view")
+    if view and view["frame"] != frames[0]:
+        d.update(view=dict(frame=view["frame"], usable=False, state="not_analysed", markings=[], points=[None] * len(view["points"]), trusted_region=None),
+                 probes=None)
+    return d
 
 
 def create_app(settings=None):
@@ -163,6 +225,9 @@ def create_app(settings=None):
         except KeyError:
             raise HTTPException(404, "Unknown video")
 
+    def listed(meta):
+        return dict(meta, calibrated=(store.videos / meta["id"] / "calibration.json").is_file())
+
     def job_or_404(job_id):
         if job_id not in mgr.jobs:
             raise HTTPException(404, "Unknown job")
@@ -178,6 +243,21 @@ def create_app(settings=None):
 
     def out_dir(job_id):
         return store.jobs / job_id / "out"
+
+    raw_cache, raw_lock = {}, threading.Lock()
+
+    def raw_of(job_id):
+        """Raw records of one analysis (camera registration and tracks), re-read only when the analysis is re-run."""
+        path = out_dir(job_id) / "raw" / "frames.jsonl"
+        key = (job_id, path.stat().st_mtime_ns)
+        with raw_lock:
+            if raw_cache.get("key") != key:
+                raw_cache.update(key=key, raw=run.load_raw(path.parent))
+            return raw_cache["raw"]
+
+    def diagnostics_for(job_id, segment, payload):
+        raw = raw_of(job_id)
+        return calibration_diagnostics(payload, raw.camera, segment, (raw.width, raw.height))
 
     def freshness(job):
         d = store.jobs / job["id"]
@@ -280,19 +360,21 @@ def create_app(settings=None):
 
     @app.get("/api/videos")
     def videos():
-        return Ok(store.list_videos())
+        return Ok([listed(v) for v in store.list_videos()])
 
     @app.get("/api/videos/{video_id}")
     def video(video_id: str):
-        return Ok(video_or_404(video_id))
+        return Ok(listed(video_or_404(video_id)))
 
     @app.delete("/api/videos/{video_id}")
     def delete_video(video_id: str):
+        """Deletes the video and every analysis made from it, so no analysis is left pointing at a missing video."""
         video_or_404(video_id)
         if any(j["video_id"] == video_id and j["status"] in ("queued", "running") for j in mgr.jobs.values()):
             raise HTTPException(409, "A job is using this video")
+        removed = mgr.remove_jobs_of(video_id)
         store.delete_video(video_id)
-        return Ok(dict(deleted=video_id))
+        return Ok(dict(deleted=video_id, analyses_deleted=removed))
 
     @app.get("/api/videos/{video_id}/file")
     def video_file(video_id: str):
@@ -300,12 +382,46 @@ def create_app(settings=None):
         return FileResponse(store.preview_path(video_id), media_type="video/mp4")
 
     @app.get("/api/videos/{video_id}/frame")
-    def video_frame(video_id: str, index: int = Query(0, ge=0)):
+    def video_frame(video_id: str, index: int = Query(0, ge=0), width: Optional[int] = Query(None, ge=64, le=1920)):
         video_or_404(video_id)
         try:
-            return Response(read_frame_jpeg(store.video_path(video_id), index), media_type="image/jpeg", headers={"X-Frame-Index": str(index)})
+            return Response(read_frame_jpeg(store.video_path(video_id), index, width=width), media_type="image/jpeg", headers={"X-Frame-Index": str(index)})
         except IndexError as e:
             raise HTTPException(404, str(e))
+
+    # ------------------------------------------------------------ calibration before the analysis
+    @app.get("/api/videos/{video_id}/calibration")
+    def get_video_calibration(video_id: str):
+        """Shaped like the per-shot calibration of an analysis, with the whole video as one shot, because the shots are not known yet."""
+        meta = video_or_404(video_id)
+        payload = read_json(store.video_dir(video_id) / "calibration.json")
+        n = meta["frames"]
+        shot = dict(id=0, start=0, end=n - 1, started_by="start", frames=n, usable_frames=n, usable_ranges=[[0, n - 1]], start_s=0.0, person_samples=None,
+                    mean_people=None, saved_payload=payload, diagnostics=pre_analysis_diagnostics(payload, meta) if payload else None, projection_reasons=None)
+        return Ok(dict(segments=[shot], before_analysis=True, freshness=None, demo_payloads=meta.get("demo_calibration"),
+                       frame_size=[meta["width"], meta["height"]], camera_state_counts={}, statement=cal.STATEMENT, pairing_note=cal.PAIRING_NOTE))
+
+    @app.post("/api/videos/{video_id}/calibration/preview")
+    def preview_video_calibration(video_id: str, payload: CalibrationPayload):
+        return Ok(pre_analysis_diagnostics(payload.model_dump(), video_or_404(video_id)))
+
+    @app.put("/api/videos/{video_id}/calibration")
+    def put_video_calibration(video_id: str, payload: CalibrationPayload):
+        """Used by every analysis of this video that is started afterwards."""
+        meta = video_or_404(video_id)
+        body = payload.model_dump(exclude={"probe_points", "view_frame"}, exclude_none=True)
+        d = pre_analysis_diagnostics(body, meta)
+        if not d["ok"]:
+            raise HTTPException(422, dict(code=d["code"], message=d["message"]))
+        body = dict({k: v for k, v in body.items() if k != "frame_indices"}, frame_index=(run.point_frames(body) or [0])[0])
+        write_json(store.video_dir(video_id) / "calibration.json", body)
+        return Ok(dict(saved=True, diagnostics=d))
+
+    @app.delete("/api/videos/{video_id}/calibration")
+    def delete_video_calibration(video_id: str):
+        video_or_404(video_id)
+        (store.video_dir(video_id) / "calibration.json").unlink(missing_ok=True)
+        return Ok(dict(removed=True))
 
     # ------------------------------------------------------------ jobs
     @app.post("/api/jobs", status_code=202)
@@ -326,11 +442,13 @@ def create_app(settings=None):
                 d = calibration_diagnostics(payload)
                 if not d["ok"]:
                     raise HTTPException(422, f"Calibration for segment {seg}: {d['message']}")
-        return Ok(mgr.submit("analysis", req.video_id, cfg, calibrations=req.calibrations), status_code=202)
+        return Ok(mgr.submit("analysis", req.video_id, cfg, calibrations=req.calibrations,
+                             pre_calibration=read_json(store.video_dir(req.video_id) / "calibration.json")), status_code=202)
 
     @app.get("/api/jobs")
     def list_jobs():
-        return Ok(mgr.list())
+        known = {v["id"] for v in store.list_videos()}
+        return Ok([dict(j, video_missing=j["video_id"] not in known) for j in mgr.list()])
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: str):
@@ -373,7 +491,7 @@ def create_app(settings=None):
         return Ok(read_json(out_dir(job_id) / "raw" / "jersey.json") or dict(status="not_run"))
 
     @app.get("/api/jobs/{job_id}/frame")
-    def job_frame(job_id: str, index: int = Query(0, ge=0), segment: Optional[int] = None):
+    def job_frame(job_id: str, index: int = Query(0, ge=0), segment: Optional[int] = None, width: Optional[int] = Query(None, ge=64, le=1920)):
         job = job_or_404(job_id)
         if segment is not None:
             segs = (read_json(out_dir(job_id) / "report.json") or {}).get("camera", {}).get("segments", [])
@@ -381,7 +499,10 @@ def create_app(settings=None):
             if not match:
                 raise HTTPException(404, "Unknown camera segment")
             index = match[0]["start"]
-        return video_frame(job["video_id"], index)
+        try:
+            return video_frame(job["video_id"], index, width)
+        except KeyError:
+            raise HTTPException(404, "The source video of this analysis was deleted")
 
     # ------------------------------------------------------------ calibration
     @app.post("/api/calibration/preview")
@@ -390,32 +511,56 @@ def create_app(settings=None):
 
     @app.get("/api/jobs/{job_id}/calibration")
     def get_calibration(job_id: str):
+        """Per shot: where the camera position is known, how many players it shows, and the saved calibration with its diagnostics."""
         job = analysis_or_409(job_id)
         saved = read_json(store.jobs / job_id / "calibrations.json") or {}
         rep = read_json(out_dir(job_id) / "report.json")
+        raw = raw_of(job_id)
+        camera, usable = raw.camera, raw.camera.usable
+        people = np.zeros(len(camera.segments) + 1, int)
+        for t in raw.tracks.values():
+            if t["cls"] in run.PEOPLE and len(t["frames"]):
+                f = np.asarray(t["frames"], int)
+                people += np.bincount(camera.segment[f][usable[f]], minlength=len(people))[:len(people)]
         segments = []
         for s in rep["camera"]["segments"]:
+            idx = np.arange(s["start"], s["end"] + 1)
+            ok = usable[idx]
+            edges = np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0]))
             payload = saved.get(str(s["id"]))
-            segments.append(dict(s, saved_payload=payload, diagnostics=calibration_diagnostics(payload) if payload else None,
+            segments.append(dict(s, frames=int(len(idx)), usable_frames=int(ok.sum()), usable_ranges=[[int(idx[a]), int(idx[b - 1])] for a, b in zip(edges[::2], edges[1::2])],
+                                 start_s=float(rep["timing"]["duration_s"] * s["start"] / max(rep["frame_count"], 1)),
+                                 person_samples=int(people[s["id"]]), mean_people=float(people[s["id"]] / ok.sum()) if ok.sum() else None,
+                                 saved_payload=payload, diagnostics=calibration_diagnostics(payload, camera, s["id"], (raw.width, raw.height)) if payload else None,
                                  projection_reasons=rep["calibration"]["segments"].get(str(s["id"]))))
-        meta = store.video_meta(job["video_id"])
-        return Ok(dict(segments=segments, freshness=freshness(job), demo_payloads=meta.get("demo_calibration"),
+        try:
+            demo = store.video_meta(job["video_id"]).get("demo_calibration")
+        except KeyError:
+            demo = None
+        return Ok(dict(segments=segments, freshness=freshness(job), demo_payloads=demo, frame_size=[raw.width, raw.height],
                        camera_state_counts=rep["camera"]["state_counts"], statement=cal.STATEMENT, pairing_note=cal.PAIRING_NOTE))
+
+    @app.post("/api/jobs/{job_id}/calibration/{segment}/preview")
+    def preview_calibration(job_id: str, segment: int, payload: CalibrationPayload):
+        """The same fit a save would store, with the pitch markings drawn back onto the clicked frame and one other frame of the shot."""
+        analysis_or_409(job_id)
+        return Ok(diagnostics_for(job_id, segment, payload.model_dump()))
 
     @app.put("/api/jobs/{job_id}/calibration/{segment}")
     def put_calibration(job_id: str, segment: int, payload: CalibrationPayload):
         job = analysis_or_409(job_id)
         if mgr.busy(job_id):
             raise HTTPException(409, "A job is using this analysis")
-        d = calibration_diagnostics(payload.model_dump(exclude={"probe_points"}))
-        if not d["ok"]:
-            raise HTTPException(422, dict(code=d["code"], message=d["message"]))
         rep = read_json(out_dir(job_id) / "report.json")
         if segment not in [s["id"] for s in rep["camera"]["segments"]]:
             raise HTTPException(404, "Unknown camera segment")
+        body = payload.model_dump(exclude={"probe_points", "view_frame"}, exclude_none=True)
+        d = diagnostics_for(job_id, segment, body)
+        if not d["ok"]:
+            raise HTTPException(422, dict(code=d["code"], message=d["message"]))
         path = store.jobs / job_id / "calibrations.json"
         saved = read_json(path) or {}
-        saved[str(segment)] = payload.model_dump(exclude={"probe_points"})
+        saved[str(segment)] = body
         write_json(path, saved)
         return Ok(dict(saved=True, segment=segment, diagnostics=d, freshness=freshness(job), reanalysis_needed=True))
 
@@ -442,6 +587,7 @@ def create_app(settings=None):
     @app.post("/api/jobs/{job_id}/annotate", status_code=202)
     def annotate(job_id: str, req: AnnotateRequest = AnnotateRequest()):
         job = analysis_or_409(job_id)
+        video_or_404(job["video_id"])
         return Ok(mgr.submit("annotate", job["video_id"], dict(layers=req.layers), parent_job=job_id), status_code=202)
 
     @app.get("/api/jobs/{job_id}/annotated")

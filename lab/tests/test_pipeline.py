@@ -92,9 +92,13 @@ class Scene:
         cls.append(BALL)
         return Detections(np.float32(boxes), np.full(len(boxes), 0.9, np.float32), np.array(cls))
 
-    def payload(self, segment_shift=0.0):
+    def payload(self, segment_shift=0.0, frame=None):
+        """Landmark clicks on the first frame of a shot, or on the given frame, which then travels with the payload."""
         pitch = [[0, 0], [L, 0], [L, W], [0, W], [L / 2, 0], [L / 2, W]]
-        return dict(image_points=px(pitch, segment_shift).tolist(), pitch_points=pitch, court_length=L, court_width=W)
+        if frame is None:
+            return dict(image_points=px(pitch, segment_shift).tolist(), pitch_points=pitch, court_length=L, court_width=W)
+        _, shift, pan = self.geometry(frame)
+        return dict(image_points=(px(pitch, shift) + [pan, 0]).tolist(), pitch_points=pitch, court_length=L, court_width=W, frame_index=frame)
 
 
 _embedder = {}
@@ -293,7 +297,12 @@ class CutsAndRecalibration(unittest.TestCase):
         rows = read_csv(self.out / "tracks.csv")
         after = [r for r in rows if int(r["frame"]) >= 75]
         self.assertTrue(after)
-        self.assertTrue(all(r["projection_status"] == "segment_not_calibrated" for r in after))
+        # The calibration of the first shot is never applied after the cut. The new shot is confirmed a few frames later; until then
+        # the camera position is unknown, and from then on the shot has no calibration.
+        self.assertFalse(any(r["projection_status"] == "trusted" or r["pitch_x_m"] for r in after))
+        self.assertTrue(75 <= segs[1]["start"] <= 78, segs[1])
+        self.assertTrue(all(r["projection_status"] == "camera_unreliable" for r in after if int(r["frame"]) < segs[1]["start"]))
+        self.assertTrue(all(r["projection_status"] == "segment_not_calibrated" for r in after if int(r["frame"]) >= segs[1]["start"]))
         before = [r for r in rows if int(r["frame"]) < 75 and r["projection_status"] == "trusted"]
         self.assertTrue(before)
         measured = [p for p in self.report["players"].values() if p["status"] == "measured"]
@@ -303,13 +312,47 @@ class CutsAndRecalibration(unittest.TestCase):
         scratch = Path(self.dir) / "recal"
         shutil.copytree(self.out, scratch)
         raw_before = (scratch / "raw" / "frames.jsonl").stat().st_mtime_ns
-        report = run.reanalyse(scratch, {"0": self.scene.payload(), "1": self.scene.payload(SHIFT)})
+        report = run.reanalyse(scratch, {"0": self.scene.payload(), "1": self.scene.payload(frame=90)})
         self.assertEqual(report["calibration"]["mode"], "calibrated")
+        self.assertEqual(report["calibration"]["segments"]["1"]["status"], "calibrated")
         self.assertEqual((scratch / "raw" / "frames.jsonl").stat().st_mtime_ns, raw_before)
         measured = [p for p in report["players"].values() if p["status"] == "measured"]
         old = [p for p in self.report["players"].values() if p["status"] == "measured"]
         self.assertGreater(max(p["observed_seconds"] for p in measured), max(p["observed_seconds"] for p in old))
+        start = report["camera"]["segments"][1]["start"]
         self.assertTrue(all(r["projection_status"] != "segment_not_calibrated" for r in read_csv(scratch / "tracks.csv")))
+        # The clicks made on frame 90 were carried to the shot correctly: each tracked foot pixel lands where the scene's own geometry puts
+        # that pixel. Comparing with the pixel, not with the player, keeps the tracker's lag after the cut out of this check.
+        errors = []
+        for r in read_csv(scratch / "tracks.csv"):
+            f = int(r["frame"])
+            if f >= start and r["projection_status"] == "trusted":
+                _, shift, pan = self.scene.geometry(f)
+                foot = np.float32([[(float(r["x1"]) + float(r["x2"])) / 2 - pan - shift[0], float(r["y2"]) - shift[1]]])
+                true = cv2.perspectiveTransform(foot.reshape(-1, 1, 2), np.linalg.inv(H)).reshape(2)
+                errors.append(float(np.hypot(true[0] - float(r["pitch_x_m"]), true[1] - float(r["pitch_y_m"]))))
+        self.assertGreater(len(errors), 100)
+        self.assertLess(max(errors), 0.3)
+
+    def test_points_clicked_on_a_later_frame_give_the_same_positions_as_points_on_the_first_frame(self):
+        scratch = Path(self.dir) / "later"
+        shutil.copytree(self.out, scratch)
+        first = {(r["frame"], r["track_id"]): r for r in read_csv(self.out / "tracks.csv") if r["projection_status"] == "trusted"}
+        run.reanalyse(scratch, {"0": self.scene.payload(frame=40)})
+        later = {(r["frame"], r["track_id"]): r for r in read_csv(scratch / "tracks.csv") if r["projection_status"] == "trusted"}
+        common = set(first) & set(later)
+        self.assertGreater(len(common), 300)
+        gap = max(np.hypot(float(first[k]["pitch_x_m"]) - float(later[k]["pitch_x_m"]), float(first[k]["pitch_y_m"]) - float(later[k]["pitch_y_m"])) for k in common)
+        self.assertLess(gap, 0.5)
+
+    def test_points_clicked_on_a_frame_of_another_shot_or_an_unusable_frame_are_refused(self):
+        scratch = Path(self.dir) / "refused"
+        shutil.copytree(self.out, scratch)
+        report = run.reanalyse(scratch, {"0": self.scene.payload(frame=100), "1": self.scene.payload(frame=75)})
+        self.assertEqual(report["calibration"]["segments"]["0"]["code"], "frame_in_other_shot")
+        self.assertIn(report["calibration"]["segments"]["1"]["code"], ("frame_in_other_shot", "frame_unusable"))
+        self.assertEqual(report["calibration"]["mode"], "uncalibrated")
+        self.assertFalse(report["has_movement_data"])
 
 
 class MissingObservationsAndMemory(unittest.TestCase):

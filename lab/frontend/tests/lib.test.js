@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { fmt, fmtPct, sortByNullable, MISSING, isNum } from "../src/lib/format.js";
-import { heatmapFromTrajectories, leaderboard, measuredPlayers, playerRows, scatterRows, speedSeries } from "../src/lib/adapters.js";
+import { heatmapFromTrajectories, leaderboard, measuredPlayers, playerRows, scatterRows, speedSeries, splitRuns } from "../src/lib/adapters.js";
 import { renderMarkdown } from "../src/lib/markdown.jsx";
+import { fitQuality, landmarkAt, landmarks, nearestLandmark } from "../src/lib/landmarks.js";
+import { workflow } from "../src/lib/workflow.js";
 
 const report = {
   player_table: [
@@ -59,5 +61,83 @@ describe("heatmaps and markdown", () => {
     expect(renderMarkdown("<script>alert(1)</script> text")).not.toContain("<script>");
     expect(renderMarkdown("| a | b |\n|---|---|\n| 1 | 2 |")).toContain("<td>1</td>");
     expect(renderMarkdown("# Title")).toContain("<h1>Title</h1>");
+  });
+});
+
+describe("pitch landmarks", () => {
+  const lm = landmarks(105, 68);
+  const at = (label) => lm.find((p) => p.label === label);
+  it("places the standard landmarks at their regulation positions", () => {
+    expect(at("Left penalty area, far corner")).toMatchObject({ x: 16.5, y: 13.84 });
+    expect(at("Right penalty area, near corner on goal line")).toMatchObject({ x: 105, y: 54.16 });
+    expect(at("Right goal area, far corner")).toMatchObject({ x: 99.5, y: 24.84 });
+    expect(at("Left penalty spot")).toMatchObject({ x: 11, y: 34 });
+    expect(at("Left goal, near post")).toMatchObject({ x: 0, y: 37.66 });
+    const arc = at("Left penalty arc meets the area, far");
+    expect(Math.hypot(arc.x - 11, arc.y - 34)).toBeCloseTo(9.15, 2); // on the arc around the penalty spot
+    expect(arc.x).toBe(16.5);
+  });
+  it("has no duplicate positions and stays inside the pitch", () => {
+    const keys = new Set(lm.map((p) => `${p.x},${p.y}`));
+    expect(keys.size).toBe(lm.length);
+    expect(lm.every((p) => p.x >= 0 && p.x <= 105 && p.y >= 0 && p.y <= 68)).toBe(true);
+  });
+  it("leaves out areas that do not fit a small pitch", () => {
+    const small = landmarks(40, 20);
+    expect(small.some((p) => p.label.includes("penalty area"))).toBe(false);
+    expect(small.every((p) => p.x >= 0 && p.x <= 40 && p.y >= 0 && p.y <= 20)).toBe(true);
+  });
+  it("finds the landmark under a click and nothing far from any landmark", () => {
+    expect(nearestLandmark(lm, 17.5, 14.5).label).toBe("Left penalty area, far corner");
+    expect(nearestLandmark(lm, 30, 34)).toBeNull();
+    expect(landmarkAt(lm, [52.5, 34]).label).toBe("Centre spot");
+    expect(landmarkAt(lm, [52.5, 30])).toBeNull();
+  });
+});
+
+describe("calibration wording", () => {
+  const preview = (grade, points, inliers = points) => ({ ok: true, assessment: { consistency_grade: grade, points, inliers } });
+  it("does not call a fit good before it can be checked", () => {
+    expect(fitQuality(null, 2).tone).toBe("slate");
+    expect(fitQuality(preview("unassessed", 4), 4).tone).toBe("amber");
+    expect(fitQuality(preview("consistent", 8), 8).tone).toBe("green");
+    expect(fitQuality(preview("consistent", 8, 7), 8).tone).toBe("amber");
+    expect(fitQuality(preview("inconsistent", 8), 8).tone).toBe("red");
+    expect(fitQuality({ ok: false, code: "collinear_image_points" }, 4).text).toContain("one line");
+  });
+});
+
+describe("workflow", () => {
+  it("names the next step from what exists", () => {
+    expect(workflow({}).next.step).toBe("upload");
+    expect(workflow({ video: {} }).next).toMatchObject({ step: "calibrate", to: "/calibration" });
+    expect(workflow({ video: { calibrated: true } }).next.step).toBe("analyse");
+    expect(workflow({ video: {}, job: { status: "running" } }).state.analyse).toBe("running");
+    expect(workflow({ video: {}, job: { status: "failed" } }).state.analyse).toBe("problem");
+    const done = { video: {}, job: { status: "succeeded" } };
+    expect(workflow({ ...done, report: { calibration: { mode: "uncalibrated" } } }).next.to).toBe("/calibration");
+    expect(workflow({ ...done, report: { calibration: { mode: "calibrated" }, has_movement_data: false } }).next.to).toBe("/calibration");
+    expect(workflow({ ...done, report: { calibration: { mode: "calibrated" }, has_movement_data: true } }).next.to).toBe("/analytics");
+  });
+  it("never marks calibration or results done without an analysis", () => {
+    const s = workflow({ video: {}, job: { status: "running" }, report: { calibration: { mode: "calibrated" }, has_movement_data: true } }).state;
+    expect(s.calibrate).toBe("todo");
+    expect(s.results).toBe("todo");
+  });
+  it("counts a calibration saved before the analysis, until the analysis shows it was not usable", () => {
+    expect(workflow({ video: {} }).state.calibrate).toBe("current");
+    expect(workflow({ video: { calibrated: true } }).state).toMatchObject({ calibrate: "done", analyse: "current" });
+    expect(workflow({ video: { calibrated: true }, job: { status: "running" } }).state.calibrate).toBe("done");
+    const unusable = workflow({ video: { calibrated: true }, job: { status: "succeeded" }, report: { calibration: { mode: "uncalibrated" } } });
+    expect(unusable.state.calibrate).toBe("current");
+    expect(unusable.next.to).toBe("/calibration");
+  });
+});
+
+describe("trajectory runs", () => {
+  it("breaks a path where a player was not measured", () => {
+    const pts = [0, 0.2, 0.4, 3.0, 3.2].map((t) => ({ t }));
+    expect(splitRuns(pts).map((r) => r.length)).toEqual([3, 2]);
+    expect(splitRuns([])).toEqual([]);
   });
 });

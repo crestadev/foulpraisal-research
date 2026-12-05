@@ -77,7 +77,7 @@ function Results({ result }) {
   );
 }
 
-export default function Experiments() {
+export default function Experiments({ embedded }) {
   const lab = useLab();
   const { activeJobId, active, jobs, models, provenance } = lab;
   const [chosen, setChosen] = useState({ historical: false, whole_number: true, digit_head: true, colour_augmented_digit_head: true });
@@ -93,7 +93,7 @@ export default function Experiments() {
   const exp = jobs.find((j) => j.id === expId) || experiments[0];
   useEffect(() => { if (exp?.status === "succeeded") api.experimentResult(exp.id).then((r) => setResult(r.result)).catch(setError); else setResult(null); }, [exp?.id, exp?.status]);
 
-  if (!activeJobId || active?.status !== "succeeded") return (<><PageHeader title="Experiment laboratory" /><NeedAnalysis /></>);
+  if (!activeJobId || active?.status !== "succeeded") return (<>{!embedded && <PageHeader title="Experiment laboratory" />}<NeedAnalysis /></>);
   const choices = RECIPES.filter(([r]) => chosen[r]).map(([r]) => ({ recipe: r, fold: r === "historical" ? null : folds[r] }));
   const available = (c) => models?.jersey?.find((m) => m.recipe === c.recipe && (m.fold || null) === c.fold)?.available;
   const run = async () => {
@@ -104,7 +104,7 @@ export default function Experiments() {
 
   return (
     <>
-      <PageHeader title="Experiment laboratory" subtitle="Run several jersey readers over the same saved tracklets of the selected analysis, with no detection or tracking repeated. Compare checkpoints, fitting exposure, frame budget, inference time and disagreements." />
+      <PageHeader title={embedded ? null : "Experiment laboratory"} subtitle="Run several shirt-number readers over the players already tracked in the selected analysis and compare what they read. Detection and tracking are not repeated." />
       <ProvenanceBanner provenance={provenance} />
       <div className="mb-4"><ErrorBox error={error} /></div>
       <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
@@ -115,7 +115,7 @@ export default function Experiments() {
                 <label className="flex w-72 items-center gap-2 text-sm"><input type="checkbox" checked={chosen[r]} onChange={(e) => setChosen({ ...chosen, [r]: e.target.checked })} />{label}</label>
                 {r !== "historical" ? (
                   <div className="flex gap-1" role="radiogroup" aria-label={`${label} fold`}>
-                    {["4", "6", "9"].map((f) => <label key={f} className={`btn !py-0.5 text-xs ${folds[r] === f ? "!border-sky-600 !bg-sky-50 dark:!bg-sky-950/40" : ""}`}><input className="sr-only" type="radio" checked={folds[r] === f} onChange={() => setFolds({ ...folds, [r]: f })} />Match {f}</label>)}
+                    {["4", "6", "9"].map((f) => <label key={f} className={`btn btn-sm cursor-pointer ${folds[r] === f ? "btn-on" : ""}`}><input className="sr-only" type="radio" checked={folds[r] === f} onChange={() => setFolds({ ...folds, [r]: f })} />Match {f}</label>)}
                   </div>
                 ) : <span className="text-xs text-slate-500">no folds</span>}
                 {chosen[r] && !available({ recipe: r, fold: r === "historical" ? null : folds[r] }) && <Chip tone="red">checkpoint missing</Chip>}

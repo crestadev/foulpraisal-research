@@ -46,7 +46,8 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
         xy, reason = mv.project_samples(frames, tr["foot_px"], camera, calibrations, cfg.include_extrapolated)
         res = mv.analyse_track(timeline.t[frames], xy, cfg)
         if samples_out is not None:
-            samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, speed_kmh=res["speed_kmh"])
+            samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, speed_kmh=res["speed_kmh"],
+                                    cumulative_distance_m=res["cumulative_distance_m"])
         miss = Counter(r for r in reason if r) + Counter(res["missing"])
         full = np.full((n, 2), np.nan)
         full[frames] = xy

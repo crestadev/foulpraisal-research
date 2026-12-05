@@ -140,7 +140,7 @@ def probe_video(path):
         cap.release()
 
 
-def read_frame_jpeg(path, index, quality=88):
+def read_frame_jpeg(path, index, quality=88, width=None):
     cap = cv2.VideoCapture(str(path))
     try:
         total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -150,6 +150,8 @@ def read_frame_jpeg(path, index, quality=88):
         ok, frame = cap.read()
         if not ok:
             raise IndexError(f"frame {index} could not be decoded")
+        if width and width < frame.shape[1]:
+            frame = cv2.resize(frame, (width, round(frame.shape[0] * width / frame.shape[1])), interpolation=cv2.INTER_AREA)
         return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])[1].tobytes()
     finally:
         cap.release()
