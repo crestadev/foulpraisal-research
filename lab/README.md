@@ -4,7 +4,7 @@ A local demonstration of the Foulpraisal football analysis pipeline, built on th
 
 It is a demonstration and an inspection tool, not a research result and not a product. The findings of the project are in the experiments and reports of the parent repository. Here, physical measurements are only as good as the calibration, jersey readers are development evidence, and nothing is an accuracy benchmark. See [Limitations](#limitations).
 
-![Analytics view of a generated demonstration scene](baseline/results/screenshots/04-analytics.png)
+![Current Match Analytics view showing clearly labelled synthetic demonstration output](baseline/results/screenshots/04-analytics.png)
 
 ## Architecture
 
@@ -13,16 +13,26 @@ flowchart LR
     UI["React UI<br/>Vite, Tailwind, Recharts"] -->|"/api (localhost)"| API["FastAPI service<br/>uploads, jobs, calibration"]
     API --> Q["Single-worker queue<br/>progress, cancel, retry"]
     Q --> P["Headless pipeline<br/>service/pipeline"]
-    P --> D["YOLO26 detector"]
-    P --> T["ByteTrack + OSNet appearance"]
-    P --> C["Camera compensation<br/>homography per shot"]
-    P --> J["Jersey readers<br/>service/jersey"]
-    P --> R[("Raw records<br/>JSONL, CSV, JSON")]
-    R --> A["Analytics<br/>calibration, movement, ball control"]
-    A --> E["Report and exports"]
-    API -->|"read only"| X[("Research records<br/>docs, results, experiments")]
+    P --> D["Object detector<br/>YOLO26 or scripted demo"]
+    D --> T["Multi-object tracking<br/>ByteTrack"]
+    D --> E["Person ReID<br/>OSNet appearance embeddings"]
+    E --> T
+    T --> J["Jersey readers<br/>advisory tracklet comparison"]
+    P --> C["Camera motion compensation<br/>chained homographies per shot"]
+    L["Manual pitch landmarks"] --> K["Pitch calibration<br/>homography and diagnostics"]
+    D --> R[("Raw inference records<br/>JSONL, CSV, JSON")]
+    T --> R
+    J --> R
+    C --> R
+    K --> R
+    R --> A["Movement analytics<br/>observed distance, speed, coverage"]
+    R --> B["Ball-control estimate<br/>closest-player heuristic"]
+    A --> O["Match and tactical views<br/>tables, paths, heatmaps"]
+    B --> O
+    A --> EX["Report and exports"]
+    API -->|"read only"| FINDINGS[("Research records<br/>docs, results, experiments")]
     ORIG[("Original application<br/>read-only models and modules")] -.-> D
-    ORIG -.-> T
+    ORIG -.-> E
     CK[("Private research checkpoints<br/>runs/")] -.-> J
 ```
 
@@ -36,19 +46,21 @@ The interface has five sections.
 |---|---|
 | Overview and Analysis | Upload, optional pitch calibration, analysis settings with defaults (detector, tracker and jersey model under *Advanced settings*), staged progress, cancel and retry, original and annotated playback. The annotated video shows each player's speed (km/h) and distance so far (m), or N/A when there is no valid measurement |
 | Pitch Calibration | Pair pitch landmarks with points on a video frame, before or after the analysis. Pitch size, camera shot selection, undo and reset, a live preview of the projected pitch lines, and an *Advanced diagnostics* panel with the point table, residuals, probe mode and homography |
-| Match Analytics | Player table, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
+| Match Analytics | Player table, observed distance, speed and threshold-based sprint counts, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
 | Tactical Analysis | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
 | Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
 
 Missing measurements are shown as N/A or a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
 
-The screenshots below show a generated scene with scripted detections, taken before the navigation was consolidated into five sections. They are the only images published: no screenshot or frame from real footage is included.
+The screenshots below were captured from the current five-section interface using a generated 120-frame demonstration clip. Player positions and detections are scripted (not produced by a detector); OSNet is used for appearance matching, and jersey recognition was not run. Every displayed metric is synthetic demo output, not a validated research result. No screenshot or frame from real footage is included.
 
 | | |
 |---|---|
 | ![Workspace](baseline/results/screenshots/01-workspace.png) | ![Calibration](baseline/results/screenshots/03-calibration-reanalysed.png) |
-| ![Camera cut shots](baseline/results/screenshots/10-calibration-camera-cut.png) | ![Tactical](baseline/results/screenshots/05-tactical.png) |
-| ![Inspector](baseline/results/screenshots/06-inspector.png) | ![Experiments](baseline/results/screenshots/07-experiments.png) |
+| ![Tactical analysis](baseline/results/screenshots/05-tactical.png) | ![Raw inference inspector](baseline/results/screenshots/06-inspector.png) |
+| ![Research experiment interface](baseline/results/screenshots/07-experiments.png) | |
+
+The multi-view foul-recognition experiments are a separate research stream and are not run by this demonstration pipeline.
 
 ## Requirements
 
@@ -120,7 +132,11 @@ Calibrating after the analysis is an optional correction, shot by shot. It recom
 
 ## Tests
 
-Run with the demo environment; the lab test files are scripts (`python lab/tests/test_x.py`). The table gives the result of the last full integration run, after the final camera and calibration changes.
+Run individual Lab test scripts with the demo environment (`python lab/tests/test_x.py`).
+
+The latest targeted calibration run on the current tree passed all 20 tests. This was a targeted rerun only; it does not refresh the status of the other suites.
+
+The broader integration results below are from the last recorded full run and are historical.
 
 | Suite | Tests | Result |
 |---|---:|---|
@@ -134,7 +150,7 @@ Run with the demo environment; the lab test files are scripts (`python lab/tests
 | Frontend unit tests (`npm test`) | 17 | pass |
 | Repository suite (research code, safety) | 68 | passed in the earlier run; not recorded in the final run |
 
-**Unresolved regression.** `lab/tests/test_calibration.py` fails after the late edits to the calibration module and its tests. The failures were recorded but not diagnosed, because development ended at that point. The calibration code and its tests should therefore not be treated as verified. Tests of the layers above it pass, but they do not exercise the same assertions. This is the main reason the branch has not been merged into `main`.
+The current 20/20 calibration result is separate from the historical integration row above; the other suites have not been rerun. The Lab feature commits are already present on `main`; the older statement that this branch had not merged is no longer accurate.
 
 Synthetic results against the original implementation are in `baseline/results/`: calibration and movement before and after, jersey inference parity (bit-identical on all ten checkpoints), and an integrated synthetic run. The real-footage smoke test is blocked on footage authorisation (see FOOTAGE.md).
 
