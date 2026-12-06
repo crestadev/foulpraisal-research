@@ -111,7 +111,9 @@ These three matches belong to the release the original classifier was fitted on,
 
 ## Manuscript
 
-A preliminary manuscript, *Beyond Within-Match Accuracy*, reports the jersey-recognition investigation only: the baseline study, diagnosis and three-model comparison. It is a working draft and has not been peer reviewed. [Read the manuscript](docs/manuscripts/jersey-cross-match.md)
+The main report is *Robust and Resource-Efficient Computer Vision for Player Tracking, Identity Preservation and Action Recognition in Football Videos*, a preliminary technical report covering the full research portfolio and its component-level evidence. It distinguishes historical results, controlled evaluations and synthetic engineering checks; it does not claim an end-to-end evaluation. [Read the comprehensive report](docs/manuscripts/robust-resource-efficient-computer-vision.md)
+
+The companion manuscript, *Beyond Within-Match Accuracy*, remains a focused investigation of jersey-number recognition and cross-match generalization. It is a working draft and has not been peer reviewed. [Read the jersey study](docs/manuscripts/jersey-cross-match.md)
 
 ## Computational efficiency
 
