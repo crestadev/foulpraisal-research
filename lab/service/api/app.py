@@ -5,6 +5,7 @@ import json
 import math
 import shutil
 import threading
+from functools import wraps
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -18,10 +19,10 @@ from pydantic import BaseModel, Field, field_validator
 from ..jersey import inference as jr
 from ..pipeline import calibration as cal
 from ..pipeline import camera as cam
-from ..pipeline import run
+from ..pipeline import export, run
 from . import raw as rawmod
 from . import research
-from .jobs import JobManager, pipeline_config
+from .jobs import JobManager, pipeline_config, report_metadata
 from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_settings, new_id, now, probe_video, read_frame_jpeg, read_json, sha256_file,
                     write_json)
 
@@ -214,6 +215,16 @@ def create_app(settings=None):
     settings = settings or load_settings()
     store = Store(settings)
     mgr = JobManager(store)
+    edit_lock = threading.RLock()
+
+    def locked(lock):
+        def decorate(fn):
+            @wraps(fn)
+            def call(*args, **kwargs):
+                with lock:
+                    return fn(*args, **kwargs)
+            return call
+        return decorate
     app = FastAPI(title="Foulpraisal Research Lab", version=VERSION)
     app.add_middleware(CORSMiddleware, allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"], allow_methods=["*"], allow_headers=["*"],
                        expose_headers=["X-Annotated-Fresh", "X-Frame-Index"])
@@ -259,6 +270,7 @@ def create_app(settings=None):
         raw = raw_of(job_id)
         return calibration_diagnostics(payload, raw.camera, segment, (raw.width, raw.height))
 
+    @locked(export.publication_lock)
     def freshness(job):
         d = store.jobs / job["id"]
         out = d / "out"
@@ -266,11 +278,14 @@ def create_app(settings=None):
         meta = read_json(out / "annotated_meta.json")
         exists = (out / "annotated.mp4").is_file()
         report_meta = read_json(out / "report_meta.json") or {}
+        matches = report_meta.get("calibration_hash") == current
         reason = None
-        if exists and (not meta or meta["calibration_hash"] != current):
+        if exists and (not matches or not meta or meta.get("calibration_hash") != current):
             reason = "The calibration changed after this video was rendered, so its overlays are out of date."
-        return dict(calibration_hash=current, report_matches_calibration=report_meta.get("calibration_hash") == current,
-                    annotated=dict(exists=exists, fresh=bool(exists and meta and meta["calibration_hash"] == current), stale_reason=reason,
+        elif exists and (not report_meta.get("revision") or meta.get("report_revision") != report_meta["revision"]):
+            reason = "Redraw the video to match the current report."
+        return dict(calibration_hash=current, report_matches_calibration=matches, report_revision=report_meta.get("revision"),
+                    annotated=dict(exists=exists, fresh=exists and reason is None, stale_reason=reason,
                                    layers=(meta or {}).get("layers"), generated=(meta or {}).get("generated")))
 
     # ------------------------------------------------------------ system
@@ -367,6 +382,7 @@ def create_app(settings=None):
         return Ok(listed(video_or_404(video_id)))
 
     @app.delete("/api/videos/{video_id}")
+    @locked(edit_lock)
     def delete_video(video_id: str):
         """Deletes the video and every analysis made from it, so no analysis is left pointing at a missing video."""
         video_or_404(video_id)
@@ -426,6 +442,7 @@ def create_app(settings=None):
 
     # ------------------------------------------------------------ jobs
     @app.post("/api/jobs", status_code=202)
+    @locked(edit_lock)
     def create_job(req: AnalysisRequest):
         meta = video_or_404(req.video_id)
         if req.detector == "scripted_synthetic" and meta["source_kind"] != "synthetic_demo":
@@ -462,6 +479,7 @@ def create_app(settings=None):
         return Ok(mgr.cancel(job_id))
 
     @app.post("/api/jobs/{job_id}/retry", status_code=202)
+    @locked(edit_lock)
     def retry(job_id: str):
         job_or_404(job_id)
         try:
@@ -471,6 +489,7 @@ def create_app(settings=None):
 
     # ------------------------------------------------------------ results
     @app.get("/api/jobs/{job_id}/report")
+    @locked(export.publication_lock)
     def report(job_id: str):
         job = analysis_or_409(job_id)
         return Ok(dict(report=read_json(out_dir(job_id) / "report.json"), manifest=read_json(out_dir(job_id) / "manifest.json"), freshness=freshness(job),
@@ -548,6 +567,7 @@ def create_app(settings=None):
         return Ok(diagnostics_for(job_id, segment, payload.model_dump()))
 
     @app.put("/api/jobs/{job_id}/calibration/{segment}")
+    @locked(edit_lock)
     def put_calibration(job_id: str, segment: int, payload: CalibrationPayload):
         job = analysis_or_409(job_id)
         if mgr.busy(job_id):
@@ -566,8 +586,11 @@ def create_app(settings=None):
         return Ok(dict(saved=True, segment=segment, diagnostics=d, freshness=freshness(job), reanalysis_needed=True))
 
     @app.delete("/api/jobs/{job_id}/calibration/{segment}")
+    @locked(edit_lock)
     def delete_calibration(job_id: str, segment: int):
         job = analysis_or_409(job_id)
+        if mgr.busy(job_id):
+            raise HTTPException(409, "A job is using this analysis")
         path = store.jobs / job_id / "calibrations.json"
         saved = read_json(path) or {}
         saved.pop(str(segment), None)
@@ -575,23 +598,29 @@ def create_app(settings=None):
         return Ok(dict(removed=segment, freshness=freshness(job), reanalysis_needed=True))
 
     @app.post("/api/jobs/{job_id}/reanalyse")
+    @locked(edit_lock)
     def reanalyse(job_id: str):
         job = analysis_or_409(job_id)
         if mgr.busy(job_id):
             raise HTTPException(409, "A job is using this analysis")
         payloads = read_json(store.jobs / job_id / "calibrations.json") or None
-        rep = run.reanalyse(out_dir(job_id), payloads, pipeline_config(job["config"]))
-        write_json(out_dir(job_id) / "report_meta.json", dict(calibration_hash=calibration_hash(payloads), generated=now()))
+        rep = run.reanalyse(out_dir(job_id), payloads, pipeline_config(job["config"]), report_meta=report_metadata(payloads))
         return Ok(dict(report=rep, freshness=freshness(job), models_run=False))
 
     # ------------------------------------------------------------ annotated video
     @app.post("/api/jobs/{job_id}/annotate", status_code=202)
+    @locked(edit_lock)
     def annotate(job_id: str, req: AnnotateRequest = AnnotateRequest()):
         job = analysis_or_409(job_id)
         video_or_404(job["video_id"])
+        if mgr.busy(job_id):
+            raise HTTPException(409, "A job is using this analysis")
+        if not freshness(job)["report_matches_calibration"]:
+            raise HTTPException(409, "Reanalyse the current calibration before redrawing the video")
         return Ok(mgr.submit("annotate", job["video_id"], dict(layers=req.layers), parent_job=job_id), status_code=202)
 
     @app.get("/api/jobs/{job_id}/annotated")
+    @locked(export.publication_lock)
     def annotated(job_id: str):
         job = analysis_or_409(job_id)
         path = out_dir(job_id) / "annotated.mp4"
@@ -602,6 +631,7 @@ def create_app(settings=None):
 
     # ------------------------------------------------------------ experiments
     @app.post("/api/jobs/{job_id}/experiments", status_code=202)
+    @locked(edit_lock)
     def experiment(job_id: str, req: ExperimentRequest):
         job = analysis_or_409(job_id)
         for m in req.models:
@@ -637,20 +667,28 @@ def create_app(settings=None):
         return table
 
     @app.get("/api/jobs/{job_id}/artifacts")
+    @locked(export.publication_lock)
     def artifacts(job_id: str):
         job = analysis_or_409(job_id)
         sums = read_json(out_dir(job_id) / "checksums.json") or {}
         fresh = freshness(job)
-        return Ok([dict(name=n, size_bytes=p.stat().st_size, kind=p.suffix.lstrip("."), stale=(n == "annotated.mp4" and not fresh["annotated"]["fresh"]) or
-                        (n not in ("annotated.mp4",) and not n.startswith("raw-") and not fresh["report_matches_calibration"]),
+        return Ok([dict(name=n, size_bytes=p.stat().st_size, kind=p.suffix.lstrip("."), stale=artifact_stale(n, fresh),
                         sha256_at_generation=sums.get(p.relative_to(out_dir(job_id)).as_posix())) for n, p in artifact_table(job_id).items()])
 
+    def artifact_stale(name, fresh):
+        if name in ("annotated.mp4", "annotated_meta.json"):
+            return not fresh["annotated"]["fresh"]
+        return not name.startswith("raw-") and not fresh["report_matches_calibration"]
+
     @app.get("/api/jobs/{job_id}/artifacts/{name}")
+    @locked(export.publication_lock)
     def artifact(job_id: str, name: str):
-        analysis_or_409(job_id)
+        job = analysis_or_409(job_id)
         table = artifact_table(job_id)
         if name not in table:
             raise HTTPException(404, "Unknown artifact")
+        if artifact_stale(name, freshness(job)):
+            raise HTTPException(409, "This export is out of date. Reanalyse or redraw before downloading it.")
         return FileResponse(table[name], filename=name)
 
     # ------------------------------------------------------------ research records (read only)

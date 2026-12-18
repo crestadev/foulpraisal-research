@@ -42,7 +42,7 @@ def pipeline_config(cfg):
         player_conf=cfg.get("player_conf", 0.40), referee_conf=cfg.get("referee_conf", 0.40), ball_conf=cfg.get("ball_conf", 0.12),
         tracker_w_iou=cfg.get("tracker_w_iou", 0.5), tracker_w_app=cfg.get("tracker_w_app", 0.5), tracker_app_thresh=cfg.get("tracker_app_thresh", 0.5),
         jersey_arms=tuple(jersey.get("arms") or (1, 5, 25)), jersey_full=bool(jersey.get("full")), annotate=bool(cfg.get("annotate", True)),
-        layers=tuple(cfg.get("layers") or DEFAULT_LAYERS))
+        layers=tuple(cfg.get("layers", DEFAULT_LAYERS)))
 
 
 class JobManager:
@@ -210,6 +210,15 @@ def build_detector(cfg, store, video_id):
     return cached("yolo", stages.YoloDetector)
 
 
+def report_metadata(payloads):
+    return dict(calibration_hash=calibration_hash(payloads), revision=new_id(), generated=now())
+
+
+def overlay_metadata(report_meta, layers):
+    return dict(calibration_hash=report_meta["calibration_hash"], report_revision=report_meta["revision"],
+                layers=list(layers), generated=now())
+
+
 def run_analysis(mgr, job, control):
     store, d = mgr.store, mgr.store.jobs / job["id"]
     meta = store.video_meta(job["video_id"])
@@ -226,7 +235,8 @@ def run_analysis(mgr, job, control):
     pre = read_json(d / "pre_calibration.json")
     config = pipeline_config(cfg)
     try:
-        result = run.run_pipeline(store.video_path(job["video_id"]), out, detector, embedder, config, reader, payloads, control=control, pre_calibration=pre)
+        result = run.run_pipeline(store.video_path(job["video_id"]), out, detector, embedder, config, reader, payloads,
+                                  control=control, pre_calibration=pre, defer_checksums=True)
     except BaseException:
         shutil.rmtree(out, ignore_errors=True)
         raise
@@ -235,21 +245,32 @@ def run_analysis(mgr, job, control):
         payloads = {k: v for k, v in result["calibrations"].items() if v is not pre or status[k]["status"] == "calibrated"} or None
         if payloads:
             write_json(d / "calibrations.json", payloads)
+    meta = report_metadata(payloads)
+    write_json(out / "report_meta.json", meta)
     if config.annotate:
-        write_json(out / "annotated_meta.json", dict(calibration_hash=calibration_hash(payloads), layers=list(config.layers), generated=now()))
-    write_json(out / "report_meta.json", dict(calibration_hash=calibration_hash(payloads), generated=now()))
+        write_json(out / "annotated_meta.json", overlay_metadata(meta, config.layers))
+    export.write_manifest_hashes(out)
 
 
 def run_annotate(mgr, job, control):
     store = mgr.store
     parent = job["parent_job"]
     out = store.jobs / parent / "out"
-    raw, timeline, jersey, report = _context(out)
-    layers = tuple(job["config"].get("layers") or DEFAULT_LAYERS)
-    video = store.video_path(mgr.jobs[parent]["video_id"])
     payloads = read_json(store.jobs / parent / "calibrations.json")
-    export.annotated_video(video, out, raw, timeline, jersey, report, layers, control, run.build_calibrations(payloads, raw.camera)[0])
-    write_json(out / "annotated_meta.json", dict(calibration_hash=calibration_hash(payloads), layers=list(layers), generated=now()))
+    meta = read_json(out / "report_meta.json") or {}
+    if meta.get("calibration_hash") != calibration_hash(payloads):
+        raise ValueError("Reanalyse the current calibration before redrawing the video")
+    raw, timeline, jersey, report = _context(out)
+    layers = tuple(job["config"].get("layers", DEFAULT_LAYERS))
+    video = store.video_path(mgr.jobs[parent]["video_id"])
+    with export.revision(out) as stage:
+        export.annotated_video(video, out, raw, timeline, jersey, report, layers, control,
+                               run.build_calibrations(payloads, raw.camera)[0], target_dir=stage)
+        control.check()
+        if not meta.get("revision"):  # Reports saved before revision tracking.
+            meta["revision"] = new_id()
+            write_json(stage / "report_meta.json", meta)
+        write_json(stage / "annotated_meta.json", overlay_metadata(meta, layers))
 
 
 def run_experiment(mgr, job, control):

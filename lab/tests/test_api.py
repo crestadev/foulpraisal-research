@@ -165,6 +165,12 @@ class Api(unittest.TestCase):
         self.assertEqual(self.client.get(f"/api/jobs/{j}/raw/frames", params={"limit": 999}).status_code, 422)
         self.assertEqual(self.client.get(f"/api/jobs/{j}/raw/movement").json()["total"], 0)
 
+    def assert_current_checksums(self):
+        out = self.settings.data_dir / "jobs" / self.job["id"] / "out"
+        actual = {p.relative_to(out).as_posix(): store_mod.sha256_file(p)
+                  for p in out.rglob("*") if p.is_file() and p.name != "checksums.json"}
+        self.assertEqual(store_mod.read_json(out / "checksums.json"), actual)
+
     def test_06_calibration_reanalysis_and_annotation_freshness(self):
         c, j = self.client, self.job["id"]
         cal = c.get(f"/api/jobs/{j}/calibration").json()
@@ -173,6 +179,7 @@ class Api(unittest.TestCase):
         payload = cal["demo_payloads"]["0"]
         fresh = c.get(f"/api/jobs/{j}").json()["freshness"]
         self.assertTrue(fresh["annotated"]["fresh"])
+        self.assert_current_checksums()
 
         bad = dict(image_points=[[0, 10], [30, 10], [60, 10], [90, 10]], pitch_points=[[0, 10], [30, 10], [60, 10], [90, 10]])
         self.assertEqual(c.post("/api/calibration/preview", json=bad).json()["code"], "collinear_image_points")
@@ -198,6 +205,9 @@ class Api(unittest.TestCase):
         self.assertFalse(stale["annotated"]["fresh"])
         self.assertIn("calibration changed", stale["annotated"]["stale_reason"])
         self.assertFalse(stale["report_matches_calibration"])
+        self.assertEqual(c.post(f"/api/jobs/{j}/annotate").status_code, 409)
+        self.assertEqual(c.get(f"/api/jobs/{j}/artifacts/players.csv").status_code, 409)
+        self.assertEqual(c.get(f"/api/jobs/{j}/artifacts/raw-frames.jsonl").status_code, 200)
 
         before = (c.get(f"/api/jobs/{j}/raw/frames", params={"limit": 1}).json())
         re = c.post(f"/api/jobs/{j}/reanalyse").json()
@@ -210,6 +220,8 @@ class Api(unittest.TestCase):
         self.assertTrue(re["freshness"]["report_matches_calibration"])
         self.assertEqual(c.get(f"/api/jobs/{j}/report").json()["provenance"]["calibration"], "calibrated")
         self.assertFalse(re["freshness"]["annotated"]["fresh"])
+        self.assert_current_checksums()
+        self.assertEqual(c.get(f"/api/jobs/{j}/artifacts/annotated.mp4").status_code, 409)
         after = c.get(f"/api/jobs/{j}/raw/frames", params={"limit": 1}).json()
         self.assertEqual(before["items"][0]["detections"], after["items"][0]["detections"])  # raw inference untouched
         self.assertIsNotNone(after["items"][0]["tracks"][0]["projection"]["x_m"])
@@ -231,8 +243,13 @@ class Api(unittest.TestCase):
         self.assertEqual(wait(c, regen["id"])["status"], "succeeded")
         new = c.get(f"/api/jobs/{j}/annotated")
         self.assertEqual(new.headers["x-annotated-fresh"], "true")
+        self.assert_current_checksums()
         self.assertEqual(c.get(f"/api/jobs/{j}").json()["freshness"]["annotated"]["layers"], ["boxes", "ids", "projection", "camera"])
 
+        same = c.post(f"/api/jobs/{j}/reanalyse").json()["freshness"]
+        self.assertTrue(same["report_matches_calibration"])
+        self.assertFalse(same["annotated"]["fresh"])
+        self.assertNotEqual(same["report_revision"], re["freshness"]["report_revision"])
         c.delete(f"/api/jobs/{j}/calibration/0")
         self.assertFalse(c.get(f"/api/jobs/{j}").json()["freshness"]["annotated"]["fresh"])
         self.assertEqual(c.post(f"/api/jobs/{j}/reanalyse").json()["report"]["calibration"]["mode"], "uncalibrated")

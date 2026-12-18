@@ -423,7 +423,7 @@ def analyse_raw(raw, timeline, payloads, config, jersey=None):
     return report, samples
 
 
-def reanalyse(out_dir, payloads, config=PipelineConfig(), timeline=None):
+def reanalyse(out_dir, payloads, config=PipelineConfig(), timeline=None, *, report_meta=None):
     """Recompute every statistic and export from the saved raw records with new per-segment calibrations. No model is run."""
     out = Path(out_dir)
     raw = load_raw(out / "raw")
@@ -432,13 +432,22 @@ def reanalyse(out_dir, payloads, config=PipelineConfig(), timeline=None):
     timeline = timeline or (mv.Timeline.from_timestamps(t) if t is not None else mv.Timeline.from_fps(config.constant_fps, raw.n))
     jersey = json.loads((out / "raw" / "jersey.json").read_text()) if (out / "raw" / "jersey.json").exists() else None
     report, samples = analyse_raw(raw, timeline, payloads, config, jersey)
-    export.write_all(out, report, raw, samples, jersey)
+    with export.revision(out) as stage:
+        export.write_all(stage, report, raw, samples, jersey, raw_dir=out / "raw")
+        if report_meta is not None:
+            (stage / "report_meta.json").write_text(json.dumps(report_meta, indent=1))
+        elif (out / "report_meta.json").exists():
+            # A headless rewrite cannot certify a Lab calibration.
+            (stage / "report_meta.json").write_text("{}")
+        if manifest.get("stages"):
+            manifest["stages"]["calibration"] = report["calibration"]["mode"]
+            (stage / "manifest.json").write_text(json.dumps(manifest, indent=1, allow_nan=False))
     return report
 
 
 # ---------------------------------------------------------------- driver
 def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), jersey_reader=None, calibrations=None, timeline=None, control=None,
-                 pre_calibration=None):
+                 pre_calibration=None, *, defer_checksums=False):
     """calibrations: {segment: payload}. pre_calibration: one payload marked on a single frame before the shots were known. It becomes
     the calibration of the shot holding that frame, unless calibrations already has one for that shot."""
     control = control or Control()
@@ -491,5 +500,6 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
         config=dict(player_conf=config.player_conf, referee_conf=config.referee_conf, ball_conf=config.ball_conf, jersey_arms=list(config.jersey_arms),
                     jersey_full=config.jersey_full, movement=config.movement.__dict__, camera=config.camera.__dict__))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, allow_nan=False, default=float))
-    export.write_manifest_hashes(out)
+    if not defer_checksums:
+        export.write_manifest_hashes(out)
     return dict(manifest=manifest, report=report, calibrations=calibrations)

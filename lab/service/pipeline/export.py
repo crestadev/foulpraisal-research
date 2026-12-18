@@ -6,7 +6,10 @@ import hashlib
 import json
 import os
 import subprocess
+import tempfile
+import threading
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 import cv2
@@ -28,8 +31,8 @@ def _clean_json(obj):
     return json.loads(json.dumps(obj, default=float), parse_constant=lambda c: None)
 
 
-def _frame_csvs(out, teams, samples):
-    raw = out / "raw" / "frames.jsonl"
+def _frame_csvs(out, teams, samples, raw_dir):
+    raw = raw_dir / "frames.jsonl"
     pointer = Counter()
     with (out / "detections.csv").open("w", newline="", encoding="utf-8") as fd, (out / "tracks.csv").open("w", newline="", encoding="utf-8") as ft, \
             (out / "camera.csv").open("w", newline="", encoding="utf-8") as fc:
@@ -63,10 +66,11 @@ def _frame_csvs(out, teams, samples):
                                  "" if t["appearance_cosine"] is None else t["appearance_cosine"], "" if x is None else x, "" if y is None else y, status])
 
 
-def write_all(out, report, raw, samples, jersey):
+def write_all(out, report, raw, samples, jersey, *, raw_dir=None):
     out = Path(out)
-    teams = json.loads((out / "raw" / "teams.json").read_text())
-    _frame_csvs(out, teams, samples)
+    raw_dir = raw_dir or out / "raw"
+    teams = json.loads((raw_dir / "teams.json").read_text())
+    _frame_csvs(out, teams, samples, raw_dir)
     _csv(out / "movement_observations.csv", ["track_id", "frame", "t", "pitch_x_m", "pitch_y_m", "speed_kmh", "cumulative_distance_m"],
          ((pid, int(f), round(float(t), 4), round(float(x), 3), round(float(y), 3), None if not np.isfinite(v) else round(float(v), 2),
            None if not np.isfinite(d) else round(float(d), 2))
@@ -99,17 +103,52 @@ def write_all(out, report, raw, samples, jersey):
     (out / "report.json").write_text(json.dumps(_clean_json(report), indent=1, allow_nan=False))
 
 
-def write_manifest_hashes(out):
+def write_manifest_hashes(out, staged=None):
     out = Path(out)
+    files = {p.relative_to(out).as_posix(): p for p in out.rglob("*") if p.is_file()}
+    if staged:
+        files.update({p.name: p for p in staged.iterdir() if p.is_file()})
     sums = {}
-    for p in sorted(out.rglob("*")):
-        if p.is_file() and p.name != "checksums.json":
-            h = hashlib.sha256()
-            with p.open("rb") as f:
-                for block in iter(lambda: f.read(1 << 20), b""):
-                    h.update(block)
-            sums[p.relative_to(out).as_posix()] = h.hexdigest()
-    (out / "checksums.json").write_text(json.dumps(sums, indent=1))
+    for name, p in sorted(files.items()):
+        if name == "checksums.json" or name.endswith((".tmp", ".partial.mp4")):
+            continue
+        with p.open("rb") as f:
+            sums[name] = hashlib.file_digest(f, "sha256").hexdigest()
+    tmp = (staged or out) / "checksums.tmp"
+    tmp.write_text(json.dumps(sums, indent=1))
+    os.replace(tmp, (staged or out) / "checksums.json")
+
+
+publication_lock = threading.RLock()
+
+
+@contextmanager
+def revision(out):
+    """Build in a sibling directory. Publish the checksums last and roll back a failed replacement."""
+    with tempfile.TemporaryDirectory(dir=out.parent) as directory:
+        stage = Path(directory)
+        yield stage
+        write_manifest_hashes(out, stage)
+        files = sorted(stage.iterdir(), key=lambda p: p.name == "checksums.json")
+        backup = stage / "backup"
+        backup.mkdir()
+        with publication_lock:
+            changed = []
+            try:
+                for source in files:
+                    target = out / source.name
+                    previous = backup / source.name
+                    if target.exists():
+                        os.replace(target, previous)
+                    changed.append((target, previous))
+                    os.replace(source, target)
+            except BaseException:
+                for target, previous in reversed(changed):
+                    if previous.exists():
+                        os.replace(previous, target)
+                    else:
+                        target.unlink(missing_ok=True)
+                raise
 
 
 def _outlined(frame, text, org, scale=0.5):
@@ -129,7 +168,7 @@ def _motion_table(out):
     return table
 
 
-def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion"), control=None, calibrations=None):
+def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion"), control=None, calibrations=None, *, target_dir=None):
     """Layers: boxes, ids, teams, jersey, camera, projection, pitch, motion. Written to a partial file and renamed on success.
 
     motion writes each player's speed (km/h) and distance observed so far (m) under the feet, as the original application does. The values
@@ -155,7 +194,8 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
     w, h = raw.width, raw.height
     motion = _motion_table(out) if "motion" in layers else {}
     last_distance = {}
-    partial = out / "annotated.partial.mp4"
+    target_dir = target_dir or out
+    partial = target_dir / "annotated.partial.mp4"
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{timeline.fps:.6f}",
            "-i", "-", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
            str(partial)]
@@ -170,7 +210,7 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
             for line in f:
                 ok, frame = cap.read()
                 if not ok:
-                    break
+                    raise RuntimeError("Video ended before every tracked frame could be rendered")
                 r = json.loads(line)
                 if control:
                     control.check()
@@ -217,9 +257,11 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
         proc.stdin.close()
         if proc.wait() != 0:
             raise RuntimeError("ffmpeg failed to encode the annotated video")
-        os.replace(partial, out / "annotated.mp4")
+        os.replace(partial, target_dir / "annotated.mp4")
     except BaseException:
         cap.release()
         proc.kill()
+        proc.wait()
+        proc.stdin.close()
         partial.unlink(missing_ok=True)
         raise
