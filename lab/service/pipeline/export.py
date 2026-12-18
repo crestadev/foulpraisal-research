@@ -168,12 +168,85 @@ def _motion_table(out):
     return table
 
 
+def _intersects(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _label_rect(box, size, bounds, occupied, players):
+    """Prefer the nearest clear space, then allow a box behind the label, never another label."""
+    left, top, right, bottom = bounds
+    w, h = size
+    if right - left < w or bottom - top < h:
+        return None
+    x1, y1, x2, y2 = box
+    cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
+    x = min(max(left, cx - w // 2), right - w)
+    y = min(max(top, cy - h // 2), bottom - h)
+    xs = {left, right - w, x, x1 - w - 4, x2 + 4}
+    ys = {top, bottom - h, y, y1 - h - 4, y2 + 4}
+    for a, b, c, d in occupied:
+        xs.update((a - w - 2, c + 2))
+        ys.update((b - h - 2, d + 2))
+    xs = [i for i in xs if left <= i <= right - w]
+    ys = [j for j in ys if top <= j <= bottom - h]
+    candidates = sorted(((i, j, i + w, j + h) for i in xs for j in ys),
+                        key=lambda r: ((r[0] - x) ** 2 + (r[1] - y) ** 2, r))
+    fallback = None
+    for rect in candidates:
+        if any(_intersects(rect, other) for other in occupied):
+            continue
+        if not any(_intersects(rect, player) for player in players):
+            return rect
+        if fallback is None:
+            fallback = rect
+    return fallback
+
+
+def _label_lines(label, movement):
+    if movement is None:
+        return [label] if label else []
+    speed, distance = movement
+    v = "N/A" if speed is None else f"{speed:.1f}"
+    d = "N/A" if distance is None else f"{distance:.1f}"
+    return [f"{label}  {d} m".strip(), f"{v} km/h"]
+
+
+def _draw_labels(frame, labels, players, captions):
+    h, w = frame.shape[:2]
+    scale = min(0.75, max(0.40, w / 1500))
+    line_height = int(30 * scale) + 4
+    top = 4
+    for caption in captions:
+        width = cv2.getTextSize(caption, cv2.FONT_HERSHEY_SIMPLEX, scale, 1)[0][0]
+        _outlined(frame, caption, (6, top + line_height - 5), scale * min(1, (w - 12) / max(1, width)))
+        top += line_height
+    bounds = (3, top + 2, w - 3, int(h * 0.78))
+    occupied, placed = [], []
+    for box, colour, lines in labels:
+        width = max(cv2.getTextSize(line, cv2.FONT_HERSHEY_SIMPLEX, scale, 1)[0][0] for line in lines)
+        rect = _label_rect(box, (width + 12, line_height * len(lines) + 3), bounds, occupied, players)
+        if rect is None:
+            continue  # No space even after allowing a label over a box.
+        occupied.append(rect)
+        placed.append((rect, colour, lines))
+        x, y = (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
+        end = (min(max(x, rect[0]), rect[2]), min(max(y, rect[1]), rect[3]))
+        cv2.line(frame, (x, y), end, colour, 1, cv2.LINE_AA)
+    # Draw backgrounds last so leaders, markings and boxes never cross the text.
+    for (x, y, right, bottom), colour, lines in placed:
+        cv2.rectangle(frame, (x, y), (right - 1, bottom - 1), (26, 22, 17), -1)
+        cv2.rectangle(frame, (x, y), (x + 2, bottom - 1), colour, -1)
+        for index, line in enumerate(lines, 1):
+            cv2.putText(frame, line, (x + 6, y + index * line_height - 4), cv2.FONT_HERSHEY_SIMPLEX,
+                        scale, (255, 255, 255), 1, cv2.LINE_AA)
+    return occupied
+
+
 def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", "ids", "teams", "jersey", "camera", "pitch", "motion"), control=None, calibrations=None, *, target_dir=None):
     """Layers: boxes, ids, teams, jersey, camera, projection, pitch, motion. Written to a partial file and renamed on success.
 
-    motion writes each player's speed (km/h) and distance observed so far (m) under the feet, as the original application does. The values
-    are the camera-compensated, calibrated measurements of the report; N/A where a player has none at that moment. Distance is held
-    between observations and stays N/A for a player the report could not measure.
+    Movement labels use the frame's measured speed and cumulative observed distance.
+    Missing values are N/A. No older observation is carried forward.
 
     pitch draws the calibrated pitch markings onto every frame where the camera position is known, so a wrong calibration or a
     drifting camera registration is visible as lines that leave the painted markings.
@@ -193,7 +266,6 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
             status = {(int(r["frame"]), r["track_id"]): r["projection_status"] for r in csv.DictReader(tf)}
     w, h = raw.width, raw.height
     motion = _motion_table(out) if "motion" in layers else {}
-    last_distance = {}
     target_dir = target_dir or out
     partial = target_dir / "annotated.partial.mp4"
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{timeline.fps:.6f}",
@@ -215,6 +287,7 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                 if control:
                     control.check()
                     control.report("annotate", r["frame"], timeline.n)
+                labels, players, captions = [], [], []
                 for t in r["tracks"]:
                     tid = t["track_id"]
                     info = teams.get(str(tid), {})
@@ -222,22 +295,17 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                     if "teams" not in layers:
                         colour = (230, 230, 230)
                     x1, y1, x2, y2 = (int(v) for v in t["xyxy"])
+                    players.append((x1, y1, x2, y2))
                     if "boxes" in layers:
                         cv2.rectangle(frame, (x1, y1), (x2, y2), colour, 2)
-                    label = " ".join(p for p in (str(tid) if "ids" in layers else "", advisory.get(tid, "") if "jersey" in layers else "") if p)
-                    if label:
-                        cv2.putText(frame, label, (x1, max(14, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
+                    label = " ".join(p for p in (f"#{tid}" if "ids" in layers else "", advisory.get(tid, "") if "jersey" in layers else "") if p)
                     if "projection" in layers:
                         trusted = status.get((r["frame"], str(tid))) == "trusted"
                         cv2.circle(frame, ((x1 + x2) // 2, y2), 5, (80, 200, 80) if trusted else (60, 60, 230), -1)
-                    if "motion" in layers and info.get("cls") in ("player", "goalkeeper"):
-                        speed, dist = motion.get((tid, r["frame"]), (None, None))
-                        if dist is not None:
-                            last_distance[tid] = dist
-                        held = last_distance.get(tid)
-                        x, y = (x1 + x2) // 2 - 34, min(h - 6, y2 + 16)
-                        _outlined(frame, "N/A" if speed is None else f"{speed:.1f} km/h", (x, y))
-                        _outlined(frame, "N/A" if held is None else f"{held:.1f} m", (x, min(h - 6, y + 16)))
+                    show_motion = "motion" in layers and info.get("cls") in ("player", "goalkeeper")
+                    lines = _label_lines(label, motion.get((tid, r["frame"]), (None, None)) if show_motion else None)
+                    if lines:
+                        labels.append((players[-1], colour, lines))
                 c = r["camera"]
                 if "pitch" in layers and calibrations and c["segment"] in calibrations:
                     to_frame = raw.camera.from_reference(r["frame"])
@@ -248,10 +316,10 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                     known = c["state"] in ("ok", "reference")
                     banner = (f"frame {r['frame']}  t={r['t']:.2f}s  shot {c['segment'] + 1}: {'calibrated' if c['segment'] in calibrated else 'not calibrated'}"
                               f"{'' if known else '  camera position unknown'}")
-                    cv2.putText(frame, banner, (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3, cv2.LINE_AA)
-                    cv2.putText(frame, banner, (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
+                    captions.append(banner)
                 if "jersey" in layers and advisory:
-                    _outlined(frame, "Shirt number   ~ suggestion   ? abstain   U unreadable", (10, h - 36), 0.45)
+                    captions.append("Shirt number   ~ suggestion   ? abstain   U unreadable")
+                _draw_labels(frame, labels, players, captions)
                 proc.stdin.write(frame.tobytes())
         cap.release()
         proc.stdin.close()
