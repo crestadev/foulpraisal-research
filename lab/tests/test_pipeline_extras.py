@@ -17,10 +17,15 @@ class FullTrackletAndCli(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             scene = Scene(d, frames=30, seed=7)
             out = Path(d) / "full"
-            execute(scene, out, None, jersey=True, config=run.PipelineConfig(annotate=False, jersey_full=True))
+            execute(scene, out, None, jersey=True, config=run.PipelineConfig(annotate=False, jersey_arms=(), jersey_full=True))
             j = strict_json(out / "raw" / "jersey.json")
             self.assertTrue(j["tracks"])
+            self.assertEqual(j["crops_scored"], sum(t["frames"] for t in j["tracks"].values()))
+            report = strict_json(out / "report.json")
+            self.assertEqual(report["jersey"]["advisory_budget"], "full")
+            self.assertTrue(all(p["jersey_advisory"]["frame_budget"] == "full" for p in report["players"].values()))
             for t in j["tracks"].values():
+                self.assertEqual(set(t["arms"]), {"full"})
                 full = t["arms"]["full"]
                 self.assertEqual(full["mode"], "offline_full")
                 self.assertEqual(full["frames_used"], t["frames"])

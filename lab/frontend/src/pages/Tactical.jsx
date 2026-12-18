@@ -32,7 +32,6 @@ export default function Tactical() {
     return () => clearInterval(timer);
   }, [playing, t0, t1]);
 
-  const labels = useMemo(() => Object.fromEntries(Object.entries(report?.players || {}).map(([id, p]) => [id, p.jersey_advisory?.status === "number" ? p.jersey_advisory.number : id])), [report]);
   const teamNo = Number(team);
   const filter = (id, tr) => (!teamNo || tr.team === teamNo) && !hidden.includes(id);
   const ids = all.filter(([, tr]) => !teamNo || tr.team === teamNo).map(([id]) => id);
@@ -66,7 +65,7 @@ export default function Tactical() {
           <Tabs value={team} onChange={(v) => { setTeam(v); setHidden([]); }} options={[["0", "Both teams"], ["1", "Team 1"], ["2", "Team 2"]]} />
           <Tabs value={trail} onChange={setTrail} options={TRAILS} />
         </div>
-        <TrajectoryMap trajectories={trajectories} pitch={report.pitch} filter={filter} tRange={[t0, t1]} atTime={now} trail={trail === "all" ? null : Number(trail)} labels={labels} />
+        <TrajectoryMap trajectories={trajectories} pitch={report.pitch} filter={filter} tRange={[t0, t1]} atTime={now} trail={trail === "all" ? null : Number(trail)} />
         <div className="mt-3 flex items-center gap-3">
           <button className="btn btn-sm" onClick={() => { if (!playing && now >= t1) setAt(t0); setPlaying(!playing); }} aria-label={playing ? "Pause" : "Play"}>{playing ? <Pause size={14} /> : <Play size={14} />}</button>
           <input type="range" className="min-w-0 flex-1" min={t0} max={t1} step={0.1} value={now} onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)); }} aria-label="Time" />
@@ -78,16 +77,18 @@ export default function Tactical() {
           <div className="flex flex-wrap gap-1.5">
             {ids.map((id) => {
               const on = !hidden.includes(id);
+              const suggestion = report.players?.[id]?.jersey_advisory;
               return (
                 <button key={id} aria-pressed={on} className={`chip border ${on ? "border-slate-400 bg-white dark:bg-slate-700" : "border-slate-200 text-slate-400 dark:border-slate-700"}`}
                   onClick={() => setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]))} title={`Track ${id}`}>
-                  <span className="h-2 w-2 rounded-full" style={{ background: TEAM[trajectories.players[id].team]?.color }} />{labels[id]}
+                  <span className="h-2 w-2 rounded-full" style={{ background: TEAM[trajectories.players[id].team]?.color }} />Track {id}
+                  {suggestion?.status === "number" && <span>· shirt ~{suggestion.number}</span>}
                 </button>
               );
             })}
             {hidden.length > 0 && <button className="chip border border-blue-300 text-blue-700 dark:border-blue-700 dark:text-blue-300" onClick={() => setHidden([])}>Show all</button>}
           </div>
-          <p className="hint mt-2">A plain number is the lab's track number. A shirt number is shown when the reader was confident.</p>
+          <p className="hint mt-2">The map always shows track IDs. Shirt numbers marked ~ are suggestions.</p>
         </Advanced>
       </Card>
 

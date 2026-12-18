@@ -290,6 +290,12 @@ class Api(unittest.TestCase):
             self.assertGreater(m["model_seconds"], 0)
             self.assertIsNotNone(m["published_evidence"])
         self.assertEqual(len(r["pairwise_agreement"]), 3)
+        self.assertEqual(set(r["comparisons"]), {"1", "5"})
+        for m in r["models"]:
+            unique = sum(len(set().union(*(a.get("frame_positions", []) for a in t["arms"].values()))) for t in m["tracks"].values())
+            self.assertGreater(unique, 0)
+            self.assertEqual(m["crops_scored"], unique)
+        self.assertEqual(r["comparisons"]["5"]["compared_tracks"], 8)
         self.assertEqual(r["data_source"]["detector"]["kind"], "scripted_synthetic")
         self.assertIsInstance(r["disagreements"], list)
 

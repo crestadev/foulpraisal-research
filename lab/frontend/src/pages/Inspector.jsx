@@ -4,6 +4,7 @@ import { api } from "../lib/api.js";
 import { useLab } from "../context/LabContext.jsx";
 import { Card, Chip, ErrorBox, NeedAnalysis, PageHeader, ProvenanceBanner, Spinner, Notice } from "../components/ui.jsx";
 import { MISSING, TEAM, fmt, reasonLabel } from "../lib/format.js";
+import { budgetLabel, preferredBudget } from "../lib/jersey.js";
 
 const PAGE = 25;
 
@@ -60,10 +61,11 @@ function FrameDetail({ record }) {
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead><tr className="border-b border-slate-200 dark:border-slate-700">
-              {["Track", "Class", "Team", "Det. conf", "IoU", "Appearance cos.", "Pitch (m)", "Projection", "Jersey (5 frames, advisory)"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+              {["Track", "Class", "Team", "Det. conf", "IoU", "Appearance cos.", "Pitch (m)", "Projection", "Jersey suggestion"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {record.tracks.map((t) => {
-                const j = t.jersey?.["5"] || t.jersey?.["1"] || t.jersey?.["25"];
+                const budget = preferredBudget(t.jersey);
+                const j = t.jersey?.[budget];
                 return (
                   <tr key={t.track_id}>
                     <td className="td font-medium">#{t.track_id}</td><td className="td">{t.track_class}</td>
@@ -73,7 +75,7 @@ function FrameDetail({ record }) {
                     <td className="td">{t.projection ? (t.projection.status === "trusted" ? <Chip tone="green">trusted</Chip> : <Chip tone="amber">{reasonLabel(t.projection.status)}</Chip>) : MISSING}</td>
                     <td className="td">{j ? (
                       <span title={(j.top_k || []).map((k) => `${k.number}: ${k.probability.toFixed(3)}`).join("\n")}>
-                        <Chip tone={j.status === "number" ? "blue" : "slate"}>{j.status}</Chip> {j.candidate_number != null && <span className="text-slate-500">cand. {j.candidate_number} · {fmt(j.confidence, 2)}</span>}
+                        {budgetLabel(budget)} · <Chip tone={j.status === "number" ? "blue" : "slate"}>{j.status}</Chip> {j.candidate_number != null && <span className="text-slate-500">cand. {j.candidate_number} · {fmt(j.confidence, 2)}</span>}
                       </span>) : MISSING}</td>
                   </tr>
                 );

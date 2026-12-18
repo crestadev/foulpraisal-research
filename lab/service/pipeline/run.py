@@ -20,6 +20,7 @@ import cv2
 import numpy as np
 
 from ..jersey import inference as jr
+from ..jersey.comparison import primary_budget
 from . import calibration as cal
 from . import export
 from . import movement as mv
@@ -276,19 +277,23 @@ def read_jerseys(video, raw, reader, config, timer, control=None):
             needed[t["frames"][p]].append((tid, p))
         if config.jersey_full:
             sums[tid] = np.zeros(reader.model.numbers)
-    pending, missing = [], Counter()
+    pending, scored, full_positions = [], 0, defaultdict(list)
 
     def flush():
+        nonlocal scored
         if not pending:
             return
         with timer("jersey"):
             logits = reader.model.number_logits([c for _, _, c in pending], config.jersey_batch, bgr=True)
+        scored += len(pending)
         for (tid, p, _), row in zip(pending, logits):
             if p in keep_positions[tid]:
                 rows[tid][p] = row
             if config.jersey_full:
                 e = np.exp(row.astype(np.float64) - row.max())
-                sums[tid] += e / e.sum(); counts[tid] += 1
+                sums[tid] += e / e.sum()
+                counts[tid] += 1
+                full_positions[tid].append(p)
         pending.clear()
 
     cap = cv2.VideoCapture(str(video))
@@ -303,7 +308,6 @@ def read_jerseys(video, raw, reader, config, timer, control=None):
             x1, y1, x2, y2 = (int(round(v)) for v in people[tid]["boxes"][4 * p:4 * p + 4])
             crop = frame[max(0, y1):min(frame.shape[0], y2), max(0, x1):min(frame.shape[1], x2)]
             if crop.shape[0] < 2 or crop.shape[1] < 2:
-                missing[tid] += 1
                 continue
             pending.append((tid, p, crop.copy()))
         if len(pending) >= config.jersey_batch:
@@ -324,13 +328,16 @@ def read_jerseys(video, raw, reader, config, timer, control=None):
             d["crops_missing"] = len(pos) - len(have)
             per_arm[str(arm)] = {k: v for k, v in d.items() if k not in ("model", "notice", "published_evidence")}
         if config.jersey_full and counts[tid]:
-            res = reader.result_from_logits(None, list(range(counts[tid])), len(t["frames"]), "full", "offline_full", probabilities=sums[tid] / counts[tid])
+            res = reader.result_from_logits(None, full_positions[tid], len(t["frames"]), "full", "offline_full", probabilities=sums[tid] / counts[tid])
             d = res.to_dict()
+            d["crops_missing"] = len(t["frames"]) - counts[tid]
             per_arm["full"] = {k: v for k, v in d.items() if k not in ("model", "notice", "published_evidence")}
+        elif config.jersey_full:
+            per_arm["full"] = dict(status="unavailable", reason="no_valid_crop")
         out[str(tid)] = dict(frames=len(t["frames"]), class_=t["cls"], arms=per_arm)
     return dict(model=reader.model.description(), mode="offline_registered", notice=jr.GENERALIZATION_NOTICE,
                 published_evidence=jr.published_evidence(reader.model.spec), thresholds=dict(low=reader.low, high=reader.high),
-                advisory=True, overwrites_track_id=False, tracks=out)
+                advisory=True, overwrites_track_id=False, crops_scored=scored, tracks=out)
 
 
 # ---------------------------------------------------------------- analytics
@@ -411,13 +418,13 @@ def analyse_raw(raw, timeline, payloads, config, jersey=None):
                               ball_frames_detected=len(raw.ball_frames),
                               team_tracks={str(k): sum(1 for t in tracks.values() if int(t["team"] or 0) == k) for k in (1, 2, 0)})
     if jersey:
-        arm = "5"
+        arm = primary_budget({a for track in jersey["tracks"].values() for a in track["arms"]})
         for pid, row in report["players"].items():
             j = jersey["tracks"].get(pid)
             r = (j or {}).get("arms", {}).get(arm)
             row["jersey_advisory"] = None if not r else {k: r.get(k) for k in ("status", "number", "candidate_number", "confidence", "frame_budget", "mode")}
         report["jersey"] = dict(model=jersey["model"], mode=jersey["mode"], thresholds=jersey["thresholds"], notice=jersey["notice"],
-                                advisory=True, overwrites_track_id=False, tracks=len(jersey["tracks"]))
+                                advisory=True, advisory_budget=arm, overwrites_track_id=False, tracks=len(jersey["tracks"]))
     else:
         report["jersey"] = dict(status="not_run")
     return report, samples

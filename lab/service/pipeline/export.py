@@ -203,8 +203,8 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
     cap = cv2.VideoCapture(str(video))
     advisory = {}
     for tid, t in ((jersey or {}).get("tracks") or {}).items():
-        r = t["arms"].get("5") or {}
-        advisory[int(tid)] = f"~{r['number']}" if r.get("status") == "number" else ("?" if r.get("status") else "")
+        r = report["players"].get(str(tid), {}).get("jersey_advisory") or {}
+        advisory[int(tid)] = f"~{r['number']}" if r.get("status") == "number" else {"unreadable": "U", "abstain": "?"}.get(r.get("status"), "")
     try:
         with (out / "raw" / "frames.jsonl").open(encoding="utf-8") as f:
             for line in f:
@@ -251,7 +251,7 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                     cv2.putText(frame, banner, (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 3, cv2.LINE_AA)
                     cv2.putText(frame, banner, (10, h - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
                 if "jersey" in layers and advisory:
-                    cv2.putText(frame, "jersey numbers: advisory (~ = predicted, ? = abstain or unreadable)", (10, h - 36), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+                    _outlined(frame, "Shirt number   ~ suggestion   ? abstain   U unreadable", (10, h - 36), 0.45)
                 proc.stdin.write(frame.tobytes())
         cap.release()
         proc.stdin.close()

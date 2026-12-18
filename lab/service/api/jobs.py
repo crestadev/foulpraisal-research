@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from ..jersey import inference as jr
+from ..jersey.comparison import compare_budget, primary_budget
 from ..pipeline import export, run, stages
 from ..pipeline import movement as mv
 from .store import calibration_hash, now, new_id, read_json, write_json
@@ -41,7 +42,7 @@ def pipeline_config(cfg):
     return run.PipelineConfig(
         player_conf=cfg.get("player_conf", 0.40), referee_conf=cfg.get("referee_conf", 0.40), ball_conf=cfg.get("ball_conf", 0.12),
         tracker_w_iou=cfg.get("tracker_w_iou", 0.5), tracker_w_app=cfg.get("tracker_w_app", 0.5), tracker_app_thresh=cfg.get("tracker_app_thresh", 0.5),
-        jersey_arms=tuple(jersey.get("arms") or (1, 5, 25)), jersey_full=bool(jersey.get("full")), annotate=bool(cfg.get("annotate", True)),
+        jersey_arms=tuple(jersey.get("arms", (1, 5, 25))), jersey_full=bool(jersey.get("full")), annotate=bool(cfg.get("annotate", True)),
         layers=tuple(cfg.get("layers", DEFAULT_LAYERS)))
 
 
@@ -280,7 +281,7 @@ def run_experiment(mgr, job, control):
     raw, _, _, _ = _context(out)
     video = store.video_path(parent["video_id"])
     cfg = job["config"]
-    config = run.PipelineConfig(jersey_arms=tuple(cfg.get("arms") or (1, 5, 25)), jersey_full=bool(cfg.get("full")), annotate=False)
+    config = run.PipelineConfig(jersey_arms=tuple(cfg.get("arms", (1, 5, 25))), jersey_full=bool(cfg.get("full")), annotate=False)
     results, total = [], len(cfg["models"])
     for k, choice in enumerate(cfg["models"]):
         control.check()
@@ -290,29 +291,16 @@ def run_experiment(mgr, job, control):
         sub = run.Control(lambda s, d, t, k=k: control.report("jersey", k * 1000 + int(1000 * d / max(t, 1)), total * 1000))
         sub.cancel_event = control.cancel_event
         jersey = run.read_jerseys(video, raw, reader, config, timer, sub)
-        crops = sum(r.get("frames_used", 0) for t in jersey["tracks"].values() for a, r in t["arms"].items() if a != "full" and r.get("frames_used"))
+        crops = jersey["crops_scored"]
         seconds = time.perf_counter() - started
         results.append(dict(label=reader.model.spec.label, model=jersey["model"], published_evidence=jersey["published_evidence"], seconds=round(seconds, 3),
-                            model_seconds=round(timer.seconds["jersey"], 3), crops_scored_arms_total=crops,
+                            model_seconds=round(timer.seconds["jersey"], 3), crops_scored=crops,
                             ms_per_scored_crop=round(1000 * timer.seconds["jersey"] / crops, 3) if crops else None, tracks=jersey["tracks"]))
-    primary = "5" if "5" in {a for r in results for t in r["tracks"].values() for a in t["arms"]} else None
-    disagreements, agree = [], {}
-    if primary:
-        ids = sorted(set.intersection(*[set(r["tracks"]) for r in results]), key=int) if results else []
-        for tid in ids:
-            by = {r["label"]: {k: r["tracks"][tid]["arms"][primary].get(k) for k in ("status", "number", "candidate_number", "confidence")} for r in results
-                  if primary in r["tracks"][tid]["arms"]}
-            cands = {v["candidate_number"] for v in by.values()}
-            statuses = {v["status"] for v in by.values()}
-            if len(cands) > 1 or len(statuses) > 1:
-                disagreements.append(dict(track_id=int(tid), by_model=by, candidate_differs=len(cands) > 1, status_differs=len(statuses) > 1))
-        for i, a in enumerate(results):
-            for b in results[i + 1:]:
-                common = [t for t in ids if primary in a["tracks"][t]["arms"] and primary in b["tracks"][t]["arms"]]
-                same = sum(a["tracks"][t]["arms"][primary].get("candidate_number") == b["tracks"][t]["arms"][primary].get("candidate_number") for t in common)
-                agree[f"{a['label']} vs {b['label']}"] = dict(tracks=len(common), same_candidate=same)
+    budgets = [str(a) for a in config.jersey_arms] + (["full"] if config.jersey_full else [])
+    comparisons = {a: compare_budget(results, a) for a in budgets}
+    primary = primary_budget(budgets)
     write_json(store.jobs / job["id"] / "experiment.json", dict(
         parent_job=parent["id"], frame_budget_for_comparison=primary, arms=list(config.jersey_arms), full=config.jersey_full, models=results,
-        disagreements=disagreements, pairwise_agreement=agree, accuracy=None,
+        comparisons=comparisons, **comparisons[primary], accuracy=None,
         accuracy_note="No ground-truth jersey labels exist for this video, so no accuracy is computed. Agreement between models is not accuracy.",
         data_source=read_json(out / "manifest.json")["stages"]))

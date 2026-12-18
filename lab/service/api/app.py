@@ -14,7 +14,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..jersey import inference as jr
 from ..pipeline import calibration as cal
@@ -54,18 +54,27 @@ class Ok(JSONResponse):
         super().__init__(safe(content), **kw)
 
 
-class JerseyChoice(BaseModel):
-    recipe: str
-    fold: Optional[str] = None
+class FrameBudgets(BaseModel):
     arms: list[int] = Field(default_factory=lambda: list(ARMS))
     full: bool = False
 
     @field_validator("arms")
     @classmethod
     def registered_arms(cls, v):
-        if not v or any(a not in ARMS for a in v):
+        if any(a not in ARMS for a in v):
             raise ValueError(f"frame budgets must be chosen from {ARMS}")
         return sorted(set(v))
+
+    @model_validator(mode="after")
+    def require_budget(self):
+        if not self.arms and not self.full:
+            raise ValueError("Choose a frame budget or the full tracklet")
+        return self
+
+
+class JerseyChoice(FrameBudgets):
+    recipe: str
+    fold: Optional[str] = None
 
 
 class AnalysisRequest(BaseModel):
@@ -101,16 +110,14 @@ class CalibrationPayload(BaseModel):
     view_frame: Optional[int] = Field(None, ge=0)       # the frame of the shot to draw the points and the projected pitch markings on
 
 
-class ExperimentRequest(BaseModel):
+class ExperimentRequest(FrameBudgets):
     models: list[JerseyChoice]
-    arms: list[int] = Field(default_factory=lambda: list(ARMS))
-    full: bool = False
 
     @field_validator("models")
     @classmethod
     def at_least_two(cls, v):
-        if len(v) < 1:
-            raise ValueError("choose at least one model")
+        if len(v) < 2:
+            raise ValueError("Choose at least two models to compare")
         return v
 
 
@@ -634,6 +641,7 @@ def create_app(settings=None):
     @locked(edit_lock)
     def experiment(job_id: str, req: ExperimentRequest):
         job = analysis_or_409(job_id)
+        labels = set()
         for m in req.models:
             try:
                 spec = jr.select_model(m.recipe, m.fold)
@@ -641,8 +649,9 @@ def create_app(settings=None):
                 raise HTTPException(422, str(e))
             if not spec.path.is_file():
                 raise HTTPException(422, f"The checkpoint for {spec.label} is not available on this machine")
-        if any(a not in ARMS for a in req.arms):
-            raise HTTPException(422, f"frame budgets must be chosen from {ARMS}")
+            if spec.label in labels:
+                raise HTTPException(422, "Choose distinct models or folds")
+            labels.add(spec.label)
         return Ok(mgr.submit("experiment", job["video_id"], dict(models=[m.model_dump() for m in req.models], arms=req.arms, full=req.full), parent_job=job_id), status_code=202)
 
     @app.get("/api/experiments/{experiment_id}")

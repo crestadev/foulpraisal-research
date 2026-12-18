@@ -5,6 +5,7 @@ import { api } from "../lib/api.js";
 import { useLab } from "../context/LabContext.jsx";
 import { Card, Chip, Empty, ErrorBox, JobChip, NeedAnalysis, Notice, PageHeader, ProgressBar, ProvenanceBanner } from "../components/ui.jsx";
 import { MISSING, fmt, shortHash } from "../lib/format.js";
+import { budgetLabel, comparisonSummary } from "../lib/jersey.js";
 
 const RECIPES = [["historical", "Historical EfficientNet-B0"], ["whole_number", "Whole-number classifier"], ["digit_head", "Digit-compositional classifier"], ["colour_augmented_digit_head", "Colour-augmented digit classifier"]];
 const GROUPS = { kit_and_number_in_fit_together: "Kit and number seen together", kit_present_number_in_fit: "Kit seen, number seen elsewhere", kit_absent_number_in_fit: "Kit unseen, number seen", kit_absent_number_absent: "Kit and number unseen" };
@@ -36,10 +37,12 @@ function Benchmark({ rows, choices }) {
 }
 
 function Results({ result }) {
-  const primary = result.frame_budget_for_comparison;
+  const budgets = [...result.arms.map(String), ...(result.full ? ["full"] : [])];
+  const [primary, select] = useState(result.frame_budget_for_comparison || budgets[0]);
+  const { pairs, disagreements, message } = comparisonSummary(result, primary);
   const labels = result.models.map((m) => m.label);
   const tracks = useMemo(() => [...new Set(result.models.flatMap((m) => Object.keys(m.tracks)))].sort((a, b) => a - b), [result]);
-  const disagree = new Set(result.disagreements.map((d) => String(d.track_id)));
+  const disagree = new Set(disagreements.map((d) => String(d.track_id)));
   return (
     <div className="space-y-4">
       <Notice tone="info"><b>Demonstration observation, not accuracy.</b> {result.accuracy_note} Source: {result.data_source?.detector?.kind === "scripted_synthetic" ? "scripted synthetic detections (not a model)" : "model detections"}.</Notice>
@@ -48,10 +51,14 @@ function Results({ result }) {
           <thead><tr className="border-b border-slate-200 dark:border-slate-700">{["Model", "Checkpoint (sha256)", "Fitting exposure", "Frame budgets", "Inference time", "ms per scored crop"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100 align-top dark:divide-slate-800">{result.models.map((m) => (
             <tr key={m.label}><td className="td font-medium">{m.label}</td><td className="td font-mono">{shortHash(m.model.checkpoint_sha256)}</td><td className="td max-w-xs">{m.model.fitting_exposure}</td>
-              <td className="td">{result.arms.join(", ")}{result.full ? ", full" : ""}</td><td className="td">{fmt(m.model_seconds, 2)} s model · {fmt(m.seconds, 2)} s total</td><td className="td">{fmt(m.ms_per_scored_crop, 2)}</td></tr>))}</tbody>
+              <td className="td">{budgets.join(", ")}</td><td className="td">{fmt(m.model_seconds, 2)} s model · {fmt(m.seconds, 2)} s total</td><td className="td">{m.crops_scored != null ? <>{fmt(m.ms_per_scored_crop, 2)} · {m.crops_scored} crops</> : MISSING}</td></tr>))}</tbody>
         </table></div>
       </Card>
-      <Card title={`Per-track predictions (${primary ? `${primary}-frame budget` : "no common budget"})`} subtitle="Rows in amber disagree across models. Agreement between models says nothing about correctness.">
+      <Card title="Per-track predictions" subtitle="Amber rows mark disagreements. Only tracks with a candidate from at least two readers can be compared.">
+        <div className="mb-3 flex flex-wrap gap-2">{budgets.map((a) => (
+          <button key={a} className={`btn btn-sm ${a === primary ? "btn-on" : ""}`} aria-pressed={a === primary} onClick={() => select(a)}>{budgetLabel(a)}</button>
+        ))}</div>
+        <p className="mb-3 text-sm font-medium">{message}</p>
         <div className="overflow-x-auto"><table className="w-full text-xs">
           <thead><tr className="border-b border-slate-200 dark:border-slate-700"><th className="th">Track</th>{labels.map((l) => <th key={l} className="th">{l}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{tracks.map((t) => (
@@ -65,12 +72,12 @@ function Results({ result }) {
         </table></div>
       </Card>
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title={`Disagreements (${result.disagreements.length})`}>
-          {result.disagreements.length === 0 ? <p className="text-sm text-slate-500">All models gave the same candidate and status on every common track.</p> : (
-            <ul className="space-y-1 text-xs">{result.disagreements.map((d) => <li key={d.track_id}>#{d.track_id}: {d.candidate_differs ? "candidates differ" : ""}{d.candidate_differs && d.status_differs ? "; " : ""}{d.status_differs ? "statuses differ" : ""}</li>)}</ul>)}
+        <Card title={`Disagreements · ${budgetLabel(primary)}`}>
+          {disagreements.length === 0 ? <p className="text-sm text-slate-500">{message}</p> : (
+            <ul className="space-y-1 text-xs">{disagreements.map((d) => <li key={d.track_id}>Track {d.track_id} · {[d.candidate_differs && "candidates differ", d.status_differs && "decisions differ"].filter(Boolean).join(", ")}</li>)}</ul>)}
         </Card>
         <Card title="Pairwise agreement (descriptive)">
-          <ul className="space-y-1 text-xs">{Object.entries(result.pairwise_agreement).map(([k, v]) => <li key={k}>{k}: {v.same_candidate} of {v.tracks} tracks share the same candidate</li>)}</ul>
+          <ul className="space-y-2 break-words text-xs">{pairs.map(([k, v]) => <li key={k}><b>{k}</b><br />{v.tracks ? <>{v.same_candidate}/{v.tracks} same candidate{v.same_status != null && ` · ${v.same_status}/${v.tracks} same decision`}</> : "No comparison available"}</li>)}</ul>
         </Card>
       </div>
     </div>
@@ -90,8 +97,16 @@ export default function Experiments({ embedded }) {
   const [bench, setBench] = useState(null);
   useEffect(() => { api.researchBenchmarks().then(setBench).catch(() => {}); }, []);
   const experiments = jobs.filter((j) => j.type === "experiment" && j.parent_job === activeJobId);
-  const exp = jobs.find((j) => j.id === expId) || experiments[0];
-  useEffect(() => { if (exp?.status === "succeeded") api.experimentResult(exp.id).then((r) => setResult(r.result)).catch(setError); else setResult(null); }, [exp?.id, exp?.status]);
+  const exp = experiments.find((j) => j.id === expId) || experiments[0];
+  useEffect(() => {
+    let current = true;
+    setResult(null);
+    if (exp?.status === "succeeded") {
+      api.experimentResult(exp.id).then((r) => { if (current) setResult({ ...r.result, id: exp.id }); })
+        .catch((e) => { if (current) setError(e); });
+    }
+    return () => { current = false; };
+  }, [exp?.id, exp?.status]);
 
   if (!activeJobId || active?.status !== "succeeded") return (<>{!embedded && <PageHeader title="Experiment laboratory" />}<NeedAnalysis /></>);
   const choices = RECIPES.filter(([r]) => chosen[r]).map(([r]) => ({ recipe: r, fold: r === "historical" ? null : folds[r] }));
@@ -128,14 +143,15 @@ export default function Experiments({ embedded }) {
             <label className="flex items-center gap-1"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />Full tracklet</label>
           </div>
           <div className="mt-4 flex items-center gap-3">
-            <button className="btn btn-primary" disabled={!choices.length || !arms.length || running || choices.some((c) => !available(c))} onClick={run}>{running ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}Run comparison</button>
+            <button className="btn btn-primary" disabled={choices.length < 2 || (!arms.length && !full) || running || choices.some((c) => !available(c))} onClick={run}>{running ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}Run comparison</button>
+            {choices.length < 2 && <span className="hint">Choose at least two readers.</span>}
             {exp && <span className="flex items-center gap-2 text-xs"><JobChip status={exp.status} />{running && <span className="w-32"><ProgressBar fraction={exp.progress?.fraction} /></span>}{exp.error && <span className="text-red-600">{exp.error}</span>}</span>}
           </div>
         </Card>
         {bench && <Benchmark rows={bench.rows} choices={choices.filter((c) => c.fold)} />}
       </div>
       <div className="mt-4">
-        {result ? <Results result={result} /> : <Empty title="No comparison yet">Choose models and run a comparison. Results describe this video only.</Empty>}
+        {result && result.id === exp?.id && result.parent_job === activeJobId ? <Results key={result.id} result={result} /> : <Empty title="No comparison yet">Choose models and run a comparison. Results describe this video only.</Empty>}
       </div>
     </>
   );
