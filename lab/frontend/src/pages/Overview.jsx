@@ -69,21 +69,34 @@ function UploadZone({ onDone, compact }) {
   );
 }
 
-function ModelSummary({ settings, synthetic }) {
+function ModelSummary({ settings, synthetic, stages }) {
   const { health, models } = useLab();
   const gpu = health?.gpu;
+  if (stages) {
+    const details = [["Detector", stages.detector], ["Appearance", stages.appearance], ["Shirt numbers", stages.jersey]];
+    return <dl className="space-y-2 text-sm">
+      {details.map(([label, stage]) => <div key={label}>
+        <dt className="text-xs text-slate-500">{label}</dt>
+        <dd className="break-words">{stage?.name ?? stage?.recipe?.replaceAll("_", " ") ?? "Off"}
+          {stage?.fold && ` · fold ${stage.fold}`}{stage?.device && ` · ${stage.device}`}
+          {stage?.hash_verified_against && <span className="text-xs text-green-700 dark:text-green-400"> · verified weights</span>}
+        </dd>
+      </div>)}
+      <div><dt className="text-xs text-slate-500">Tracking</dt><dd>{stages.tracker}</dd></div>
+    </dl>;
+  }
   const rows = [
     ["Finds players and the ball", settings.detector === "scripted_synthetic" ? "Scripted positions of the demo clip (no model)" : "YOLO26, original Foulpraisal weights", settings.detector === "scripted_synthetic" || models?.stages?.detector],
     ["Follows each player", "ByteTrack with OSNet appearance matching", models?.stages?.appearance],
     ["Reads shirt numbers", settings.jersey ? `${RECIPES.find(([r]) => r === settings.recipe)?.[1]}${settings.fold ? `, held-out match ${settings.fold}` : ""}` : "Off", true],
-    ["Runs on", !gpu ? "Checking…" : gpu.available ? `${gpu.name} (GPU)` : "CPU only. Expect a slow analysis.", gpu ? gpu.available : true],
+    ["Hardware available", !gpu ? "Checking…" : gpu.available ? `${gpu.name} and CPU` : "CPU only", true],
   ];
   return (
     <dl className="space-y-1.5 text-sm">
       {rows.map(([k, v, ok]) => (
-        <div key={k} className="flex gap-2">
-          <dt className="w-44 shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
-          <dd className={ok === false ? "text-amber-700 dark:text-amber-300" : ""}>{v}{ok === false && k !== "Runs on" ? " (weights not found)" : ""}</dd>
+        <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 break-words">
+          <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
+          <dd className={ok === false ? "text-amber-700 dark:text-amber-300" : ""}>{v}{ok === false ? " (weights not found)" : ""}</dd>
         </div>
       ))}
       {synthetic && settings.detector !== "scripted_synthetic" && <p className="hint">This is the generated demo clip. The detector was not trained on it.</p>}
@@ -102,6 +115,7 @@ function Num({ label, hint, value, onChange, min, max }) {
 }
 
 function AdvancedSettings({ settings, set, video }) {
+  const floor = useLab().config?.detector_floor ?? 0.10;
   const { models, config } = useLab();
   const available = (r, f) => models?.jersey?.find((m) => m.recipe === r && (m.fold || null) === (f || null))?.available;
   const spec = models?.jersey?.find((m) => m.recipe === settings.recipe && (m.fold || null) === (settings.fold || null));
@@ -112,9 +126,9 @@ function AdvancedSettings({ settings, set, video }) {
         <div>
           <h3 className="mb-2">Detection sensitivity</h3>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Num label="Players" min={0.01} max={0.99} value={settings.player_conf} onChange={(v) => set("player_conf", v)} hint="Lower finds more players and more false ones." />
-            <Num label="Referees" min={0.01} max={0.99} value={settings.referee_conf} onChange={(v) => set("referee_conf", v)} hint="Same, for referees." />
-            <Num label="Ball" min={0.01} max={0.99} value={settings.ball_conf} onChange={(v) => set("ball_conf", v)} hint="Kept low because the ball is small." />
+            <Num label="Players" min={floor} max={0.99} value={settings.player_conf} onChange={(v) => set("player_conf", v)} hint="Lower finds more players and more false ones." />
+            <Num label="Referees" min={floor} max={0.99} value={settings.referee_conf} onChange={(v) => set("referee_conf", v)} hint="Same, for referees." />
+            <Num label="Ball" min={floor} max={0.99} value={settings.ball_conf} onChange={(v) => set("ball_conf", v)} hint="Kept low because the ball is small." />
           </div>
         </div>
         <div>
@@ -278,6 +292,8 @@ export default function Overview() {
   const ready = !models || (!!models.stages?.appearance && (settings.detector === "scripted_synthetic" || !!models.stages?.detector));
   const needsFold = settings.jersey && settings.recipe !== "historical" && !settings.fold;
   const noFrames = settings.jersey && !settings.arms.length && !settings.full;
+  const floor = lab.config?.detector_floor ?? 0.10;
+  const invalidConfidence = [settings.player_conf, settings.referee_conf, settings.ball_conf].some((v) => v < floor || v > 0.99);
 
   useEffect(() => { if (videos.length && !videos.some((v) => v.id === activeVideoId)) selectVideo(videos[0].id); }, [videos, activeVideoId, selectVideo]);
   useEffect(() => { setSettings((s) => ({ ...s, detector: synthetic ? "scripted_synthetic" : "yolo26" })); setAgain(false); setTracked(null); }, [activeVideoId, synthetic]);
@@ -378,7 +394,8 @@ export default function Overview() {
                   {["failed", "cancelled"].includes(shown?.status) && !again && (
                     <Notice>{shown.status === "failed" ? <><b>The last analysis failed.</b> {shown.error}</> : "The last analysis was stopped."}</Notice>
                   )}
-                  <button className="btn btn-primary btn-lg w-full" disabled={!ready || needsFold || noFrames || lab.offline} onClick={run}><Play size={18} />Analyse video</button>
+                  <button className="btn btn-primary btn-lg w-full" disabled={!ready || needsFold || noFrames || invalidConfidence || lab.offline} onClick={run}><Play size={18} />Analyse video</button>
+                  {invalidConfidence && <p className="hint text-amber-700 dark:text-amber-300">Set detection thresholds between {floor.toFixed(2)} and 0.99.</p>}
                   {needsFold && <p className="hint text-amber-700 dark:text-amber-300">Open Advanced settings and choose the held-out match for this research model.</p>}
                   {noFrames && <p className="hint text-amber-700 dark:text-amber-300">Choose at least one frame count for the shirt-number reader.</p>}
                   {["failed", "cancelled"].includes(shown?.status) && <button className="btn w-full" onClick={() => retry(shown.id)}><RefreshCw size={14} />Retry with the same settings</button>}
@@ -397,7 +414,7 @@ export default function Overview() {
                       {flow.next.to && <Link to={flow.next.to} className="btn btn-primary mt-3">{flow.next.action}<ArrowRight size={15} /></Link>}
                       {flow.calibrated && flow.measured && <Link to="/tactical" className="btn ml-2 mt-3">Tactical view</Link>}
                     </div>
-                    <ModelSummary settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
+                    <ModelSummary stages={results ? manifest?.stages : null} settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
                     <button className="btn w-full" onClick={() => setAgain(true)}><RefreshCw size={14} />Analyse again with other settings</button>
                   </div>
                 )}

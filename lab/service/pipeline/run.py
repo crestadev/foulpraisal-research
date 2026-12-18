@@ -116,6 +116,9 @@ class Timer:
 # ---------------------------------------------------------------- pass 1
 def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer, control=None):
     control = control or Control()
+    floor = detector.provenance.get("confidence_floor", 0.0)
+    if min(config.player_conf, config.referee_conf, config.ball_conf) < floor:
+        raise ValueError(f"Detection thresholds must be at least {floor:.2f} for this detector")
     cap = cv2.VideoCapture(str(video))
     associator = st.ByteTrackAssociator(timeline.fps, config.tracker_w_iou, config.tracker_w_app, config.tracker_app_thresh)
     camera = CameraTracker(config.camera)

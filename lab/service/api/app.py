@@ -20,6 +20,7 @@ from ..jersey import inference as jr
 from ..pipeline import calibration as cal
 from ..pipeline import camera as cam
 from ..pipeline import export, run
+from ..pipeline.stages import DETECTOR_FLOOR
 from . import raw as rawmod
 from . import research
 from .jobs import JobManager, pipeline_config, report_metadata
@@ -80,9 +81,9 @@ class JerseyChoice(FrameBudgets):
 class AnalysisRequest(BaseModel):
     video_id: str
     detector: Literal["yolo26", "scripted_synthetic"] = "yolo26"
-    player_conf: float = Field(0.40, ge=0.01, le=0.99)
-    referee_conf: float = Field(0.40, ge=0.01, le=0.99)
-    ball_conf: float = Field(0.12, ge=0.01, le=0.99)
+    player_conf: float = Field(0.40, ge=DETECTOR_FLOOR, le=0.99)
+    referee_conf: float = Field(0.40, ge=DETECTOR_FLOOR, le=0.99)
+    ball_conf: float = Field(0.12, ge=DETECTOR_FLOOR, le=0.99)
     tracker_w_iou: float = Field(0.50, ge=0, le=1)
     tracker_w_app: float = Field(0.50, ge=0, le=1)
     tracker_app_thresh: float = Field(0.50, ge=0, le=1)
@@ -311,7 +312,7 @@ def create_app(settings=None):
     def config():
         return Ok(dict(max_upload_mb=settings.max_upload_mb, allowed_extensions=list(ALLOWED_EXTENSIONS), layers=list(LAYERS), frame_budgets=list(ARMS) + ["full"],
                        defaults=dict(player_conf=0.40, referee_conf=0.40, ball_conf=0.12, tracker_w_iou=0.5, tracker_w_app=0.5, tracker_app_thresh=0.5),
-                       detectors=["yolo26", "scripted_synthetic"], decision_thresholds=dict(low=jr.REGISTERED_LOW, high=jr.REGISTERED_HIGH,
+                       detectors=["yolo26", "scripted_synthetic"], detector_floor=DETECTOR_FLOOR, decision_thresholds=dict(low=jr.REGISTERED_LOW, high=jr.REGISTERED_HIGH,
                                                                                       source="registered historical rule, unchanged"),
                        pitch_default=dict(length=105.0, width=68.0), notice=jr.GENERALIZATION_NOTICE))
 

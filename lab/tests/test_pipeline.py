@@ -395,6 +395,9 @@ class RealModels(unittest.TestCase):
             self.assertEqual(m["stages"]["detector"]["kind"], "model")
             self.assertEqual(m["stages"]["detector"]["weights_sha256"], "31754d7dcf84bdf3ad2717e9756bb2d4545df48daaa2592f18db3737b8c61879")
             self.assertEqual(m["stages"]["appearance"]["backbone"], "OSNet")
+            for stage in ("detector", "appearance"):
+                self.assertEqual(m["stages"][stage]["hash_verified_against"], "env-check.json")
+                self.assertTrue(m["stages"][stage]["device"])
             self.assertEqual(m["stages"]["jersey"]["recipe"], "whole_number")
             self.assertEqual(m["stages"]["jersey"]["fold"], "6")
             self.assertGreater(m["processing"]["seconds"]["detect"], 0)

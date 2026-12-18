@@ -5,6 +5,7 @@ mistaken for model inference in an exported record.
 """
 from __future__ import annotations
 
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -17,6 +18,7 @@ from ..jersey.inference import sha256
 from ..paths import original_ai_root
 
 LAB = Path(__file__).resolve().parents[2]
+DETECTOR_FLOOR = 0.10
 BALL, GOALKEEPER, PLAYER, REFEREE = 0, 1, 2, 3
 CLASS_NAMES = {BALL: "ball", GOALKEEPER: "goalkeeper", PLAYER: "player", REFEREE: "referee"}
 
@@ -40,19 +42,30 @@ def original_modules_on_path():
     return root
 
 
+def verified_weights(path, key):
+    baseline = LAB / "baseline" / "results" / "env-check.json"
+    expected = json.loads(baseline.read_text(encoding="utf-8"))["model_sha256"][key]
+    digest = sha256(path)
+    if digest != expected:
+        raise ValueError(f"{key} checkpoint does not match the recorded SHA-256. Refusing to load it.")
+    return digest
+
+
 class YoloDetector:
-    def __init__(self, weights=None, device=None, conf=0.10):
-        from ultralytics import YOLO
-        import ultralytics
+    def __init__(self, weights=None, device=None, conf=DETECTOR_FLOOR):
         root = original_modules_on_path()
         weights = Path(weights) if weights else root / "using_models" / "yolo_detection" / "best.pt"
+        digest = verified_weights(weights, "detector_best")
+        from ultralytics import YOLO
+        import ultralytics
         self.model, self.device, self.conf = YOLO(str(weights)), device, conf
         self.names = {int(k): v for k, v in self.model.names.items()}
-        self.provenance = dict(kind="model", name="YOLO26 detector (ultralytics)", ultralytics=ultralytics.__version__, weights_sha256=sha256(weights),
-                               classes=self.names, confidence_floor=conf)
+        self.provenance = dict(kind="model", name="YOLO26 detector (ultralytics)", ultralytics=ultralytics.__version__, weights_sha256=digest,
+                               hash_verified_against="env-check.json", classes=self.names, confidence_floor=conf)
 
     def detect(self, frame, index=None):
         r = self.model.predict(frame, conf=self.conf, verbose=False, device=self.device)[0]
+        self.provenance["device"] = str(self.model.predictor.device)
         by_name = {v: k for k, v in CLASS_NAMES.items()}
         cls = np.array([by_name[self.names[int(c)]] for c in r.boxes.cls.cpu().numpy()], int)
         return Detections(r.boxes.xyxy.cpu().numpy().astype(np.float32), r.boxes.conf.cpu().numpy().astype(np.float32), cls)
@@ -75,14 +88,15 @@ class ReidEmbedder:
 
     def __init__(self):
         root = original_modules_on_path()
+        weights = root / "using_models" / "reid" / "osnet_x0_25_soccernet.pth"
+        digest = verified_weights(weights, "reid_osnet_x0_25")
         import deep_reid_extractor
         from deep_reid_extractor import DeepReIDExtractor
-        self.extractor = DeepReIDExtractor()
+        self.extractor = DeepReIDExtractor(weights_path=str(weights))
         if not deep_reid_extractor.TORCHREID_AVAILABLE or type(self.extractor.model).__name__ != "OSNet":
             raise RuntimeError("torchreid is unavailable: the extractor would fall back to a substitute CNN")
-        weights = root / "using_models" / "reid" / "osnet_x0_25_soccernet.pth"
         self.provenance = dict(kind="model", name="OSNet x0.25 appearance extractor (torchreid)", backbone=type(self.extractor.model).__name__,
-                               weights_sha256=sha256(weights), device=str(self.extractor.device))
+                               weights_sha256=digest, hash_verified_against="env-check.json", device=str(self.extractor.device))
 
     def embed(self, frame, xyxy):
         return np.asarray(self.extractor.extract(frame, xyxy), np.float32)
