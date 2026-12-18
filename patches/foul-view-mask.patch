@@ -1,0 +1,16 @@
+diff --git a/scripts/batch_scorer.py b/scripts/batch_scorer.py
+--- a/scripts/batch_scorer.py
++++ b/scripts/batch_scorer.py
+@@ -222,8 +222,8 @@ def score_incident(
+         }
+-
+-    # Pad to num_views
++
++    # Only successfully extracted views participate in attention.
++    n_real = len(view_features)
+     while len(view_features) < num_views:
+         view_features.append(torch.zeros(feat_dim, device=device))
+-
+-    n_real = min(len(clip_paths), num_views, len(view_features))
++
+     mask_list = [True] * n_real + [False] * (num_views - n_real)
