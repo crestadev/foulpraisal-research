@@ -3,6 +3,18 @@ export const STEPS = [
   ["upload", "Upload video"], ["calibrate", "Calibrate pitch"], ["configure", "Configure"], ["analyse", "Analyse"], ["results", "View results"],
 ];
 
+export const DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "motion"];
+
+export function redrawLayers(freshness, job) {
+  return freshness?.annotated?.layers ?? job?.config?.layers ?? DEFAULT_LAYERS;
+}
+
+export function selectedAnalysis(jobs, videoId, jobId) {
+  const usable = jobs.filter((j) => j.type === "analysis" && j.status === "succeeded" && !j.video_missing &&
+    (!videoId || j.video_id === videoId));
+  return usable.find((j) => j.id === jobId) ?? usable[0] ?? null;
+}
+
 export function workflow({ video, job, report }) {
   const status = job?.status;
   const analysed = status === "succeeded";

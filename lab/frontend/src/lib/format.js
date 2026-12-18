@@ -44,6 +44,11 @@ export const REASON_LABELS = {
   no_foot_point: "no foot position",
   implausible_displacement: "impossible jump in position",
   short_run: "seen too briefly without a break",
+  rejected_speed: "movement exceeded the speed limit",
+  ball_unavailable: "ball position unavailable",
+  no_trusted_player_in_range: "no player with a trusted position was close enough to the ball",
+  team_unknown: "the nearest player's team was unknown",
+  contested: "players from opposing teams were too close to distinguish control",
 };
 
 export const reasonLabel = (r) => REASON_LABELS[r] || r;

@@ -11,7 +11,7 @@ import { fmtClock } from "../lib/workflow.js";
 const TRAILS = [["5", "Short trail"], ["15", "Medium"], ["all", "Full path"]];
 
 export default function Tactical() {
-  const { report, provenance } = useLab();
+  const { report, provenance, freshness } = useLab();
   const [team, setTeam] = useState("0");
   const [hidden, setHidden] = useState([]);
   const [trail, setTrail] = useState("15");
@@ -40,6 +40,7 @@ export default function Tactical() {
     [report, t0, t1, hidden.join(","), team]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!report) return (<><PageHeader title="Tactical Analysis" /><NeedAnalysis /></>);
+  if (freshness?.report_matches_calibration === false) return <Empty title="Positions are out of date"><Link className="underline" to="/">Recalculate measurements on Overview</Link></Empty>;
   if (!all.length) {
     const uncalibrated = report.calibration?.mode === "uncalibrated";
     return (

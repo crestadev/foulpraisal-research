@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api.js";
+import { selectedAnalysis } from "../lib/workflow.js";
 
 const Ctx = createContext(null);
 export const useLab = () => useContext(Ctx);
@@ -19,14 +20,16 @@ export function LabProvider({ children }) {
   const [offline, setOffline] = useState(false);
   const [version, setVersion] = useState(0);
 
-  const setActiveJobId = useCallback((id) => {
-    setActiveJobIdState(id);
-    id ? localStorage.setItem("lab.activeJob", id) : localStorage.removeItem("lab.activeJob");
-  }, []);
   const selectVideo = useCallback((id) => {
     setActiveVideoId(id);
     id ? localStorage.setItem("lab.activeVideo", id) : localStorage.removeItem("lab.activeVideo");
   }, []);
+  const setActiveJobId = useCallback((id) => {
+    const job = jobs.find((j) => j.id === id);
+    if (job) selectVideo(job.video_id);
+    setActiveJobIdState(id);
+    id ? localStorage.setItem("lab.activeJob", id) : localStorage.removeItem("lab.activeJob");
+  }, [jobs, selectVideo]);
 
   const refreshJobs = useCallback(async () => {
     try {
@@ -60,22 +63,18 @@ export function LabProvider({ children }) {
   }, [busy, refreshJobs]);
 
   const reloadReport = useCallback(() => setVersion((v) => v + 1), []);
-  const active = jobs.find((j) => j.id === activeJobId) || null;
+  const active = selectedAnalysis(jobs, activeVideoId, activeJobId);
   const activeSucceeded = active?.status === "succeeded" && active.type === "analysis";
   const succeededCount = jobs.filter((j) => j.status === "succeeded").length;
 
-  // The analysis shown must exist and still have its video. Otherwise fall back to the newest finished analysis.
+  // An unanalysed video must not inherit the previous video's results.
   useEffect(() => {
     if (!jobs.length) return;
-    const usable = (j) => j.type === "analysis" && j.status === "succeeded" && !j.video_missing;
-    const current = jobs.find((j) => j.id === activeJobId);
-    if (current && usable(current)) return;
-    const fallback = jobs.find((j) => usable(j) && j.video_id === activeVideoId) || jobs.find(usable);
-    if ((fallback?.id || null) !== activeJobId) setActiveJobId(fallback?.id || null);
-  }, [jobs, activeJobId, activeVideoId, setActiveJobId]);
+    if ((active?.id ?? null) !== activeJobId || (active && !activeVideoId)) setActiveJobId(active?.id ?? null);
+  }, [jobs, active, activeJobId, activeVideoId, setActiveJobId]);
 
   useEffect(() => {
-    if (!activeJobId || !activeSucceeded) {
+    if (!activeJobId || !activeSucceeded || active?.id !== activeJobId) {
       setBundle(null);
       setBundleError(null);
       return;
@@ -85,12 +84,12 @@ export function LabProvider({ children }) {
       .then((b) => { if (!cancelled) { setBundle({ ...b, jobId: activeJobId }); setBundleError(null); } })
       .catch((e) => { if (!cancelled) { setBundle(null); setBundleError(e.message); } });
     return () => { cancelled = true; };
-  }, [activeJobId, activeSucceeded, version, succeededCount]);
+  }, [activeJobId, active?.id, activeSucceeded, version, succeededCount]);
 
   // Results are exposed only while they belong to the analysis that is selected now.
-  const current = bundle?.jobId === activeJobId ? bundle : null;
+  const current = active && bundle?.jobId === active.id ? bundle : null;
   const value = useMemo(() => ({
-    health, config, models, videos, jobs, active, activeJobId, setActiveJobId, activeVideoId, selectVideo, bundle: current, bundleError, offline, busy,
+    health, config, models, videos, jobs, active, activeJobId: active?.id ?? null, setActiveJobId, activeVideoId, selectVideo, bundle: current, bundleError, offline, busy,
     report: current?.report || null, freshness: current?.freshness || null, provenance: current?.provenance || null, manifest: current?.manifest || null,
     refreshJobs, refreshVideos, refreshModels, reloadReport,
   }), [health, config, models, videos, jobs, active, activeJobId, setActiveJobId, activeVideoId, selectVideo, current, bundleError, offline, busy,

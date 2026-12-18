@@ -7,7 +7,7 @@ import { Advanced, Card, Chip, ErrorBox, NeedAnalysis, Notice, PageHeader } from
 import { PitchSvg } from "../components/pitch.jsx";
 import { fmt, reasonLabel } from "../lib/format.js";
 import { fitQuality, landmarkAt, landmarks, nearestLandmark } from "../lib/landmarks.js";
-import { fmtClock } from "../lib/workflow.js";
+import { fmtClock, redrawLayers } from "../lib/workflow.js";
 
 const LINE = "#ff2bd6";
 const snapUsable = (ranges, f) => {
@@ -127,7 +127,7 @@ function ShotStrip({ shots, jobId, segment, onSelect, fps }) {
   );
 }
 
-function Diagnostics({ preview, pairs, edit, removeAt, lm, probeMode, setProbeMode, probe, shot, data, report, onDemo, onRemoveSaved, busy, pre }) {
+function Diagnostics({ preview, pairs, edit, removeAt, lm, probeMode, setProbeMode, probe, shot, data, report, onRemoveSaved, busy, pre }) {
   const a = preview?.ok ? preview.assessment : null;
   const reasons = (report?.player_table || []).reduce((acc, p) => { Object.entries(p.missing_by_reason || {}).forEach(([k, v]) => { acc[k] = (acc[k] || 0) + v; }); return acc; }, {});
   const H = preview?.ok ? preview.calibration.homography_image_to_pitch : null;
@@ -187,7 +187,6 @@ function Diagnostics({ preview, pairs, edit, removeAt, lm, probeMode, setProbeMo
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          {onDemo && <button className="btn btn-sm" onClick={onDemo}><Wand2 size={13} />Fill in the demo clip's known points</button>}
           {shot.saved_payload && <button className="btn btn-sm btn-danger" onClick={onRemoveSaved} disabled={!!busy}><Trash2 size={13} />{pre ? "Remove the saved calibration" : "Remove this shot's saved calibration"}</button>}
         </div>
       </div>
@@ -196,6 +195,11 @@ function Diagnostics({ preview, pairs, edit, removeAt, lm, probeMode, setProbeMo
 }
 
 export default function Calibration() {
+  const { activeVideoId, activeJobId } = useLab();
+  return <CalibrationEditor key={activeJobId ?? activeVideoId} />;
+}
+
+function CalibrationEditor() {
   const lab = useLab();
   const { activeJobId, active, videos, jobs, activeVideoId } = lab;
   const [data, setData] = useState(null);
@@ -225,7 +229,6 @@ export default function Calibration() {
   const freshness = pre ? null : lab.freshness;
   const rate = (pre ? video.fps : report?.timing?.fps) || 25;
   const fps = Math.max(1, Math.round(rate));
-  useEffect(() => { if (videoJob && active && active.video_id !== video.id) lab.setActiveJobId(videoJob.id); }, [videoJob?.id, active?.video_id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
     if (!ok) return null;
@@ -310,7 +313,7 @@ export default function Calibration() {
 
   const run = (name, fn) => async () => {
     setBusy(name); setError(null);
-    try { await fn(); } catch (e) { setError(e.status === 409 ? "The annotated video is being redrawn. Try again when it has finished." : e); } finally { setBusy(null); }
+    try { await fn(); } catch (e) { setError(e); lab.reloadReport(); } finally { setBusy(null); }
   };
   const apply = run("apply", async () => {
     if (pre) {
@@ -326,7 +329,7 @@ export default function Calibration() {
     lab.reloadReport(); await lab.refreshJobs(); await load();
   });
   const redraw = run("redraw", async () => {
-    await api.annotate(activeJobId, [...new Set([...(freshness?.annotated?.layers || ["boxes", "ids", "teams", "jersey", "camera"]).filter((layer) => layer !== "pitch"), "motion"])]);
+    await api.annotate(activeJobId, redrawLayers(freshness, active));
     setApplied((a) => ({ ...a, video: false, redrawing: true })); await lab.refreshJobs();
   });
   const removeSaved = run("remove", async () => {
@@ -362,6 +365,7 @@ export default function Calibration() {
     <>
       <PageHeader title="Pitch Calibration" subtitle="The camera sees the pitch at an angle. Mark a few known landmarks and the lab can place every player on the pitch in metres." />
       {shots.length > 1 && <ShotStrip shots={shots} jobId={activeJobId} segment={segment} onSelect={setSegment} fps={fps} />}
+      {demo && <button className="btn mb-3" onClick={loadDemo} disabled={!!busy}><Wand2 size={14} />Fill in the demo clip's known points</button>}
 
       <div className={`mb-4 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${noCamera ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" : "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100"}`} role="status">
         <Crosshair size={18} className="shrink-0" /><span className="min-w-0 flex-1">{instruction}</span>
@@ -430,7 +434,7 @@ export default function Calibration() {
       {applied?.pre && (
         <div className="mt-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">
           <p className="font-semibold">Pitch calibration saved.</p>
-          <p className="mt-0.5">The analysis will use it to measure distance and speed straight away, and to draw the pitch lines on the annotated video.</p>
+          <p className="mt-0.5">The analysis will use it for distance and speed. Select Pitch lines in Advanced settings to draw the markings on the video.</p>
           <Link to="/" className="btn btn-primary btn-sm mt-2">Continue to the analysis<ArrowRight size={13} /></Link>
         </div>
       )}
@@ -438,7 +442,7 @@ export default function Calibration() {
         <div className="mt-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">
           <p className="font-semibold">Calibration applied to shot {segment + 1}.</p>
           <p className="mt-0.5">{applied.measured > 0 ? `${applied.measured} of ${applied.total} tracked players now have distance and speed.` : "No player could be measured yet: this shot holds too little trusted tracking. Try another shot."}
-            {applied.redrawing && " The annotated video is being redrawn with the pitch lines. Watch it on the Overview page to check the calibration."}</p>
+            {applied.redrawing && " The annotated video is being redrawn with your selected layers. Watch it on Overview."}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {applied.measured > 0 && <Link to="/analytics" className="btn btn-primary btn-sm">Match analytics<ArrowRight size={13} /></Link>}
             {applied.measured > 0 && <Link to="/tactical" className="btn btn-sm">Tactical view</Link>}
@@ -450,7 +454,7 @@ export default function Calibration() {
       {!applied && freshness && !freshness.report_matches_calibration && !dirty && <div className="mt-5"><Notice>A saved calibration has not been applied to the results yet. Press Save and apply.</Notice></div>}
 
       <Diagnostics preview={preview} pairs={pairs} edit={edit} removeAt={removeAt} lm={lm} probeMode={probeMode} setProbeMode={setProbeMode} probe={probe} shot={shot} data={data} report={report}
-        onDemo={demo ? loadDemo : null} onRemoveSaved={removeSaved} busy={busy} pre={pre} />
+        onRemoveSaved={removeSaved} busy={busy} pre={pre} />
     </>
   );
 }

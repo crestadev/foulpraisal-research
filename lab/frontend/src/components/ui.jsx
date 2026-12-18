@@ -87,11 +87,11 @@ export function Stat({ icon: Icon, label, value, hint, tone = "blue" }) {
     amber: "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400", violet: "bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400",
     slate: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300" };
   return (
-    <div className="card flex items-center gap-3 !p-4">
+    <div className="card flex min-w-0 items-center gap-3 !p-3">
       {Icon && <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}><Icon size={18} /></span>}
       <div className="min-w-0">
-        <p className="text-xl font-bold tabular-nums leading-tight text-slate-900 dark:text-white">{value}</p>
-        <p className="truncate text-xs text-slate-500 dark:text-slate-400" title={hint}>{label}</p>
+        <p className="break-words text-xl font-bold tabular-nums leading-tight text-slate-900 dark:text-white">{value}</p>
+        <p className="mt-0.5 break-words text-xs text-slate-500 dark:text-slate-400" title={hint}>{label}</p>
       </div>
     </div>
   );

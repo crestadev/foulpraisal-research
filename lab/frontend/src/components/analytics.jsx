@@ -10,7 +10,7 @@ export function SummaryCards({ report }) {
   const far = measured.reduce((b, r) => (isNum(r.observed_distance_m) && (!b || r.observed_distance_m > b.observed_distance_m) ? r : b), null);
   const bc = report.ball_control;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
       <Stat icon={Users} label="Players measured" value={`${measured.length} of ${rows.length}`} hint="Tracked players with enough trusted positions for distance and speed" />
       <Stat icon={Gauge} tone="amber" label={top ? `Top speed · player ${top.player_id}` : "Top speed"} value={top ? `${top.max_speed_kmh.toFixed(1)} km/h` : MISSING} hint="Highest speed held over one second" />
       <Stat icon={Route} tone="green" label={far ? `Longest distance · player ${far.player_id}` : "Longest distance"} value={far ? `${far.observed_distance_m.toFixed(0)} m` : MISSING} hint="Distance covered while the player was measured, not a full-match total" />
@@ -106,7 +106,9 @@ export function BallControl({ control }) {
         {parts.map(([k, color, name]) => <span key={k}><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{ background: color }} />{name} {fmtPct(control[k], 0)}</span>)}
         <span><span className="stripes mr-1.5 inline-block h-2.5 w-3.5 rounded-sm" />Unknown {fmtPct(control.unknown, 0)}</span>
       </div>
-      <p className="hint mt-2">Unknown: the ball was not seen, was outside a calibrated shot, or no player was clearly closest.</p>
+      {control.unknown > 0 && <ul className="hint mt-2">
+        {Object.entries(control.unknown_reasons ?? {}).map(([key, count]) => <li key={key}>{count} frames · {reasonLabel(key)}</li>)}
+      </ul>}
     </Card>
   );
 }

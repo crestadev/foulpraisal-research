@@ -5,10 +5,9 @@ import { api } from "../lib/api.js";
 import { useLab } from "../context/LabContext.jsx";
 import { Advanced, Card, Chip, ErrorBox, JobChip, Notice, PageHeader, ProgressBar, StageIcon, Stat, Tabs, Toggle } from "../components/ui.jsx";
 import { fmtBytes } from "../lib/format.js";
-import { STAGES, STEPS, fmtClock, workflow } from "../lib/workflow.js";
+import { DEFAULT_LAYERS, STAGES, STEPS, fmtClock, redrawLayers, workflow } from "../lib/workflow.js";
 
 const LAYERS = [["boxes", "Player boxes"], ["ids", "Track numbers"], ["teams", "Team colours"], ["jersey", "Shirt numbers"], ["motion", "Speed and distance per player"], ["pitch", "Pitch lines (after calibration)"], ["camera", "Frame and shot caption"], ["projection", "Measured or not, per player"]];
-const DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "motion"];
 const RECIPES = [["historical", "Original Foulpraisal reader (EfficientNet-B0)"], ["whole_number", "Research: whole-number classifier"],
   ["digit_head", "Research: digit classifier"], ["colour_augmented_digit_head", "Research: colour-augmented digit classifier"]];
 const DEFAULTS = { detector: "yolo26", player_conf: 0.4, referee_conf: 0.4, ball_conf: 0.12, tracker_w_iou: 0.5, tracker_w_app: 0.5, tracker_app_thresh: 0.5,
@@ -16,7 +15,7 @@ const DEFAULTS = { detector: "yolo26", player_conf: 0.4, referee_conf: 0.4, ball
 
 function StepBar({ state }) {
   return (
-    <ol className="mb-6 grid grid-cols-5 gap-2" aria-label="Workflow">
+    <ol className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="Workflow">
       {STEPS.map(([key, label], i) => {
         const s = state[key];
         const tone = s === "done" ? "border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300"
@@ -28,7 +27,7 @@ function StepBar({ state }) {
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/70 text-xs dark:bg-black/20">
               {s === "done" ? <Check size={14} /> : s === "running" ? <Loader2 size={14} className="animate-spin" /> : i + 1}
             </span>
-            <span className="truncate">{label}</span>
+            <span className="min-w-0 break-words">{label}</span>
           </li>
         );
       })}
@@ -227,8 +226,8 @@ function Player({ job, video, freshness, onRedraw, redrawing }) {
       </div>
       {has && show === "annotated" && !annotated.fresh && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          <span>This video was drawn before the latest pitch calibration.</span>
-          <button className="btn btn-sm" disabled={redrawing} onClick={onRedraw}>{redrawing ? <Loader2 size={13} className="animate-spin" /> : <Film size={13} />}Redraw it</button>
+          <span>{annotated.stale_reason}</span>
+          {freshness.report_matches_calibration && <button className="btn btn-sm" disabled={redrawing} onClick={onRedraw}>{redrawing ? <Loader2 size={13} className="animate-spin" /> : <Film size={13} />}Redraw it</button>}
         </div>
       )}
       {redrawing && <p className="hint border-t border-slate-200 px-5 py-2 dark:border-slate-700">Drawing a new annotated video…</p>}
@@ -246,7 +245,7 @@ function Summary({ report, manifest, job }) {
   const ball = tr.frames ? Math.round((100 * (tr.ball_frames_detected ?? 0)) / tr.frames) : null;
   const seconds = manifest?.processing?.total_seconds;
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.5rem),1fr))] gap-3">
       <Stat icon={Users} label="Players followed" value={tr.person_tracks ?? rows.length} hint="Each is one continuous track. A player who leaves and re-enters the picture may be counted again." />
       <Stat icon={Shirt} tone="violet" label="Team 1 vs Team 2" value={tr.team_tracks ? `${tr.team_tracks[1]} · ${tr.team_tracks[2]}` : "—"} hint="Tracks sorted into two teams by shirt colour" />
       <Stat icon={Target} tone="amber" label="Frames with the ball" value={ball === null ? "—" : `${ball}%`} hint="Share of frames in which the ball was detected" />
@@ -284,7 +283,13 @@ export default function Overview() {
   useEffect(() => { setSettings((s) => ({ ...s, detector: synthetic ? "scripted_synthetic" : "yolo26" })); setAgain(false); setTracked(null); }, [activeVideoId, synthetic]);
   useEffect(() => { if (models && historical === false) setSettings((s) => (s.recipe === "historical" ? { ...s, jersey: false } : s)); }, [models, historical]);
   // When the analysis being watched finishes, show its results everywhere.
-  useEffect(() => { if (tracked?.status === "succeeded" && activeJobId !== tracked.id) { setActiveJobId(tracked.id); setAgain(false); } }, [tracked?.status, tracked?.id, activeJobId, setActiveJobId]);
+  useEffect(() => {
+    if (tracked?.status === "succeeded") {
+      if (activeJobId !== tracked.id) setActiveJobId(tracked.id);
+      setTracked(null);
+      setAgain(false);
+    }
+  }, [tracked?.status, tracked?.id, activeJobId, setActiveJobId]);
 
   const wrap = (fn) => async (...a) => { setError(null); try { await fn(...a); } catch (e) { setError(e); } };
   const onUploaded = wrap(async (meta) => { await lab.refreshVideos(); selectVideo(meta.id); setAdding(false); });
@@ -302,7 +307,8 @@ export default function Overview() {
     if (!window.confirm(`Delete "${video.name}" and every analysis made from it?`)) return;
     await api.deleteVideo(video.id); selectVideo(null); await lab.refreshVideos(); await lab.refreshJobs();
   });
-  const redraw = wrap(async () => { await api.annotate(activeJobId, [...new Set([...(active?.config?.layers?.length ? active.config.layers : DEFAULT_LAYERS).filter((layer) => layer !== "pitch"), "motion"])]); await lab.refreshJobs(); });
+  const redraw = wrap(async () => { await api.annotate(activeJobId, redrawLayers(freshness, active)); await lab.refreshJobs(); });
+  const recalculate = wrap(async () => { await api.reanalyse(activeJobId); lab.reloadReport(); });
 
   const showSettings = video && !running && (!shown || again || ["failed", "cancelled"].includes(shown.status));
   const results = mine && report && shown?.id === activeJobId && shown.status === "succeeded";
@@ -322,10 +328,12 @@ export default function Overview() {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="min-w-0 space-y-5">
             <Player job={mine ? active : null} video={video} freshness={mine ? freshness : null} onRedraw={redraw} redrawing={redrawing} />
-            {results && <Summary report={report} manifest={manifest} job={shown} />}
+            {results && (freshness?.report_matches_calibration === false
+              ? <Notice>Calibration has changed. <button className="btn btn-sm" onClick={recalculate}>Recalculate measurements</button></Notice>
+              : <Summary report={report} manifest={manifest} job={shown} />)}
           </div>
 
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <Card>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -336,7 +344,7 @@ export default function Overview() {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {videos.length > 1 && (
-                  <select className="input !w-auto !py-1.5 text-xs" value={activeVideoId || ""} onChange={(e) => selectVideo(e.target.value)} aria-label="Choose video">
+                  <select className="input max-w-full !w-auto !py-1.5 text-xs" value={activeVideoId || ""} onChange={(e) => selectVideo(e.target.value)} aria-label="Choose video">
                     {videos.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                   </select>
                 )}
