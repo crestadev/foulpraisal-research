@@ -52,6 +52,54 @@ def run(tracks, n, camera=None, cals=None, cfg=mv.MovementConfig()):
 
 
 class SpeedDistanceAndMissing(unittest.TestCase):
+    def test_rejected_time_is_unavailable_while_stationary_time_counts(self):
+        t = np.arange(121) / 30
+        for velocity, seconds, metres in [(13, 0, None), (0, 4, 0)]:
+            r = mv.analyse_track(t, np.c_[t * velocity, t * 0])
+            self.assertEqual(r["observed_seconds"], seconds)
+            self.assertEqual(r["distance_m"], metres)
+            self.assertEqual(r["rejected_steps"], 0 if seconds else 8)
+            if not seconds:
+                self.assertIsNone(r["avg_speed_kmh"])
+                self.assertEqual(r["used_samples"], 0)
+                self.assertTrue(np.isnan(r["cumulative_distance_m"]).all())
+
+    def test_only_valid_intervals_count_toward_average_and_sample_coverage(self):
+        t = np.arange(121) / 30
+        r = mv.analyse_track(t, np.c_[np.minimum(t, 1) * 13 + np.maximum(0, t - 1) * 5, t * 0])
+        self.assertGreater(r["rejected_steps"], 0)
+        self.assertAlmostEqual(r["observed_seconds"], 4 - 0.5 * r["rejected_steps"])
+        self.assertAlmostEqual(r["avg_speed_kmh"], r["distance_m"] * 3.6 / r["observed_seconds"])
+        self.assertTrue(np.isnan(r["cumulative_distance_m"][:15]).all())
+        self.assertAlmostEqual(r["cumulative_distance_m"][-1], r["distance_m"])
+
+    def test_short_untrusted_gap_excludes_both_time_and_distance(self):
+        t = np.arange(121) / 30
+        xy = np.c_[5 * t, t * 0]
+        xy[36:47] = np.nan
+        r = mv.analyse_track(t, xy)
+        self.assertAlmostEqual(r["observed_seconds"], 3.6)
+        self.assertAlmostEqual(r["distance_m"], 18)
+        self.assertTrue(np.isnan(r["cumulative_distance_m"][36:47]).all())
+
+    def test_report_splits_at_missing_frame_and_camera_cut(self):
+        n = 181
+        camera = cam.CameraMotion.static(n)
+        camera.segment[120:] = 1
+        tracks = {1: track(path([18.0] * n), noise_px=0, drop=[60])}
+        report = rp.analyse_match(timeline(n), tracks, camera, {0: CAL, 1: CAL})
+        row = report["players"]["1"]
+        self.assertEqual(row["runs"], 3)
+        self.assertAlmostEqual(row["observed_seconds"], 177 / FPS, delta=0.01)
+        self.assertAlmostEqual(row["total_distance"], 177 * 5 / FPS, delta=0.01)
+
+    def test_short_track_has_no_frame_measurements(self):
+        t = np.arange(46) / 30
+        r = mv.analyse_track(t, np.c_[5 * t, t * 0])
+        self.assertIsNone(r["avg_speed_kmh"])
+        for column in ("speed_kmh", "cumulative_distance_m"):
+            self.assertTrue(np.isnan(r[column]).all())
+
     def test_speed_and_distance_use_real_fps_and_match_ground_truth(self):
         n = 300
         res = run({1: track(path([18.0] * n), seed=1), 2: track(path([25.2] * n, (5, 40)), seed=2)}, n)
@@ -188,6 +236,12 @@ class BallControl(unittest.TestCase):
         out, source, rejected = mv.bounded_ball_track(self.tl, np.array([0, 1]), np.array([[50.0, 30], [90, 30]]))
         self.assertEqual(rejected, 1)
         self.assertIsNone(source[1])
+
+    def test_interpolation_stops_at_a_camera_cut(self):
+        camera = cam.CameraMotion.static(100)
+        camera.segment[3:] = 1
+        _, source, _ = mv.bounded_ball_track(self.tl, [0, 5], [[50, 30], [51, 30]], camera=camera)
+        self.assertEqual(source[1:5], [None] * 4)
 
     def test_control_has_explicit_unknown_without_carry_forward(self):
         n = 100

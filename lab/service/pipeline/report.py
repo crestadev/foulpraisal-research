@@ -44,7 +44,7 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
     for pid, tr in tracks.items():
         frames = np.asarray(tr["frames"], int)
         xy, reason = mv.project_samples(frames, tr["foot_px"], camera, calibrations, cfg.include_extrapolated)
-        res = mv.analyse_track(timeline.t[frames], xy, cfg)
+        res = mv.analyse_track(timeline.t[frames], xy, cfg, frames=frames, segments=camera.segment[frames])
         if samples_out is not None:
             samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, speed_kmh=res["speed_kmh"],
                                     cumulative_distance_m=res["cumulative_distance_m"])
@@ -121,7 +121,7 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
     if ball is not None:
         bf = np.asarray(ball["frames"], int)
         bxy, _ = mv.project_samples(bf, ball["centre_px"], camera, calibrations, cfg.include_extrapolated)
-        ball_xy, source, rejected = mv.bounded_ball_track(timeline, bf, bxy, cfg)
+        ball_xy, source, rejected = mv.bounded_ball_track(timeline, bf, bxy, cfg, camera=camera)
         control, reasons = mv.estimate_ball_control(n, ball_xy, full_xy, {pid: p["team"] for pid, p in per.items()}, cfg)
         ball_report = dict(team_1=_round(100 * (control == 1).mean(), 1), team_2=_round(100 * (control == 2).mean(), 1),
                            unknown=_round(100 * (control == 0).mean(), 1), basis="estimate from trusted foot-to-ball distance, no carry-forward",
@@ -132,6 +132,7 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
     segs = [dict(s, calibrated=s["id"] in calibrations) for s in camera.segments]
     return _clean(dict(
         schema_version=SCHEMA_VERSION, scope=SCOPE, frame_count=n, has_movement_data=bool(measured), pitch=[length, width],
+        movement_limits=dict(speed_window_s=cfg.window_s, min_observed_s=cfg.min_observed_s, max_speed_kmh=cfg.max_speed_kmh),
         timing=dict(fps=timeline.fps, duration_s=clip, irregular=timeline.irregular, warnings=list(timeline.warnings)),
         camera=dict(state_counts=camera.state_counts(), segments=segs, usable_fraction=float(camera.usable.mean())),
         trusted_projection=dict(include_extrapolated=cfg.include_extrapolated),

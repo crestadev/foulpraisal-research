@@ -156,32 +156,30 @@ def detect_sprints(t, speed_kmh, cfg):
     return events
 
 
-def analyse_track(t, xy, cfg=MovementConfig()):
-    """t: observation times (n,), xy: trusted pitch positions with NaN for untrusted samples."""
+def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
+    """Fit only consecutive observations in one camera shot. Times remain in seconds."""
     t, xy = np.asarray(t, float), np.asarray(xy, float)
+    frames = np.arange(len(t)) if frames is None else np.asarray(frames)
+    segments = np.zeros(len(t), int) if segments is None else np.asarray(segments)
     missing = Counter()
-    idx = np.flatnonzero(np.isfinite(xy).all(1))
-    kept = []
-    for k, i in enumerate(idx):
-        local = np.median(xy[idx[max(0, k - 5):k + 6]], axis=0)
-        if np.linalg.norm(xy[i] - local) > cfg.outlier_m:
-            missing["implausible_displacement"] += 1
-        else:
-            kept.append(i)
-    runs, cur, discontinuities = [], [], 0
-    for i in kept:
-        if cur:
-            dt, jump = t[i] - t[cur[-1]], np.linalg.norm(xy[i] - xy[cur[-1]])
-            if dt > cfg.max_gap_s:
-                runs.append(cur)
-                cur = []
-            elif jump > cfg.max_speed_ms * dt + cfg.jump_tolerance_m:
-                discontinuities += 1
-                runs.append(cur)
-                cur = []
-        cur.append(i)
-    if cur:
-        runs.append(cur)
+    idx = np.flatnonzero(np.isfinite(xy).all(1) & np.isfinite(t))
+    dt = np.diff(t[idx])
+    split = ((np.diff(idx) != 1) | (np.diff(frames[idx]) != 1) | (np.diff(segments[idx]) != 0)
+             | (dt <= 0) | (dt > cfg.max_gap_s))
+    runs, discontinuities = [], 0
+    for block in np.split(idx, np.flatnonzero(split) + 1):
+        kept = []
+        for k, i in enumerate(block):
+            local = np.median(xy[block[max(0, k - 5):k + 6]], axis=0)
+            if np.linalg.norm(xy[i] - local) > cfg.outlier_m:
+                missing["implausible_displacement"] += 1
+            else:
+                kept.append(i)
+        if not kept:
+            continue
+        jumps = np.linalg.norm(np.diff(xy[kept], axis=0), axis=1) > cfg.max_speed_ms * np.diff(t[kept]) + cfg.jump_tolerance_m
+        discontinuities += int(jumps.sum())
+        runs.extend(np.split(kept, np.flatnonzero(jumps | (np.diff(kept) != 1)) + 1))
     speed, distance, observed, used, rejected_steps, used_runs = np.full(len(t), np.nan), 0.0, 0.0, 0, 0, 0
     cumulative = np.full(len(t), np.nan)
     for run in runs:
@@ -194,22 +192,32 @@ def analyse_track(t, xy, cfg=MovementConfig()):
         sp = np.linalg.norm(vel, axis=1) * 3.6
         too_fast = sp > cfg.max_speed_kmh
         sp[too_fast] = np.nan
-        speed[ii] = sp
         grid = np.arange(tr[0], tr[-1], cfg.distance_step_s)
         grid = np.append(grid[:-1], tr[-1]) if tr[-1] - grid[-1] < 0.5 * cfg.distance_step_s and len(grid) > 1 else np.append(grid, tr[-1])
         P = np.c_[np.interp(grid, tr, pos[:, 0]), np.interp(grid, tr, pos[:, 1])]
         steps, dts = np.linalg.norm(np.diff(P, axis=0), axis=1), np.diff(grid)
         v = steps / dts * 3.6
-        rejected_steps += int((v > cfg.max_speed_kmh).sum())
-        distance_before = distance
-        valid = (v <= cfg.max_speed_kmh) & (v >= cfg.stationary_kmh)
-        distance += float(steps[valid].sum())
-        cumulative[ii] = distance_before + np.interp(tr, grid, np.r_[0.0, np.cumsum(np.where(valid, steps, 0.0))])
-        observed += float(tr[-1] - tr[0])
-        used += len(ii)
+        valid = v <= cfg.max_speed_kmh
+        rejected_steps += int((~valid).sum())
+        # A stationary interval adds time but no distance. A rejected one adds neither.
+        increments = np.where(valid & (v >= cfg.stationary_kmh), steps, 0.0)
+        step = np.searchsorted(grid[1:-1], tr, side="right")
+        accepted = valid[step]
+        if not accepted.all():
+            missing["rejected_speed"] += int((~accepted).sum())
+        if not valid.any():
+            continue
+        speed[ii[accepted]] = sp[accepted]
+        cumulative[ii[accepted]] = distance + np.interp(tr[accepted], grid, np.r_[0.0, np.cumsum(increments)])
+        distance += float(increments.sum())
+        observed += float(dts[valid].sum())
+        used += int(accepted.sum())
         used_runs += 1
+    measured = observed > 0 and observed + 1e-9 >= cfg.min_observed_s
+    if not measured:
+        speed.fill(np.nan)
+        cumulative.fill(np.nan)
     sprint_events = detect_sprints(t, speed, cfg)
-    measured = observed >= cfg.min_observed_s
     finite = speed[np.isfinite(speed)]
     return dict(status="measured" if measured else "insufficient_observation", observed_seconds=observed, used_samples=used,
                 runs=used_runs, discontinuities=discontinuities, rejected_steps=rejected_steps, missing=dict(missing),
@@ -217,16 +225,21 @@ def analyse_track(t, xy, cfg=MovementConfig()):
                 avg_speed_kmh=distance / observed * 3.6 if measured else None,
                 max_speed_kmh=float(finite.max()) if measured and len(finite) else None,
                 sprints=len(sprint_events) if measured else None, sprint_events=sprint_events if measured else [], speed_kmh=speed,
-                cumulative_distance_m=cumulative if measured else np.full(len(t), np.nan))
+                cumulative_distance_m=cumulative)
 
 
-def bounded_ball_track(timeline, frames, xy, cfg=MovementConfig()):
+def bounded_ball_track(timeline, frames, xy, cfg=MovementConfig(), *, camera=None):
     """Full-timeline ball positions. Gaps are interpolated only when short and physically plausible. Returns xy and a source per frame."""
     out, source = np.full((timeline.n, 2), np.nan), [None] * timeline.n
+    usable = None if camera is None else camera.usable
     last, rejected = None, 0
     for f, p in zip(np.asarray(frames, int), np.asarray(xy, float)):
         if not np.isfinite(p).all():
+            last = None
             continue
+        if last is not None and camera is not None and (camera.segment[f] != camera.segment[last]
+                                                       or not usable[last + 1:f].all()):
+            last = None
         if last is not None:
             dt = timeline.t[f] - timeline.t[last]
             if np.linalg.norm(p - out[last]) > cfg.ball_max_speed_ms * dt + cfg.jump_tolerance_m:
