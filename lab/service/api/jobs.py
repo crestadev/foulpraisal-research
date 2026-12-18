@@ -1,6 +1,7 @@
 """Single-worker job queue (one job at a time, so one GPU), with progress, cancellation and retry."""
 from __future__ import annotations
 
+import logging
 import queue
 import shutil
 import threading
@@ -48,7 +49,7 @@ class JobManager:
     def __init__(self, store):
         self.store, self.jobs, self.controls = store, {}, {}
         self.queue = queue.Queue()
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         for d in store.jobs.iterdir():
             job = read_json(d / "job.json")
             if job:
@@ -98,17 +99,18 @@ class JobManager:
         return job
 
     def cancel(self, job_id):
-        job = self.jobs[job_id]
-        if job["status"] in TERMINAL:
+        with self.lock:
+            job = self.jobs[job_id]
+            if job["status"] in TERMINAL:
+                return job
+            job["cancel_requested"] = True
+            control = self.controls.get(job_id)
+            if control:
+                control.cancel_event.set()
+            elif job["status"] == "queued":
+                job.update(status="cancelled", finished=now())
+            self._save(job)
             return job
-        job["cancel_requested"] = True
-        control = self.controls.get(job_id)
-        if control:
-            control.cancel_event.set()
-        elif job["status"] == "queued":
-            job.update(status="cancelled", finished=now())
-        self._save(job)
-        return job
 
     def retry(self, job_id):
         old = self.jobs[job_id]
@@ -143,33 +145,41 @@ class JobManager:
     def _loop(self):
         while True:
             job_id = self.queue.get()
-            job = self.jobs[job_id]
-            if job["status"] != "queued":
-                continue
+            try:
+                self._run_one(job_id)
+            except Exception:
+                logging.exception("Could not finish saving job %s", job_id)
+            finally:
+                self.queue.task_done()
+
+    def _run_one(self, job_id):
+        # Cancellation can leave an ID in the FIFO even after the video has been deleted.
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job or job["status"] != "queued":
+                return
             control = run.Control(self._progress(job))
             self.controls[job_id] = control
             job.update(status="running", started=now())
+        status, error = "succeeded", None
+        try:
             self._save(job)
-            try:
-                {"analysis": run_analysis, "experiment": run_experiment, "annotate": run_annotate}[job["type"]](self, job, control)
-                job.update(status="succeeded")
+            {"analysis": run_analysis, "experiment": run_experiment, "annotate": run_annotate}[job["type"]](self, job, control)
+        except run.Cancelled:
+            status = "cancelled"
+        except Exception as e:
+            status, error = "failed", f"{type(e).__name__}: {e}"
+        finally:
+            with self.lock:
                 for s in STAGES:
-                    if job["stages"][s] in ("running", "pending"):
+                    if status == "succeeded" and job["stages"][s] in ("running", "pending"):
                         job["stages"][s] = "done" if self._expected(job, s) else "skipped"
-                job["progress"]["fraction"] = 1.0
-            except run.Cancelled:
-                job.update(status="cancelled", error=None)
-                for s in STAGES:
-                    if job["stages"][s] == "running":
-                        job["stages"][s] = "cancelled"
-            except Exception as e:  # reported to the user, never swallowed
-                job.update(status="failed", error=f"{type(e).__name__}: {e}")
-                for s in STAGES:
-                    if job["stages"][s] == "running":
-                        job["stages"][s] = "failed"
-            finally:
-                job["finished"] = now()
+                    elif job["stages"][s] == "running":
+                        job["stages"][s] = status
+                if status == "succeeded":
+                    job["progress"]["fraction"] = 1.0
                 self.controls.pop(job_id, None)
+                job.update(status=status, error=error, finished=now())
                 self._save(job)
 
     @staticmethod

@@ -370,10 +370,11 @@ def create_app(settings=None):
     def delete_video(video_id: str):
         """Deletes the video and every analysis made from it, so no analysis is left pointing at a missing video."""
         video_or_404(video_id)
-        if any(j["video_id"] == video_id and j["status"] in ("queued", "running") for j in mgr.jobs.values()):
-            raise HTTPException(409, "A job is using this video")
-        removed = mgr.remove_jobs_of(video_id)
-        store.delete_video(video_id)
+        with mgr.lock:
+            if any(j["video_id"] == video_id and j["status"] in ("queued", "running") for j in mgr.jobs.values()):
+                raise HTTPException(409, "A job is using this video")
+            removed = mgr.remove_jobs_of(video_id)
+            store.delete_video(video_id)
         return Ok(dict(deleted=video_id, analyses_deleted=removed))
 
     @app.get("/api/videos/{video_id}/file")
