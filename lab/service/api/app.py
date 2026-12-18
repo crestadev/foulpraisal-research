@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import threading
 from functools import wraps
@@ -318,7 +319,6 @@ def create_app(settings=None):
 
     @app.get("/api/models")
     def models(verify: bool = False):
-        import os
         rows = []
         for spec in jr.list_models(os.environ.get("FOULPRAISAL_ORIGINAL_AI") or "."):
             exists = spec.path.is_file()
@@ -458,11 +458,12 @@ def create_app(settings=None):
         if req.jersey:
             try:
                 spec = jr.select_model(req.jersey.recipe, req.jersey.fold)
-            except ValueError as e:
+            except (ValueError, RuntimeError) as e:
                 raise HTTPException(422, str(e))
             if not spec.path.is_file():
                 raise HTTPException(422, f"The checkpoint for {spec.label} is not available on this machine")
         cfg = req.model_dump(exclude={"video_id", "calibrations"})
+        cfg["scripted_tracks"] = req.detector == "scripted_synthetic" and not os.environ.get("FOULPRAISAL_ORIGINAL_AI")
         if req.calibrations:
             for seg, payload in req.calibrations.items():
                 d = calibration_diagnostics(payload)
@@ -646,7 +647,7 @@ def create_app(settings=None):
         for m in req.models:
             try:
                 spec = jr.select_model(m.recipe, m.fold)
-            except ValueError as e:
+            except (ValueError, RuntimeError) as e:
                 raise HTTPException(422, str(e))
             if not spec.path.is_file():
                 raise HTTPException(422, f"The checkpoint for {spec.label} is not available on this machine")

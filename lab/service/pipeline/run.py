@@ -119,8 +119,11 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
     floor = detector.provenance.get("confidence_floor", 0.0)
     if min(config.player_conf, config.referee_conf, config.ball_conf) < floor:
         raise ValueError(f"Detection thresholds must be at least {floor:.2f} for this detector")
+    if embedder is None and not isinstance(detector, st.ScriptedDetector):
+        raise ValueError("Only the synthetic scene can supply scripted tracks")
     cap = cv2.VideoCapture(str(video))
-    associator = st.ByteTrackAssociator(timeline.fps, config.tracker_w_iou, config.tracker_w_app, config.tracker_app_thresh)
+    associator = None if embedder is None else st.ByteTrackAssociator(
+        timeline.fps, config.tracker_w_iou, config.tracker_w_app, config.tracker_app_thresh)
     camera = CameraTracker(config.camera)
     votes, colours, seen = defaultdict(Counter), defaultdict(list), Counter()
     width = height = None
@@ -144,10 +147,14 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
             keep = [i for i, (s, c) in enumerate(zip(d.conf, d.cls))
                     if (c in (st.PLAYER, st.GOALKEEPER) and s >= config.player_conf) or (c == st.REFEREE and s >= config.referee_conf)]
             h_xyxy, h_conf = d.xyxy[keep], d.conf[keep]
-            with timer("appearance"):
-                feats = embedder.embed(frame, h_xyxy) if keep else None
-            with timer("track"):
-                outputs = associator.update(h_xyxy, h_conf, feats, frame.shape)
+            if associator is None:
+                # The demo generator writes the same players in fixed order on every frame.
+                outputs = [dict(track_id=i + 1, xyxy=d.xyxy[i].tolist(), appearance_cosine=None) for i in keep]
+            else:
+                with timer("appearance"):
+                    feats = embedder.embed(frame, h_xyxy) if keep else None
+                with timer("track"):
+                    outputs = associator.update(h_xyxy, h_conf, feats, frame.shape)
             records = []
             for o in outputs:
                 j = max(range(len(keep)), key=lambda k: st.iou(o["xyxy"], h_xyxy[k])) if keep else None
@@ -500,8 +507,9 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
     manifest = dict(
         schema=SCHEMA, input=dict(sha256=jr.sha256(video), frames=summary["frames"], width=summary["width"], height=summary["height"]),
         timeline=dict(fps=timeline.fps, irregular=timeline.irregular, warnings=list(timeline.warnings), t=[round(float(v), 6) for v in timeline.t]),
-        stages=dict(detector=detector.provenance, appearance=embedder.provenance,
-                    tracker=st.ByteTrackAssociator.__name__, camera="keyframe-chained homography registration per shot (service.pipeline.camera)",
+        stages=dict(detector=detector.provenance, appearance=embedder.provenance if embedder is not None else None,
+                    tracker=st.ByteTrackAssociator.__name__ if embedder is not None else "scripted_synthetic",
+                    camera="keyframe-chained homography registration per shot (service.pipeline.camera)",
                     calibration=report["calibration"]["mode"], jersey=jersey["model"] if jersey else None),
         processing=dict(total_seconds=round(time.perf_counter() - started, 3), seconds={k: round(v, 3) for k, v in timer.seconds.items()},
                         ms_per_frame={k: round(1000 * v / frames, 3) for k, v in timer.seconds.items() if k in ("detect", "appearance", "track", "camera", "colour")},

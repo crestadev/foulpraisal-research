@@ -82,12 +82,14 @@ function ModelSummary({ settings, synthetic, stages }) {
           {stage?.hash_verified_against && <span className="text-xs text-green-700 dark:text-green-400"> · verified weights</span>}
         </dd>
       </div>)}
-      <div><dt className="text-xs text-slate-500">Tracking</dt><dd>{stages.tracker}</dd></div>
+      <div><dt className="text-xs text-slate-500">Tracking</dt><dd>{stages.tracker === "scripted_synthetic" ? "Scripted demo track IDs" : stages.tracker}</dd></div>
     </dl>;
   }
   const rows = [
     ["Finds players and the ball", settings.detector === "scripted_synthetic" ? "Scripted positions of the demo clip (no model)" : "YOLO26, original Foulpraisal weights", settings.detector === "scripted_synthetic" || models?.stages?.detector],
-    ["Follows each player", "ByteTrack with OSNet appearance matching", models?.stages?.appearance],
+    settings.detector === "scripted_synthetic" && !models?.original_configured
+      ? ["Track IDs", "Scripted demo tracks. Tracking and appearance models are skipped.", true]
+      : ["Follows each player", "ByteTrack with OSNet appearance matching", models?.stages?.appearance],
     ["Reads shirt numbers", settings.jersey ? `${RECIPES.find(([r]) => r === settings.recipe)?.[1]}${settings.fold ? `, held-out match ${settings.fold}` : ""}` : "Off", true],
     ["Hardware available", !gpu ? "Checking…" : gpu.available ? `${gpu.name} and CPU` : "CPU only", true],
   ];
@@ -115,8 +117,8 @@ function Num({ label, hint, value, onChange, min, max }) {
 }
 
 function AdvancedSettings({ settings, set, video }) {
-  const floor = useLab().config?.detector_floor ?? 0.10;
   const { models, config } = useLab();
+  const floor = config?.detector_floor ?? 0.10;
   const available = (r, f) => models?.jersey?.find((m) => m.recipe === r && (m.fold || null) === (f || null))?.available;
   const spec = models?.jersey?.find((m) => m.recipe === settings.recipe && (m.fold || null) === (settings.fold || null));
   const research = settings.recipe !== "historical";
@@ -131,7 +133,7 @@ function AdvancedSettings({ settings, set, video }) {
             <Num label="Ball" min={floor} max={0.99} value={settings.ball_conf} onChange={(v) => set("ball_conf", v)} hint="Kept low because the ball is small." />
           </div>
         </div>
-        <div>
+        {(settings.detector !== "scripted_synthetic" || models?.original_configured) && <div>
           <h3 className="mb-2">Player tracking</h3>
           <div className="grid gap-3 sm:grid-cols-3">
             <Num label="Position weight" min={0} max={1} value={settings.tracker_w_iou} onChange={(v) => set("tracker_w_iou", v)} hint="How much box overlap decides who is who." />
@@ -139,7 +141,7 @@ function AdvancedSettings({ settings, set, video }) {
             <Num label="Appearance limit" min={0} max={1} value={settings.tracker_app_thresh} onChange={(v) => set("tracker_app_thresh", v)} hint="Matches that look less alike are refused." />
           </div>
           <p className="hint mt-2">The defaults are the settings of the original Foulpraisal application.</p>
-        </div>
+        </div>}
         <div>
           <h3 className="mb-2">Shirt-number model</h3>
           <select className="input" value={settings.recipe} disabled={!settings.jersey} aria-label="Shirt-number model"
@@ -289,7 +291,8 @@ export default function Overview() {
   const flow = workflow({ video, job: shown, report: mine && shown?.id === activeJobId ? report : null });
   const synthetic = video?.source_kind === "synthetic_demo";
   const historical = models?.jersey?.find((m) => m.recipe === "historical")?.available;
-  const ready = !models || (!!models.stages?.appearance && (settings.detector === "scripted_synthetic" || !!models.stages?.detector));
+  const scripted = synthetic && settings.detector === "scripted_synthetic";
+  const ready = !!models && ((scripted && !models.original_configured) || (!!models.stages?.appearance && (scripted || !!models.stages?.detector)));
   const needsFold = settings.jersey && settings.recipe !== "historical" && !settings.fold;
   const noFrames = settings.jersey && !settings.arms.length && !settings.full;
   const floor = lab.config?.detector_floor ?? 0.10;
@@ -390,7 +393,7 @@ export default function Overview() {
                   <Toggle checked={settings.annotate} onChange={(v) => set("annotate", v)} label="Create an annotated video" hint="The video with player boxes, track numbers and team colours drawn on it." />
                   <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-900/50"><ModelSummary settings={settings} synthetic={synthetic} /></div>
                   <AdvancedSettings settings={settings} set={set} video={video} />
-                  {!ready && <Notice>The detector weights were not found. Set <code>FOULPRAISAL_ORIGINAL_AI</code> to the <code>ai</code> folder of the original application and restart.</Notice>}
+                  {!ready && models && <Notice>The selected analysis needs the original {scripted ? "appearance model" : "detector and appearance model"}. Check <code>FOULPRAISAL_ORIGINAL_AI</code> and the private weights.</Notice>}
                   {["failed", "cancelled"].includes(shown?.status) && !again && (
                     <Notice>{shown.status === "failed" ? <><b>The last analysis failed.</b> {shown.error}</> : "The last analysis was stopped."}</Notice>
                   )}

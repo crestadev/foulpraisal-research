@@ -65,7 +65,8 @@ The multi-view foul-recognition experiments are a separate research stream and a
 ## Requirements
 
 - Windows or Linux, Python 3.12, and an NVIDIA GPU is recommended (CPU works but is slow). Developed on an RTX 5070 Ti with CUDA 12.8.
-- The **read-only original application**, for its detector, ReID and tracker code and weights. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. It is never modified.
+- Uploaded videos require the **read-only original application** for its detector, ReID and tracker. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. The Lab never modifies it.
+- To explore the generated demo without private weights, leave `FOULPRAISAL_ORIGINAL_AI` unset. Create a synthetic clip, select **Calibrate pitch**, fill in the known points, save and analyse with shirt reading off. Positions and track IDs come from the generator. The Lab still computes camera registration, calibrated movement, charts and exports. This path provides no evidence about detector or tracker performance.
 - **Private checkpoints** (never committed):
 
   | File | Location |

@@ -230,7 +230,7 @@ def run_analysis(mgr, job, control):
     job["stages"]["timeline"] = "running"
     cfg = job["config"]
     detector = build_detector(cfg, store, job["video_id"])
-    embedder = cached("reid", stages.ReidEmbedder)
+    embedder = None if cfg.get("scripted_tracks") else cached("reid", stages.ReidEmbedder)
     reader = reader_for(cfg["jersey"]) if cfg.get("jersey") else None
     payloads = read_json(d / "calibrations.json") or None
     pre = read_json(d / "pre_calibration.json")

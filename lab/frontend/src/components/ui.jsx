@@ -169,7 +169,8 @@ export function ProvenanceBanner({ provenance }) {
   if (provenance.detector?.kind === "scripted_synthetic") {
     return (
       <div className="mb-4 rounded-xl border border-violet-300 bg-violet-50 px-4 py-2.5 text-sm text-violet-900 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200" data-testid="provenance">
-        <b>Synthetic demonstration.</b> Player positions are scripted from a generated scene, not detected by a model.
+        <b>Synthetic demonstration.</b> Player positions come from the generated scene.
+        {provenance.tracker === "scripted_synthetic" && " Track IDs also come from the scene. Tracking and appearance models were skipped."}
       </div>
     );
   }
