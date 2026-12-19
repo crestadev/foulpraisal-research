@@ -17,21 +17,22 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from .. import foul
 from ..jersey import inference as jr
 from ..pipeline import calibration as cal
 from ..pipeline import camera as cam
 from ..pipeline import export, run
 from ..pipeline.stages import DETECTOR_FLOOR
 from . import raw as rawmod
-from . import research
-from .jobs import JobManager, pipeline_config, report_metadata
+from . import incidents, research
+from .jobs import JobManager, job_videos, pipeline_config, report_metadata
 from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_settings, new_id, now, probe_video, read_frame_jpeg, read_json, sha256_file,
                     write_json)
 
 LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "projection", "pitch", "motion")
 DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "motion"]
 ARMS = (1, 5, 25)
-VERSION = "1.1"
+VERSION = "1.2"
 
 
 def safe(obj):
@@ -344,7 +345,7 @@ def create_app(settings=None):
             base = Path(original)
             stages = dict(detector=(base / "using_models" / "yolo_detection" / "best.pt").is_file(),
                           appearance=(base / "using_models" / "reid" / "osnet_x0_25_soccernet.pth").is_file())
-        return Ok(dict(jersey=rows, stages=stages, original_configured=bool(original), notice=jr.GENERALIZATION_NOTICE,
+        return Ok(dict(jersey=rows, stages=stages, foul=foul.availability(), original_configured=bool(original), notice=jr.GENERALIZATION_NOTICE,
                        note="Checkpoints are private artifacts and are never part of the repository."))
 
     # ------------------------------------------------------------ videos
@@ -405,7 +406,7 @@ def create_app(settings=None):
         """Deletes the video and every analysis made from it, so no analysis is left pointing at a missing video."""
         video_or_404(video_id)
         with mgr.lock:
-            if any(j["video_id"] == video_id and j["status"] in ("queued", "running") for j in mgr.jobs.values()):
+            if any(video_id in job_videos(j) and j["status"] in ("queued", "running") for j in mgr.jobs.values()):
                 raise HTTPException(409, "A job is using this video")
             removed = mgr.remove_jobs_of(video_id)
             store.delete_video(video_id)
@@ -485,7 +486,7 @@ def create_app(settings=None):
     @app.get("/api/jobs")
     def list_jobs():
         known = {v["id"] for v in store.list_videos()}
-        return Ok([dict(j, video_missing=j["video_id"] not in known) for j in mgr.list()])
+        return Ok([dict(j, video_missing=not job_videos(j) <= known) for j in mgr.list()])
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: str):
@@ -500,11 +501,56 @@ def create_app(settings=None):
     @app.post("/api/jobs/{job_id}/retry", status_code=202)
     @locked(edit_lock)
     def retry(job_id: str):
-        job_or_404(job_id)
+        job = job_or_404(job_id)
+        if job["type"] == "foul" and job["status"] in ("failed", "cancelled"):
+            check_incident(job["config"])
         try:
             return Ok(mgr.retry(job_id), status_code=202)
         except ValueError as e:
             raise HTTPException(409, str(e))
+
+    # One grouped incident per job, independent of tracking and pitch calibration.
+    def check_incident(config):
+        try:
+            incidents.sources(store, config["views"])
+        except KeyError:
+            raise HTTPException(404, "Unknown incident video")
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        model = foul.availability()
+        if not model["available"]:
+            raise HTTPException(503, " ".join(model["issues"]))
+
+    @app.post("/api/incidents", status_code=202)
+    @locked(edit_lock)
+    def submit_incident(req: incidents.Incident):
+        config = req.model_dump()
+        check_incident(config)
+        return Ok(mgr.submit("foul", req.views[0].video_id, config), status_code=202)
+
+    def incident_result(job_id):
+        job = job_or_404(job_id)
+        if job["type"] != "foul":
+            raise HTTPException(400, "This job is not a foul review")
+        if job["status"] != "succeeded":
+            raise HTTPException(409, f"The incident job is {job['status']}. No result is available.")
+        return store.jobs / job_id
+
+    @app.get("/api/incidents/{job_id}")
+    def get_incident(job_id: str, download: bool = False):
+        path = incident_result(job_id) / "incident.json"
+        if not path.is_file():
+            raise HTTPException(404, "Incident result unavailable")
+        return FileResponse(path, media_type="application/json", filename=f"incident-{job_id}.json" if download else None)
+
+    @app.get("/api/incidents/{job_id}/samples/{index}")
+    def incident_samples(job_id: str, index: int):
+        path = incident_result(job_id) / f"samples-{index}.jpg"
+        if not 0 <= index < len(mgr.get(job_id)["config"]["views"]) or not path.is_file():
+            raise HTTPException(404, "Unknown camera view")
+        return FileResponse(path, media_type="image/jpeg")
 
     # ------------------------------------------------------------ results
     @app.get("/api/jobs/{job_id}/report")
