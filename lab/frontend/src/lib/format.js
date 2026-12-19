@@ -35,6 +35,11 @@ export function sortByNullable(rows, key, desc = true) {
 export const TEAM = { 1: { name: "Team 1", color: "#3b82f6" }, 2: { name: "Team 2", color: "#ef4444" }, 0: { name: "Unassigned", color: "#94a3b8" } };
 
 export const REASON_LABELS = {
+  absent: "track missing from this frame",
+  unavailable: "no measurement recorded",
+  speed_window: "too few nearby observations to estimate speed",
+  speed_limit: "estimated speed exceeded the limit",
+  insufficient_observation: "insufficient measured time for this track",
   segment_not_calibrated: "in a camera shot that is not calibrated",
   camera_unreliable: "camera movement could not be followed",
   extrapolated: "outside the area between the calibration landmarks",

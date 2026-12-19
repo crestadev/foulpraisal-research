@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { reviewLink } from "../lib/playerReview.js";
 import { ChevronDown, ChevronUp, Gauge, Route, Target, Users } from "lucide-react";
 import { Card, Chip, CoverageBar, Stat } from "./ui.jsx";
 import { fmt, fmtPct, isNum, reasonLabel, sortByNullable, TEAM, MISSING } from "../lib/format.js";
@@ -20,7 +22,7 @@ export function SummaryCards({ report }) {
 }
 
 const COLUMNS = [
-  { key: "distance", label: "Distance (m)", digits: 0 },
+  { key: "distance", label: "Distance (m)", digits: 2 },
   { key: "avg_speed", label: "Avg speed (km/h)", digits: 1 },
   { key: "max_speed", label: "Top speed (km/h)", digits: 1 },
   { key: "sprints", label: "Sprints", digits: 0 },
@@ -58,7 +60,7 @@ function TeamTable({ team, rows, measuredOnly }) {
           <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
             {sorted.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/40">
-                <td className="td whitespace-nowrap font-medium"><span className="mr-2 text-slate-400">#{p.id}</span><Shirt jersey={p.jersey} /></td>
+                <td className="td whitespace-nowrap font-medium"><Link className="mr-2 text-blue-600 underline dark:text-blue-400" to={reviewLink(p.id)} aria-label={`Review track ${p.id}`}>#{p.id}</Link><Shirt jersey={p.jersey} /></td>
                 {measuredOnly ? COLUMNS.map((c) => (
                   <td key={c.key} className="td" title={p.status === "measured" ? undefined : reasonText(p.missing)}>
                     {c.cov ? <CoverageBar fraction={p.coverage} /> : isNum(p[c.key]) ? p[c.key].toFixed(c.digits) : <span className="text-slate-300 dark:text-slate-600">{MISSING}</span>}
@@ -84,7 +86,7 @@ export function PlayerTable({ rows, hasMovement }) {
         })}
       </div>
       <p className="hint mt-2">
-        # is the lab's track number: one continuous sighting of a player. A player who leaves the picture and returns gets a new one.
+        Select a track number to review its movement. A player who leaves and returns may have another track ID.
         {hasMovement && " A dash means too little trusted data for that player. Hover it for the reason. Distance counts only the time a player was measured."}
       </p>
     </div>

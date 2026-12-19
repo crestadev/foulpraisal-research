@@ -72,7 +72,7 @@ export default function Tactical() {
           <input type="range" className="min-w-0 flex-1" min={t0} max={t1} step={0.1} value={now} onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)); }} aria-label="Time" />
           <span className="w-28 text-right text-sm tabular-nums text-slate-600 dark:text-slate-300">{fmtClock(now)} / {fmtClock(t1)}</span>
         </div>
-        <p className="hint mt-2">Dots show players measured at this moment. A path stops where a player could not be measured.
+        <p className="hint mt-2">Select a dot to review that track at its displayed frame. A path stops where a player could not be measured.
           {calibrated < shots.length && ` ${calibrated} of ${shots.length} camera shots are calibrated, so other parts of the video show nothing here.`}</p>
         <Advanced title={`Choose players (${shown ? shown.length : ids.length} of ${ids.length} shown)`} className="mt-3">
           <div className="flex flex-wrap gap-1.5">

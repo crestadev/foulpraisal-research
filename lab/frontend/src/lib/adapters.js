@@ -15,7 +15,7 @@ export function playerRows(report) {
     sprints: p.sprints,
     observed_seconds: p.observed_seconds,
     coverage: p.coverage_of_clip,
-    seen: isNum(p.detections) && report.timing?.fps ? p.detections / report.timing.fps : null,
+    seen: p.visible_seconds ?? (isNum(p.detections) && report.timing?.fps ? p.detections / report.timing.fps : null),
     missing: p.missing_by_reason || {},
     jersey: report.players?.[p.player_id]?.jersey_advisory || null,
   }));

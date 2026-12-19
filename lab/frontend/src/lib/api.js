@@ -55,6 +55,7 @@ export const api = {
   cancel: (id) => request(`/api/jobs/${id}/cancel`, json("POST")),
   retry: (id) => request(`/api/jobs/${id}/retry`, json("POST")),
   report: (id) => request(`/api/jobs/${id}/report`),
+  review: (id, start, revision, signal) => request(`/api/jobs/${id}/review${q({ start, revision })}`, { signal }),
   rawFrames: (id, offset, limit) => request(`/api/jobs/${id}/raw/frames${q({ offset, limit })}`),
   rawMovement: (id, offset, limit, trackId) => request(`/api/jobs/${id}/raw/movement${q({ offset, limit, track_id: trackId })}`),
   jersey: (id) => request(`/api/jobs/${id}/jersey`),

@@ -416,6 +416,7 @@ export default function Overview() {
                       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{flow.next.text}</p>
                       {flow.next.to && <Link to={flow.next.to} className="btn btn-primary mt-3">{flow.next.action}<ArrowRight size={15} /></Link>}
                       {flow.calibrated && flow.measured && <Link to="/tactical" className="btn ml-2 mt-3">Tactical view</Link>}
+                      {results && report.player_table.length > 0 && <Link to="/review" className="btn mt-3 w-full">Review a player</Link>}
                     </div>
                     <ModelSummary stages={results ? manifest?.stages : null} settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
                     <button className="btn w-full" onClick={() => setAgain(true)}><RefreshCw size={14} />Analyse again with other settings</button>

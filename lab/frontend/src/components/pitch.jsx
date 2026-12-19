@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { Link } from "react-router-dom";
+import { reviewLink } from "../lib/playerReview.js";
 import { TEAM } from "../lib/format.js";
 import { splitRuns } from "../lib/adapters.js";
 
@@ -55,8 +57,10 @@ export function TrajectoryMap({ trajectories, pitch, filter, tRange, atTime, tra
           <g key={id}>
             {splitRuns(pts).map((run, i) => run.length > 1 && (
               <polyline key={i} points={run.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={color} strokeWidth="0.5" strokeOpacity={dense ? 0.55 : 0.85} strokeLinejoin="round" strokeLinecap="round" />))}
-            {present && <circle cx={now.x} cy={now.y} r="1.5" fill={color} stroke="white" strokeWidth="0.3" />}
-            {present && <text x={now.x} y={now.y - 2.1} fontSize="2.3" textAnchor="middle" fill="white" fontWeight="600" fontFamily="sans-serif" stroke="rgba(0,0,0,0.5)" strokeWidth="0.5" paintOrder="stroke">{labels[id] ?? id}</text>}
+            {present && <Link to={reviewLink(id, now.frame)} aria-label={`Review track ${id} at frame ${now.frame}`}>
+              <circle cx={now.x} cy={now.y} r="1.5" fill={color} stroke="white" strokeWidth="0.3" />
+              <text x={now.x} y={now.y - 2.1} fontSize="2.3" textAnchor="middle" fill="white" fontWeight="600" fontFamily="sans-serif" stroke="rgba(0,0,0,0.5)" strokeWidth="0.5" paintOrder="stroke">{labels[id] ?? id}</text>
+            </Link>}
           </g>
         );
       })}
