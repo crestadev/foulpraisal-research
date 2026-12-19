@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { frameAt, splitObservations, gaps, reviewLink } from "../src/lib/playerReview.js";
+import { assignment, frameAt, splitObservations, gaps, reviewLink } from "../src/lib/playerReview.js";
+
+it("keeps reviewed identities attached to their exact track and frame range", () => {
+  const log = { active: [{ track_id: 4, identity: "P8", start: 10, end: 20, team: 1 }] };
+  expect(assignment(log, "4", 20).identity).toBe("P8");
+  expect(assignment(log, "4", 21)).toBeUndefined();
+  expect(assignment(log, "8", 12)).toBeUndefined();
+});
 
 it("uses recorded times for frame selection and clamps to the clip", () => {
   const times = [0, 0.032, 0.22, 0.25];

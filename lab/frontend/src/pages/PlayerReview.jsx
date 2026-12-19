@@ -4,9 +4,10 @@ import { ChevronLeft, ChevronRight, Download, Pause, Play } from "lucide-react";
 import { useLab } from "../context/LabContext.jsx";
 import { Card, NeedAnalysis, Notice, PageHeader, ProvenanceBanner } from "../components/ui.jsx";
 import { PitchSvg } from "../components/pitch.jsx";
+import TrackCorrections from "../components/TrackCorrections.jsx";
 import { api } from "../lib/api.js";
 import { fmt, reasonLabel, TEAM } from "../lib/format.js";
-import { frameAt, gaps, splitObservations, WINDOW } from "../lib/playerReview.js";
+import { assignment, frameAt, gaps, splitObservations, WINDOW } from "../lib/playerReview.js";
 
 function useWindow(job, start, revision) {
   const [page, setPage] = useState(null);
@@ -79,6 +80,13 @@ function Review({ job, report, manifest, revision }) {
   const [frame, setFrame] = useState(initial);
   const video = useRef(null);
   const [playing, setPlaying] = useState(false);
+  const [log, updateLog] = useState(null);
+  const [logError, setLogError] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.corrections(job.id).then((data) => { if (live) updateLog(data); }).catch((e) => { if (live) setLogError(e.message); });
+    return () => { live = false; };
+  }, [job.id]);
   const [playbackError, setPlaybackError] = useState(null);
   const start = Math.floor(frame / WINDOW) * WINDOW;
   const { frames, error, retry } = useWindow(job.id, start, revision);
@@ -89,7 +97,9 @@ function Review({ job, report, manifest, revision }) {
   const trail = useMemo(() => splitObservations(rows, "distance"), [rows]);
   const [length, pitchWidth] = report.pitch;
   const reason = !frames ? null : !sample ? "absent" : sample.reason || (sample.speed == null ? "unavailable" : null);
-  const colour = TEAM[player.team]?.color ?? TEAM[0].color;
+  const correction = assignment(log, id, frame);
+  const teamColour = (p) => TEAM[assignment(log, p.id, frame)?.team ?? p.team]?.color;
+  const colour = TEAM[correction?.team ?? player.team]?.color ?? TEAM[0].color;
   const select = (track) => setParams({ track, frame: String(frame) }, { replace: true });
   function seek(i) {
     const target = Math.min(times.length - 1, Math.max(0, i));
@@ -126,7 +136,7 @@ function Review({ job, report, manifest, revision }) {
               className={`absolute border-2 hover:bg-white/20 ${selected ? "z-10 bg-white/10" : "opacity-70 hover:opacity-100"}`}
               onClick={() => select(p.id)} style={{ left: x / width * 100 + "%", top: y / height * 100 + "%",
                 width: (right - x) / width * 100 + "%", height: (bottom - y) / height * 100 + "%",
-                borderColor: selected ? "white" : TEAM[p.team]?.color }}>
+                borderColor: selected ? "white" : teamColour(p) }}>
               {selected && <span className="absolute left-0 top-0 rounded-sm bg-slate-950 px-1 text-xs font-semibold text-white">#{id}</span>}
             </button>;
           })}
@@ -146,12 +156,16 @@ function Review({ job, report, manifest, revision }) {
       {error ? <Notice>{error.message} <button className="btn" onClick={retry}>Retry</button></Notice> : !frames ?
         <p role="status">Loading track observations…</p> :
         <Timeline rows={rows} index={index} times={times.slice(start, start + frames.length)} seek={(i) => seek(start + i)} />}
+      {logError && <Notice>{logError}</Notice>}
+      {log && <TrackCorrections key={id} job={job.id} id={id} frame={frame} team={player.team} first={player.first_frame}
+        log={log} update={updateLog} seek={(track, i) => { seek(i); setParams({ track, frame: String(i) }, { replace: true }); }} />}
     </div>
     <Card className="min-w-0 !p-4">
       <label className="label" htmlFor="selected-track">Selected player</label>
       <select className="input" id="selected-track" value={id} onChange={(e) => select(e.target.value)}>
         {Object.entries(players).map(([key, p]) => <option key={key} value={key}>Track {key} · {TEAM[p.team]?.name}</option>)}
       </select>
+      {correction && <p className="mt-2 text-sm font-medium">Reviewed · {correction.identity} · {TEAM[correction.team].name}</p>}
       {player.jersey_advisory && <p className="hint mt-2">Shirt suggestion · {player.jersey_advisory.number ?? player.jersey_advisory.status}</p>}
       <dl className="my-4 grid grid-cols-2 gap-3 rounded-xl bg-blue-50 p-3 text-blue-950 dark:bg-blue-950/40 dark:text-blue-100">
         {metric("Speed now", sample?.speed, "km/h")}{metric("Distance so far", sample?.distance, "m")}
@@ -161,7 +175,7 @@ function Review({ job, report, manifest, revision }) {
         {trail.map((line) => <polyline key={line[0].i} points={line.filter((p) => p.i <= index).map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="white" strokeWidth=".7" />)}
         {boxes.filter((p) => p.x != null && p.y != null).map((p) =>
           <circle key={p.id} cx={p.x} cy={p.y} r={id === p.id ? 2.1 : 1.5} stroke="white" strokeWidth=".45"
-            fill={TEAM[p.team]?.color} className="cursor-pointer" onClick={() => select(p.id)}><title>Track {p.id}</title></circle>)}
+            fill={teamColour(p)} className="cursor-pointer" onClick={() => select(p.id)}><title>Track {p.id}</title></circle>)}
       </PitchSvg>
       <p className="hint mt-2">Pick a player on the video or pitch. The white trail covers the current chart window.</p>
       <h3 className="mt-4 border-t pt-3 dark:border-slate-700" style={{ borderTopColor: colour }}>Track {id} · whole clip</h3>

@@ -134,6 +134,16 @@ class AnnotateRequest(BaseModel):
         return v
 
 
+class TrackCorrection(BaseModel):
+    track_id: int = Field(ge=0)
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    team: Literal[0, 1, 2]
+    identity: str = Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    reason: str = Field(min_length=1, max_length=240)
+    version: int = Field(ge=0)
+
+
 class DemoRequest(BaseModel):
     frames: int = Field(120, ge=60, le=300)
     camera_cut: Optional[int] = Field(None, ge=30)
@@ -503,6 +513,48 @@ def create_app(settings=None):
         job = analysis_or_409(job_id)
         return Ok(dict(report=read_json(out_dir(job_id) / "report.json"), manifest=read_json(out_dir(job_id) / "manifest.json"), freshness=freshness(job),
                        provenance=rawmod.provenance(out_dir(job_id))))
+
+    # Human assignments are a reversible layer over the original tracking records.
+    def correction_log(job_id):
+        analysis_or_409(job_id)
+        events = read_json(store.job_dir(job_id) / "corrections.json", [])
+        removed = {event["undo"] for event in events if "undo" in event}
+        active = [event for event in events if "undo" not in event and event["id"] not in removed]
+        return dict(job_id=job_id, version=len(events), events=events, active=active)
+
+    @app.get("/api/jobs/{job_id}/corrections")
+    def corrections(job_id: str):
+        return Ok(correction_log(job_id))
+
+    @app.post("/api/jobs/{job_id}/corrections")
+    @locked(edit_lock)
+    def correct(job_id: str, item: TrackCorrection):
+        log = correction_log(job_id)
+        if item.version != log["version"]:
+            raise HTTPException(409, "Another correction was saved. Reload before editing.")
+        track = raw_of(job_id).tracks.get(item.track_id)
+        if not track or track["cls"] not in run.PEOPLE:
+            raise HTTPException(404, "Unknown player track")
+        if not item.reason.strip() or item.start > item.end or item.start not in track["frames"] or item.end not in track["frames"]:
+            raise HTTPException(422, "Give a reason and choose a range starting and ending on this track.")
+        for old in log["active"]:
+            if item.start <= old["end"] and old["start"] <= item.end:
+                if item.track_id == old["track_id"] or item.identity == old["identity"]:
+                    raise HTTPException(409, "Overlapping track or player assignment. Undo the prior assignment or adjust the range.")
+        event = dict(item.model_dump(exclude={"version"}), id=new_id(), recorded=now(), original_team=track["team"],
+                     report_revision=freshness(analysis_or_409(job_id))["report_revision"])
+        write_json(store.job_dir(job_id) / "corrections.json", [*log["events"], event])
+        return Ok(correction_log(job_id))
+
+    @app.post("/api/jobs/{job_id}/corrections/{event_id}/undo")
+    @locked(edit_lock)
+    def undo_correction(job_id: str, event_id: str):
+        log = correction_log(job_id)
+        if not any(event["id"] == event_id for event in log["active"]):
+            raise HTTPException(409, "No active correction with this ID")
+        event = dict(undo=event_id, id=new_id(), recorded=now())
+        write_json(store.job_dir(job_id) / "corrections.json", [*log["events"], event])
+        return Ok(correction_log(job_id))
 
     @app.get("/api/jobs/{job_id}/review")
     @locked(export.publication_lock)

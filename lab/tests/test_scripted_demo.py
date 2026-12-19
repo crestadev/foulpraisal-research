@@ -51,6 +51,19 @@ class StandaloneDemo(unittest.TestCase):
             self.assertEqual(client.get(url).json()["frames"][0][0]["reason"], "speed_window")
             self.assertEqual(client.get(url, params={"start": 90}).json()["frames"], [])
             self.assertEqual(client.get(f"/api/videos/{vid}/file").status_code, 200)
+            changes = f"/api/jobs/{jid}/corrections"
+            edit = dict(track_id=1, start=0, end=40, identity="P9", team=2, reason="Review", version=0)
+            self.assertEqual(client.post(changes, json=dict(edit, end=999)).status_code, 422)
+            log = client.post(changes, json=edit).json()
+            self.assertEqual(len(log["active"]), 1)
+            self.assertEqual(client.post(changes, json=edit).status_code, 409)
+            self.assertEqual(client.post(changes, json=dict(edit, version=1, track_id=2)).status_code, 409)
+            other = dict(edit, version=1, start=41, end=89, identity="P10")
+            self.assertEqual(len(client.post(changes, json=other).json()["active"]), 2)
+            undo = client.post(f"{changes}/{log['active'][0]['id']}/undo").json()
+            self.assertEqual(len(undo["events"]), 3)
+            self.assertEqual(len(undo["active"]), 1)
+            self.assertEqual(client.get(f"/api/jobs/{jid}/report").json(), bundle)
             url = f"/api/jobs/{jid}/calibration/0"
             mixed = dict(cal, frame_index=None, frame_indices=[0, 0, 0, 10, 10, 10])
             mixed["image_points"] = [[x - shift, y] for (x, y), shift in zip(cal["image_points"], mixed["frame_indices"])]
@@ -61,6 +74,7 @@ class StandaloneDemo(unittest.TestCase):
             self.assertEqual(client.put(url, json=mixed).status_code, 200)
             self.assertEqual(client.get(f"/api/jobs/{jid}/review").status_code, 409)
             self.assertFalse(client.post(f"/api/jobs/{jid}/reanalyse").json()["models_run"])
+            self.assertEqual(client.get(changes).json(), undo)
             for name in ("players.csv", "tracks.csv"):
                 self.assertEqual(client.get(f"/api/jobs/{jid}/artifacts/{name}").status_code, 200)
             self.assertEqual(client.get(f"/api/jobs/{jid}/artifacts/annotated.mp4").status_code, 409)

@@ -1,5 +1,9 @@
 export const WINDOW = 600;
 
+export function assignment(log, track, frame) {
+  return log?.active.find((item) => String(item.track_id) === track && item.start <= frame && frame <= item.end);
+}
+
 // Presentation times may be irregular. A frame lasts until the following timestamp.
 export function frameAt(times, time) {
   let lo = 0, hi = times.length;
