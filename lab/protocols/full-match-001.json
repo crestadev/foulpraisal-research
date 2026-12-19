@@ -1,0 +1,20 @@
+{
+  "id": "full-match-001",
+  "scanner_commit": "e0e50799868d3e2efd7e92282d8200195f751956",
+  "model": "V7c",
+  "rule": {
+    "window_s": 3.0, "stride_s": 1.5, "gap_s": 0.5, "threshold": 0.5,
+    "context_s": 15.0, "min_context": 2, "min_lift": 0.10, "separation_s": 6.0
+  },
+  "population": "Authorised unseen regulation matches, one continuous recording per match, two fully annotated halves including stoppage time",
+  "reference": "First live infringement of a referee-awarded foul, penalty or explicit advantage. No replay labels, offside or shootouts.",
+  "time_base": "Seconds from the first video frame, half start inclusive and end exclusive",
+  "minimum_half_s": 2700,
+  "alert": "Retained Phase 4 window centre in a scored half. All unmatched in-half alerts including replays count as false positives.",
+  "coverage": "Require complete scored-window coverage and no timestamp gaps over 0.5 seconds within either half. Never drop a match.",
+  "matching": "Within each half maximise one-to-one matches, then minimise total absolute time error. Resolve ties chronologically.",
+  "primary_tolerance_s": 3,
+  "sensitivity_tolerances_s": [1, 5],
+  "primary_metrics": ["precision", "recall", "f1", "false_alerts_per_hour"],
+  "bootstrap": {"unit": "match", "draws": 10000, "seed": 20261219, "percentiles": [2.5, 97.5]}
+}
