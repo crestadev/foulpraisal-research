@@ -21,14 +21,14 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .. import foul
+from .. import evaluation, foul
 from ..jersey import inference as jr
 from ..pipeline import calibration as cal
 from ..pipeline import camera as cam
 from ..pipeline import export, run
 from ..pipeline.stages import DETECTOR_FLOOR
 from . import raw as rawmod
-from . import incidents, research, scans
+from . import evaluations, incidents, research, scans
 from .jobs import JobManager, job_videos, pipeline_config, report_metadata
 from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_settings, new_id, now, probe_video, read_frame_jpeg, read_json, sha256_file,
                     write_json)
@@ -36,7 +36,7 @@ from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_setti
 LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "projection", "pitch", "motion")
 DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "motion"]
 ARMS = (1, 5, 25)
-VERSION = "1.3"
+VERSION = "1.4"
 
 
 def safe(obj):
@@ -528,8 +528,14 @@ def create_app(settings=None):
             check_incident(job["config"])
         if job["type"] == "foul_scan" and job["status"] in ("failed", "cancelled"):
             check_scan(job["video_id"])
+        if job["type"] == "foul_evaluation" and job["status"] in ("failed", "cancelled"):
+            require_v7c()
         try:
             return Ok(mgr.retry(job_id), status_code=202)
+        except KeyError:
+            raise HTTPException(404, "Missing cohort recording")
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
         except ValueError as e:
             raise HTTPException(409, str(e))
 
@@ -591,6 +597,49 @@ def create_app(settings=None):
         except (OSError, subprocess.SubprocessError):
             raise HTTPException(422, "Could not render the local preview")
         return Response(clip, media_type="video/mp4", headers={"Cache-Control": "private, no-store"})
+
+    @app.get("/api/evaluations/protocol")
+    def evaluation_protocol():
+        return Ok(evaluation.PROTOCOL)
+
+    @app.post("/api/evaluations", status_code=202)
+    @locked(edit_lock)
+    def submit_evaluation(req: evaluation.Cohort):
+        try:
+            evaluations.check_sources(mgr, req)
+        except KeyError:
+            raise HTTPException(404, "Unknown cohort recording")
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        require_v7c()
+        return Ok(mgr.submit("foul_evaluation", req.matches[0].video_id, evaluations.registration(req), cohort=req),
+                  status_code=202)
+
+    def evaluation_dir(job_id):
+        job = job_or_404(job_id)
+        if job["type"] != "foul_evaluation":
+            raise HTTPException(400, "Expected a full-match evaluation")
+        if job["status"] != "succeeded":
+            raise HTTPException(409, f"Evaluation is {job['status']}. No complete cohort report is available.")
+        directory = store.jobs / job_id
+        if not (directory / "evaluation.json").is_file():
+            raise HTTPException(404, "Evaluation result unavailable")
+        return directory
+
+    @app.get("/api/evaluations/{job_id}")
+    def evaluation_report(job_id: str, download: bool = False):
+        path = evaluation_dir(job_id) / "evaluation.json"
+        return FileResponse(path, media_type="application/json",
+                            filename=f"evaluation-{job_id}.json" if download else None)
+
+    @app.get("/api/evaluations/{job_id}/export/{table}")
+    def evaluation_table(job_id: str, table: Literal["events", "matches"]):
+        path = evaluation_dir(job_id) / evaluations.EXPORTS[table]
+        if not path.is_file():
+            raise HTTPException(404, "Evaluation table unavailable")
+        return FileResponse(path, media_type="text/csv", filename=f"evaluation-{job_id}-{table}.csv")
 
     # One grouped incident per job, independent of tracking and pitch calibration.
     def check_incident(config):

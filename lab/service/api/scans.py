@@ -41,10 +41,8 @@ def write_table(path, rows):
             writer.writerow([*(row[field] for field in fields), *(head["score"] for head in row["heads"])])
 
 
-def run_scan(mgr, job, control):
-    started = time.perf_counter()
-    store, directory = mgr.store, mgr.store.jobs / job["id"]
-    video_id = job["video_id"]
+def scan_recording(store, video_id, control):
+    """Same prediction path for interactive scans and held-out matches. Never receives reference labels."""
     meta = store.video_meta(video_id)
     check_video(meta)
     synthetic = meta["source_kind"] == "synthetic_demo"
@@ -66,14 +64,21 @@ def run_scan(mgr, job, control):
     spotting.score_windows(model, path, windows, control)
     control.report("select_peaks", 0, 1)
     indices = spotting.select_peaks(windows, synthetic)
+    return dict(video_id=video_id, sha256=meta["sha256"], synthetic=synthetic, provenance=model.provenance,
+                rule=spotting.RULE, coverage=coverage, windows=windows, candidate_indices=indices)
+
+
+def run_scan(mgr, job, control):
+    started = time.perf_counter()
+    directory = mgr.store.jobs / job["id"]
+    scan = scan_recording(mgr.store, job["video_id"], control)
+    windows, indices = scan["windows"], scan["candidate_indices"]
     write_table(directory / EXPORTS["windows"], windows)
     write_table(directory / EXPORTS["candidates"], (windows[i] for i in indices))
     control.check()
-    result = dict(schema="foulpraisal-scan/1", scan_id=job["id"], video_id=video_id, sha256=meta["sha256"],
-                  title=job["config"]["title"], synthetic=synthetic, provenance=model.provenance,
-                  rule=spotting.RULE, coverage=coverage, windows=windows, candidate_indices=indices,
-                  elapsed_s=time.perf_counter() - started,
-                  notice="Synthetic check only. No candidates." if synthetic else
+    result = dict(schema="foulpraisal-scan/1", scan_id=job["id"], **scan,
+                  title=job["config"]["title"], elapsed_s=time.perf_counter() - started,
+                  notice="Synthetic check only. No candidates." if scan["synthetic"] else
                   "Experimental single-view proposals. Times are window centres in the recording. Review footage for every call.")
     write_json(directory / "scan.json", result)
     control.report("select_peaks", 1, 1)

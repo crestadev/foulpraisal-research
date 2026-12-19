@@ -14,7 +14,7 @@ from ..jersey import inference as jr
 from ..jersey.comparison import compare_budget, primary_budget
 from ..pipeline import export, run, stages
 from ..pipeline import movement as mv
-from . import incidents, scans
+from . import evaluations, incidents, scans
 from .store import calibration_hash, now, new_id, read_json, write_json
 
 STAGES = ["timeline", "detect_and_track", "jersey", "analytics", "export", "annotate"]
@@ -39,6 +39,8 @@ DEFAULT_LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "motion")
 
 
 def job_videos(job):
+    if job["type"] == "foul_evaluation":
+        return {m["video_id"] for m in job["config"]["matches"]}
     if job["type"] == "foul":
         return {v["video_id"] for v in job["config"]["views"]}
     return {job["video_id"]}
@@ -89,7 +91,7 @@ class JobManager:
                 shutil.rmtree(self.store.jobs / job_id, ignore_errors=True)
         return ids
 
-    def submit(self, kind, video_id, config, parent_job=None, retry_of=None, calibrations=None, pre_calibration=None):
+    def submit(self, kind, video_id, config, parent_job=None, retry_of=None, calibrations=None, pre_calibration=None, cohort=None):
         job_id = new_id()
         d = self.store.jobs / job_id
         d.mkdir(parents=True)
@@ -97,7 +99,9 @@ class JobManager:
             write_json(d / "calibrations.json", calibrations)
         if pre_calibration:
             write_json(d / "pre_calibration.json", pre_calibration)
-        stages = {"foul": incidents.STAGES, "foul_scan": scans.STAGES}.get(kind, STAGES)
+        if cohort is not None:
+            write_json(d / "cohort.json", cohort.model_dump())
+        stages = {"foul": incidents.STAGES, "foul_scan": scans.STAGES, "foul_evaluation": evaluations.STAGES}.get(kind, STAGES)
         job = dict(id=job_id, type=kind, video_id=video_id, parent_job=parent_job, retry_of=retry_of, status="queued", config=config, created=now(),
                    started=None, finished=None, error=None, cancel_requested=False,
                    stages={s: "pending" for s in stages}, progress=dict(stage=None, done=0, total=0, fraction=0.0), attempt=1)
@@ -125,8 +129,13 @@ class JobManager:
         old = self.jobs[job_id]
         if old["status"] not in ("failed", "cancelled"):
             raise ValueError("Only failed or cancelled jobs can be retried")
+        cohort = None
+        if old["type"] == "foul_evaluation":
+            cohort = evaluations.locked_cohort(self.store, old)
+            evaluations.check_sources(self, cohort, retry=old)
         calibrations = read_json(self.store.jobs / job_id / "calibrations.json")
-        new = self.submit(old["type"], old["video_id"], old["config"], old.get("parent_job"), retry_of=job_id, calibrations=calibrations,
+        new = self.submit(old["type"], old["video_id"], old["config"], old.get("parent_job"), retry_of=job_id,
+                          calibrations=calibrations, cohort=cohort,
                           pre_calibration=read_json(self.store.videos / old["video_id"] / "calibration.json") if old["type"] == "analysis" else None)
         new["attempt"] = old.get("attempt", 1) + 1
         self._save(new)
@@ -175,14 +184,15 @@ class JobManager:
         try:
             self._save(job)
             {"analysis": run_analysis, "experiment": run_experiment, "annotate": run_annotate,
-             "foul": incidents.run_foul, "foul_scan": scans.run_scan}[job["type"]](self, job, control)
+             "foul": incidents.run_foul, "foul_scan": scans.run_scan,
+             "foul_evaluation": evaluations.run_evaluation}[job["type"]](self, job, control)
         except run.Cancelled:
             status = "cancelled"
         except Exception as e:
             status, error = "failed", f"{type(e).__name__}: {e}"
         finally:
             with self.lock:
-                if job["type"] in ("foul", "foul_scan") and job["cancel_requested"]:
+                if job["type"] in ("foul", "foul_scan", "foul_evaluation") and job["cancel_requested"]:
                     status, error = "cancelled", None
                 for s in job["stages"]:
                     if status == "succeeded" and job["stages"][s] in ("running", "pending"):
