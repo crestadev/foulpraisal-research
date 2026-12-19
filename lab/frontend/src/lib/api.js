@@ -58,6 +58,8 @@ export const api = {
   createJob: (body) => request("/api/jobs", json("POST", body)),
   submitIncident: (body) => request("/api/incidents", json("POST", body)),
   submitScan: (body) => request("/api/scans", json("POST", body)),
+  submitEvaluation: (cohort) => request("/api/evaluations", json("POST", cohort)),
+  evaluation: (id, signal) => request(`/api/evaluations/${id}`, { signal }),
   scan: (id, signal) => request(`/api/scans/${id}`, { signal }),
   incident: (id, signal) => request(`/api/incidents/${id}`, { signal }),
   jobs: () => request("/api/jobs"),
@@ -91,6 +93,8 @@ export const api = {
   researchFigures: () => request("/api/research/figures"),
   researchBenchmarks: () => request("/api/research/benchmarks"),
   urls: {
+    evaluation: (id) => `/api/evaluations/${id}?download=true`,
+    evaluationExport: (id, table) => `/api/evaluations/${id}/export/${table}`,
     scan: (id) => `/api/scans/${id}?download=true`,
     scanExport: (id, table) => `/api/scans/${id}/export/${table}`,
     scanPreview: (id, index) => `/api/scans/${id}/windows/${index}/preview`,

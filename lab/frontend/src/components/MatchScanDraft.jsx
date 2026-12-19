@@ -5,17 +5,11 @@ import { api } from "../lib/api.js";
 import { fmtClock } from "../lib/workflow.js";
 import { Card, ErrorBox, Notice, ProgressBar } from "./ui.jsx";
 
-export default function MatchScanDraft({ initial, open }) {
-  const { videos, refreshVideos, refreshJobs, config, models, offline } = useLab();
-  const [id, setId] = useState(initial?.id || "");
-  const [title, setTitle] = useState("");
+export function RecordingUpload({ onUploaded, progress, setProgress }) {
+  const { refreshVideos, config, offline } = useLab();
   const [authorised, setAuthorised] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [progress, setProgress] = useState(null);
   const [error, setError] = useState(null);
   const input = useRef();
-  const video = videos.find((v) => v.id === id);
-  const demo = video?.source_kind === "synthetic_demo";
   const limit = config?.max_match_mb;
 
   async function upload(file) {
@@ -26,10 +20,36 @@ export default function MatchScanDraft({ initial, open }) {
     try {
       const saved = await api.upload(file, authorised, setProgress, true);
       await refreshVideos();
-      setId(saved.id);
+      onUploaded(saved.id);
+      setAuthorised(false);
     } catch (e) { setError(e); }
     finally { setProgress(null); }
   }
+
+  return <div className="space-y-3 rounded-xl border border-dashed border-slate-300 p-4 dark:border-slate-600">
+    <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" className="mt-1" checked={authorised} onChange={(e) => setAuthorised(e.target.checked)}/>
+      I am allowed to process this recording locally.
+    </label>
+    <div className="flex flex-wrap items-center gap-3">
+      <button className="btn" disabled={!authorised || !limit || offline} onClick={() => input.current.click()}><UploadCloud size={16}/>Upload match</button>
+      <input type="file" ref={input} hidden accept="video/*,.avi,.mkv" onChange={(e) => { upload(e.target.files[0]); e.target.value = ""; }}/>
+      <p className="hint">Up to {limit ?? "…"} MB · stays on this computer</p>
+    </div>
+    {progress != null && <><ProgressBar fraction={progress}/><p className="hint" role="status">{progress === 1 ? "Checking file…" : `Uploading ${Math.floor(100 * progress)}%`}</p></>}
+    <ErrorBox error={error}/>
+  </div>;
+}
+
+export default function MatchScanDraft({ initial, open }) {
+  const { videos, refreshJobs, models, offline } = useLab();
+  const [id, setId] = useState(initial?.id || "");
+  const [title, setTitle] = useState("");
+  const [pending, setPending] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [error, setError] = useState(null);
+  const video = videos.find((v) => v.id === id);
+  const demo = video?.source_kind === "synthetic_demo";
 
   async function start() {
     setPending(true);
@@ -51,18 +71,7 @@ export default function MatchScanDraft({ initial, open }) {
           {videos.map((v) => <option key={v.id} value={v.id}>{v.name} · {fmtClock(v.duration_s)} · {v.id.slice(0, 6)}</option>)}
         </select>
       </label>}
-      <div className="space-y-3 rounded-xl border border-dashed border-slate-300 p-4 dark:border-slate-600">
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={authorised} onChange={(e) => setAuthorised(e.target.checked)}/>
-          I am allowed to process this recording locally.
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <button className="btn" disabled={!authorised || !limit || offline} onClick={() => input.current.click()}><UploadCloud size={16}/>Upload match</button>
-          <input type="file" ref={input} hidden accept="video/*,.avi,.mkv" onChange={(e) => { upload(e.target.files[0]); e.target.value = ""; }}/>
-          <p className="hint">Up to {limit ?? "…"} MB · stays on this computer</p>
-        </div>
-        {progress != null && <><ProgressBar fraction={progress}/><p className="hint" role="status">{progress === 1 ? "Checking file…" : `Uploading ${Math.floor(100 * progress)}%`}</p></>}
-      </div>
+      <RecordingUpload onUploaded={setId} progress={progress} setProgress={setProgress}/>
       {video && <div className="space-y-2">
         <p className="text-sm font-semibold break-all">{video.name}</p>
         <p className="hint">{video.frames.toLocaleString()} frames · {video.width} × {video.height} · {video.fps.toFixed(2)} fps nominal</p>
