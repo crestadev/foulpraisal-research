@@ -20,6 +20,7 @@ from service.api.app import create_app
 from service.api.store import Settings, read_json, write_json
 from test_api import wait
 from test_evaluation import fixture
+from verify_evaluation import verify
 
 
 def simulated_provenance():
@@ -32,7 +33,8 @@ def simulated_provenance():
 
 def simulated_scan(store, video_id, control):
     meta = store.video_meta(video_id)
-    windows = [dict(index=i, start_s=i * 3, time_s=i * 3 + 1.5, end_s=i * 3 + 3, foul_score=.8) for i in range(1900)]
+    windows = [dict(index=i, start_s=i * 3, time_s=i * 3 + 1.5, end_s=i * 3 + 3, segment=0, start=i * 18,
+                    end=i * 18 + 17, foul_score=.8 if i in (10, 960, 1500) else .1) for i in range(1900)]
     return dict(video_id=video_id, sha256=meta["sha256"], rule=spotting.RULE, synthetic=False,
                 provenance=simulated_provenance(), windows=windows, candidate_indices=[10, 960, 1500],
                 coverage=dict(duration_s=5700, frames=34200, covered_frames=34200, gaps=[], skipped=[]))
@@ -116,6 +118,28 @@ class EvaluationAPI(unittest.TestCase):
         with patch.object(foul, "availability", return_value=dict(available=False, issues=["unavailable"])):
             self.assertEqual(post(self.data), 503)
         self.assertEqual(self.client.get("/api/jobs").json(), [])
+
+    def test_replay_needs_no_inference_and_detects_edited_reports_scores_and_csv(self):
+        with patch.object(scans, "scan_recording", side_effect=simulated_scan):
+            jid = self.submit()
+            job = wait(self.client, jid)
+        directory = self.store.job_dir(jid)
+        self.assertEqual(verify(directory, job["config"]["cohort_sha256"]), 2)
+        with self.assertRaisesRegex(ValueError, "Registration"):
+            verify(directory, "0" * 64)
+        for name, error in [("events.csv", "CSV"), ("matches.csv", "CSV"), ("evaluation.json", "Recomputed"),
+                            ("scan-000000000001.json", "Saved scan")]:
+            path = directory / name
+            original = path.read_bytes()
+            if name.endswith(".csv"):
+                path.write_bytes(original + b"extra\n")
+            elif name == "evaluation.json":
+                write_json(path, dict(read_json(path), intervals=None))
+            else:
+                write_json(path, dict(read_json(path), candidate_indices=[]))
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, error):
+                verify(directory)
+            path.write_bytes(original)
 
     def test_prior_scan_of_reuploaded_bytes_disqualifies_match(self):
         match = self.data["matches"][0]
@@ -220,5 +244,6 @@ class EvaluationAPI(unittest.TestCase):
             self.assertEqual(job["status"], "succeeded", job)
         report = self.client.get("/api/evaluations/" + jid).json()
         self.assertEqual(report["recordings"][0]["windows"], 3799)
+        self.assertEqual(verify(self.store.job_dir(jid)), 1)
         self.assertIsNone(report["intervals"])
         self.assertEqual([report["primary"][k] for k in ("tp", "fp", "fn", "excluded_alerts")], [1, 1, 1, 1])
