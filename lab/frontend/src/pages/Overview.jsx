@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, CircleDot, Clock, Cpu, Film, Hash, Loader2, Play, RefreshCw, Shirt, Square, Target, Trash2, UploadCloud, Users, Video } from "lucide-react";
 import { api } from "../lib/api.js";
+import Exports from "../components/Exports.jsx";
 import { useLab } from "../context/LabContext.jsx";
 import { Advanced, Card, Chip, ErrorBox, JobChip, Notice, PageHeader, ProgressBar, StageIcon, Stat, Tabs, Toggle } from "../components/ui.jsx";
 import { fmtBytes } from "../lib/format.js";
@@ -350,6 +351,7 @@ export default function Overview() {
             {results && (freshness?.report_matches_calibration === false
               ? <Notice>Calibration has changed. <button className="btn btn-sm" onClick={recalculate}>Recalculate measurements</button></Notice>
               : <Summary report={report} manifest={manifest} job={shown} />)}
+            {results && <Exports key={shown.id} job={shown.id} freshness={freshness}/>}
           </div>
 
           <div className="min-w-0 space-y-5">
