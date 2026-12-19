@@ -76,14 +76,23 @@ class Timeline:
         return Timeline(t - t[0], fps, irregular, tuple(warnings))
 
 
-def video_timeline(path):
+def video_timeline(path, control=None):
     """Container fps and per-frame presentation times. Reads timing only; use on footage that is authorised for processing."""
     import cv2
     cap = cv2.VideoCapture(str(path))
     declared, times = cap.get(cv2.CAP_PROP_FPS), []
-    while cap.grab():
-        times.append(cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
-    cap.release()
+    try:
+        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if control else 0
+        while cap.grab():
+            if control:
+                control.check()
+                if len(times) % 120 == 0:
+                    control.report("timeline", len(times), total)
+            times.append(cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0)
+    finally:
+        cap.release()
+    if control:
+        control.report("timeline", len(times), total)
     return Timeline.from_timestamps(times, declared_fps=declared)
 
 
