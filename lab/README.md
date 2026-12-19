@@ -13,8 +13,12 @@ flowchart LR
     UI["React UI<br/>Vite, Tailwind, Recharts"] -->|"/api (localhost)"| API["FastAPI service<br/>uploads, jobs, calibration"]
     API --> Q["Single-worker queue<br/>progress, cancel, retry"]
     Q --> V["Selected incident<br/>1–4 camera views"]
+    Q --> S["Full-match scan<br/>one recording, overlapping windows"]
+    S --> F
     V --> F["Frozen R(2+1)D-18<br/>four V7c heads"]
     F --> I["Foul recognition<br/>samples, scores and JSON"]
+    F --> W["Ranked moments<br/>timeline, previews and CSV"]
+    W -->|review| V
     Q --> P["Headless pipeline<br/>service/pipeline"]
     P --> D["Object detector<br/>YOLO26 or scripted demo"]
     D --> T["Multi-object tracking<br/>ByteTrack"]
@@ -53,7 +57,7 @@ The interface has seven sections.
 | Match Analytics | Player table, observed distance, speed and threshold-based sprint counts, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
 | Tactical Analysis | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
 | Player review | Select a track in the video, follow it on the pitch, inspect speed and distance by frame, and record team or identity corrections |
-| Foul recognition | Select a play, trim the camera views, review sampled frames and four V7c scores, reopen earlier incidents and download the result |
+| Foul recognition | Scan a match for possible fouls, compare moments on the timeline, review a play across camera angles and export scores |
 | Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
 
 Missing measurements are shown as N/A or a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
@@ -66,7 +70,7 @@ The screenshots show the earlier five-section interface with a generated 120-fra
 | ![Tactical analysis](baseline/results/screenshots/05-tactical.png) | ![Raw inference inspector](baseline/results/screenshots/06-inspector.png) |
 | ![Research experiment interface](baseline/results/screenshots/07-experiments.png) | |
 
-Foul recognition runs as a separate incident job. Running match analysis never triggers a foul scan.
+Match analysis, full-match scanning and incident review run as separate jobs. Start each one explicitly.
 
 ## Requirements
 
@@ -172,7 +176,42 @@ Use the existing authorised `POST /api/videos` upload for each clip. Check `GET 
 
 Poll `GET /api/jobs/{id}` after the 202 response. Standard job cancellation and retry apply. Successful jobs expose `GET /api/incidents/{id}` (add `?download=true` for an attachment) and `GET /api/incidents/{id}/samples/{index}` for each zero-based view. The API accepts local video IDs only and fixes the decision threshold.
 
+## Full-match scan
+
+1. Open **Scan match for fouls** on Overview or choose **Foul recognition → Full-match scan**. Check the [same frozen models](#foul-recognition) used for incident review.
+2. Select one recording from the library or confirm permission and choose **Upload match**. The upload streams to local storage. The default match limit is 8,192 MiB. Set `FOULPRAISAL_MAX_MATCH_MB` to change it. If only `FOULPRAISAL_MAX_UPLOAD_MB` is configured, it applies to both upload routes.
+3. Choose **Scan full recording**. You can leave the page, return through history, cancel a job or retry it from the beginning. Results become available after the whole job succeeds.
+4. Check the coverage and timeline. Browse candidates by score or recording time, or choose **Every window** to inspect rejected moments. Each preview includes up to two seconds of context on each side. **Review incident and add angles** opens the scored frame range without the extra context. Align any additional angles manually.
+5. Download the ranked candidates or all windows as CSV. The JSON also includes sampled frame indices, model and source hashes, decision settings, gaps and skipped ranges. Deleting the source removes its local scans and dependent incident reviews.
+
+### How moments are selected
+
+The scanner reads frame timestamps, splits at gaps over 0.5 seconds and places three-second windows every 1.5 seconds. A final window covers the end of each usable span. Each scored window supplies 16 sampled frames to the frozen backbone and four V7c heads. Overlapping windows reuse decoded samples. Coverage counts source frames inside scored windows. Short regions with fewer than 16 usable frames can go unscored.
+
+The mean head score must reach 0.50 and exceed the local median by at least 0.10. The median uses at least two other windows in the same continuous span, each disjoint from the current window and centred within 15 seconds. The strongest score within three seconds wins, with ties going to the earlier window. In descending score order, a retained peak suppresses others within six seconds in that span. The built-in synthetic demo withholds all candidates.
+
+**These are experimental review rules.** Times mark window centres relative to the first video frame. A candidate needs human review and an empty list can miss fouls. See [limitations](LIMITATIONS.md#foul-recognition).
+
+### Local scan API
+
+| Request | Purpose |
+|---|---|
+| `PUT /api/videos/match` | Stream raw video bytes with `X-Authorised: true` and the percent-encoded filename in `X-Video-Name`, or reuse an existing authorised video ID |
+| `POST /api/scans` | Submit `{"video_id":"<library ID>"}` with an optional `title` |
+| `GET /api/jobs/{id}` | Poll progress. Use the standard job cancel and retry endpoints |
+| `GET /api/scans/{id}` | Read the complete result or add `?download=true` to save it |
+| `GET /api/scans/{id}/export/{table}` | Download `candidates` or `windows` as CSV |
+| `GET /api/scans/{id}/windows/{index}/preview` | Play a short silent MP4 for a zero-based window index |
+
 ## Tests
+
+### Phase 4 verification
+
+From the repository root, `python -B -m unittest discover -s lab/tests` passed 148 tests and `python -B -m unittest discover -s tests` passed 68. In `lab/frontend`, `npm test` passed 44 tests and `npm run build` succeeded.
+
+The optional `python -B lab/verify_match_scan.py` check generated 90 minutes of 64 × 48 MJPEG at 25 fps in temporary storage. The frozen models ran on CUDA. All 135,000 frames fell within the 3,599 scored and exported windows, each with four head scores. The worker measured 209.87 seconds from source verification through CSV export, excluding video generation, queue wait and final JSON writing. The generated scene checks duration handling only. Broadcast speed and event accuracy remain unknown.
+
+A browser check on a shorter generated recording covered scan completion, preview playback, opening the selected frames in incident review and returning to the same window and sort order. The upload API and frontend upload logic were tested separately. The native file picker was not exercised.
 
 ### Phase 3 verification
 

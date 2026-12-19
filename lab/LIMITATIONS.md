@@ -32,14 +32,17 @@ Quantitative verification uses synthetic ground truth. Real footage was run loca
 
 ## Foul recognition
 
-- **Incident selection.** The reviewer locates the play and aligns the camera windows. Identical files are rejected by checksum. Different encodings of the same view, unrelated clips and out-of-domain footage can still produce misleading scores. The model does not identify the offender, classify a card or detect when fouls occur.
+- **Incident review.** A reviewer can select a play directly or open a window from a full-match scan. The reviewer aligns the camera windows. Identical files are rejected by checksum. Different encodings of the same view, unrelated clips and out-of-domain footage can still produce misleading scores. The model cannot identify an offender or recommend a sanction.
+- **Automatic spotting.** The [scan](README.md#full-match-scan) applies a classifier trained on selected incidents to one continuous recording. The score and local peak rules are engineering defaults. Replays, cuts and stoppages can trigger alerts. Weak peaks, sustained high scores, short spans without context and closely spaced incidents can produce misses. A repeated broadcast replay can produce a second alert. The window centre is an approximate location in the file. Match clock, event onset and referee decisions remain unknown.
+- **Coverage.** Only 16 frames per window enter the model. The scanner records gaps over 0.5 seconds and skipped frames. Missing or inconsistent timestamps and frame counts can prevent completion. Review the exported coverage before interpreting a quiet stretch.
+- **Validation still needed.** Use authorised, independently annotated full matches held out from development. Prespecify event definitions, replay handling, a time tolerance and one-to-one matching. Report event precision and recall, false alerts per hour, coverage and uncertainty across matches. The incident replay cannot establish spotting performance.
 - **Evidence.** The [accepted replay](../experiments/validation-analysis-001.md) used cached features from 411 incidents with two to four views. Only 34 were no-foul cases. Single-view accuracy is unknown. Head agreement is not calibrated confidence. The Lab decodes raw clips and runs the frozen backbone in float32, so scores can differ from those produced using archived mixed-precision features. Generated-clip checks do not establish accuracy on matches.
 - **Frame selection.** Camera windows use decoded frame indices. Video seeking can be approximate and four seconds at nominal FPS can differ from elapsed time. Inspect the sample grids before interpreting a score. The 16–900 frame range is an engineering limit, not an empirically optimised duration.
 
 ## Local service and interface
 
 - **Local only.** The service binds to 127.0.0.1, has no accounts or authentication, and stores uploads, jobs and outputs under the git-ignored `lab/data`. It is not hardened for exposure beyond the local machine.
-- **One job at a time.** A single worker serialises match analysis, annotation, experiment and incident jobs. Cancellation is cooperative. An incident job can finish an in-progress weight load, file check or model call before it stops.
+- **One job at a time.** A single worker serialises match analysis, annotation, experiment, scan and incident jobs. Cancellation is cooperative. An in-progress file check, weight load or model call may finish before the worker stops.
 - **Annotated video.** Overlays are burned in, including each player's speed and distance so far (N/A where unavailable). After a recalibration the old video is served with an explicit stale label until it is re-rendered on demand.
 - **Playback proxy.** Browser playback of the original uses an H.264 proxy made with the bundled ffmpeg. Analysis always reads the original upload.
 - **Raw inspector.** Per-job indexes are held in memory for pagination, so very long matches need more RAM than the pipeline itself.
