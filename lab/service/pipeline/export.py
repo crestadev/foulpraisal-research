@@ -39,7 +39,7 @@ def _frame_csvs(out, teams, samples, raw_dir):
         wd, wt, wc = csv.writer(fd), csv.writer(ft), csv.writer(fc)
         wd.writerow(["frame", "t", "class", "confidence", "x1", "y1", "x2", "y2"])
         wt.writerow(["frame", "t", "track_id", "class", "team", "confidence", "iou_with_detection", "x1", "y1", "x2", "y2", "appearance_cosine",
-                     "pitch_x_m", "pitch_y_m", "projection_status"])
+                     "pitch_x_m", "pitch_y_m", "projection_status", "speed_kmh", "cumulative_distance_m", "movement_reason", "run_id", "shot"])
         wc.writerow(["frame", "t", "offset_x_px", "offset_y_px", "state", "event", "segment", "confidence", "inliers", "uncertainty_px", "width", "height"])
         with raw.open(encoding="utf-8") as f:
             for line in f:
@@ -53,17 +53,23 @@ def _frame_csvs(out, teams, samples, raw_dir):
                 for t in r["tracks"]:
                     tid, s = t["track_id"], samples.get(t["track_id"])
                     x = y = None
+                    speed = distance = reason = run_id = ""
                     status = "not_a_tracked_person"
                     if s is not None:
                         p = pointer[tid]
                         pointer[tid] += 1
+                        speed = round(float(s["speed_kmh"][p]), 2) if np.isfinite(s["speed_kmh"][p]) else ""
+                        distance = round(float(s["cumulative_distance_m"][p]), 2) if np.isfinite(s["cumulative_distance_m"][p]) else ""
+                        reason = s["reason"][p] or s["movement_reason"][p] or ""
+                        run_id = s["run_id"][p] or ""
                         if np.isfinite(s["xy"][p]).all():
                             x, y, status = round(float(s["xy"][p][0]), 3), round(float(s["xy"][p][1]), 3), "trusted"
                         else:
                             status = s["reason"][p] or "untrusted"
                     wt.writerow([r["frame"], r["t"], tid, teams.get(str(tid), {}).get("cls", t["frame_class"]), teams.get(str(tid), {}).get("team", 0),
                                  "" if t["conf"] is None else t["conf"], "" if t["iou"] is None else t["iou"], *t["xyxy"],
-                                 "" if t["appearance_cosine"] is None else t["appearance_cosine"], "" if x is None else x, "" if y is None else y, status])
+                                 "" if t["appearance_cosine"] is None else t["appearance_cosine"], "" if x is None else x, "" if y is None else y,
+                                 status, speed, distance, reason, run_id, c["segment"]])
 
 
 def write_all(out, report, raw, samples, jersey, *, raw_dir=None):
@@ -76,7 +82,7 @@ def write_all(out, report, raw, samples, jersey, *, raw_dir=None):
            None if not np.isfinite(d) else round(float(d), 2))
           for pid, s in samples.items() for f, t, (x, y), v, d in zip(s["frames"], s["t"], s["xy"], s["speed_kmh"], s["cumulative_distance_m"]) if np.isfinite(x)))
     cols = ["player_id", "team", "status", "detections", "used_samples", "observed_seconds", "coverage_of_clip", "observed_distance_m", "avg_speed_kmh",
-            "max_speed_kmh", "sprints", "runs", "discontinuities", "rejected_steps", "distance_scope"]
+            "max_speed_kmh", "sprints", "runs", "discontinuities", "rejected_steps", "distance_scope", "visible_seconds", "first_frame"]
     _csv(out / "players.csv", cols + ["jersey_status", "jersey_number", "jersey_candidate", "jersey_confidence", "missing_by_reason"],
          ([r[c] for c in cols] + [(r.get("jersey_advisory") or {}).get(k) for k in ("status", "number", "candidate_number", "confidence")] +
           [json.dumps(r["missing_by_reason"], sort_keys=True)] for r in (report["players"][k] for k in report["players"])))

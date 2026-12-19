@@ -91,12 +91,14 @@ class SpeedDistanceAndMissing(unittest.TestCase):
         row = report["players"]["1"]
         self.assertEqual(row["runs"], 3)
         self.assertAlmostEqual(row["observed_seconds"], 177 / FPS, delta=0.01)
+        self.assertAlmostEqual(row["visible_seconds"], 180 / FPS, delta=0.01)
         self.assertAlmostEqual(row["total_distance"], 177 * 5 / FPS, delta=0.01)
 
     def test_short_track_has_no_frame_measurements(self):
         t = np.arange(46) / 30
         r = mv.analyse_track(t, np.c_[5 * t, t * 0])
         self.assertIsNone(r["avg_speed_kmh"])
+        self.assertEqual(set(r["movement_reason"]), {"insufficient_observation"})
         for column in ("speed_kmh", "cumulative_distance_m"):
             self.assertTrue(np.isnan(r[column]).all())
 

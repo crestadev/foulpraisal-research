@@ -93,4 +93,34 @@ def movement(out, offset, limit, track_id=None):
             items = list(islice(rows, offset, offset + limit))
     return dict(total=total, offset=offset, limit=limit, provenance=provenance(out), items=[
         dict(track_id=int(r["track_id"]), frame=int(r["frame"]), t=float(r["t"]), pitch_x_m=float(r["pitch_x_m"]), pitch_y_m=float(r["pitch_y_m"]),
-             speed_kmh=float(r["speed_kmh"]) if r["speed_kmh"] else None) for r in items])
+             speed_kmh=float(r["speed_kmh"]) if r["speed_kmh"] else None,
+             cumulative_distance_m=float(r["cumulative_distance_m"]) if r.get("cumulative_distance_m") else None) for r in items])
+
+
+def review_frames(out, start, stop):
+    """Read a bounded window of player boxes and the exact values used in movement exports."""
+    by_frame = [[] for _ in range(stop - start)]
+    legacy = {}
+    with (out / "tracks.csv").open(newline="", encoding="utf-8") as f:
+        rows = csv.DictReader(f)
+        if "movement_reason" not in rows.fieldnames:
+            # Older jobs have separate measurements. Never rewrite them just to display them.
+            with (out / "movement_observations.csv").open(newline="", encoding="utf-8") as old:
+                for row in csv.DictReader(old):
+                    if start <= int(row["frame"]) < stop:
+                        legacy[row["frame"], row["track_id"]] = row
+        for r in rows:
+            index = int(r["frame"])
+            if index >= stop:
+                break
+            if index < start or r["class"] not in ("player", "goalkeeper"):
+                continue
+            m = legacy.get((r["frame"], r["track_id"]), r)
+            reason = r.get("movement_reason") or (r["projection_status"] if r["projection_status"] != "trusted" else None)
+            by_frame[index - start].append(dict(
+                id=r["track_id"], team=int(r["team"] or 0), box=[float(r[k]) for k in ("x1", "y1", "x2", "y2")],
+                x=float(r["pitch_x_m"]) if r["pitch_x_m"] else None, y=float(r["pitch_y_m"]) if r["pitch_y_m"] else None,
+                speed=float(m["speed_kmh"]) if m.get("speed_kmh") else None,
+                distance=float(m["cumulative_distance_m"]) if m.get("cumulative_distance_m") else None,
+                reason=reason, run=r.get("run_id") or None, shot=r.get("shot")))
+    return by_frame

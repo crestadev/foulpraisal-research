@@ -110,7 +110,7 @@ class Store:
                 import imageio_ffmpeg
                 tmp = d / "preview.partial.mp4"
                 subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(self.video_path(video_id)), "-vf",
-                                "scale='min(1280,iw)':-2", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart",
+                                "scale='min(1280,iw)':-2", "-fps_mode", "passthrough", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart",
                                 str(tmp)], check=True)
                 os.replace(tmp, preview)
         return preview

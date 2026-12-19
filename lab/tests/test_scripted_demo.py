@@ -1,3 +1,4 @@
+import csv
 import os
 import sys
 import tempfile
@@ -34,6 +35,22 @@ class StandaloneDemo(unittest.TestCase):
             self.assertEqual(bundle["report"]["jersey"]["status"], "not_run")
             self.assertEqual(sum(p["status"] == "measured" for p in bundle["report"]["player_table"]), 8)
             self.assertEqual(bundle["freshness"]["annotated"]["layers"], ["ids", "pitch"])
+            rev = bundle["freshness"]["report_revision"]
+            url = f"/api/jobs/{jid}/review"
+            self.assertEqual(client.get(url, params={"revision": "old"}).status_code, 409)
+            self.assertEqual(client.get(url, params={"limit": 601}).status_code, 422)
+            window = client.get(url, params={"revision": rev, "start": 44, "limit": 2}).json()
+            self.assertEqual(len(window["frames"]), 2)
+            records = client.get(f"/api/jobs/{jid}/artifacts/movement_observations.csv").text.splitlines()
+            expected = {r["track_id"]: r for r in csv.DictReader(records) if r["frame"] == "44"}
+            self.assertEqual(len(window["frames"][0]), 8)
+            for player in window["frames"][0]:
+                row = expected[player["id"]]
+                self.assertEqual(player["distance"], float(row["cumulative_distance_m"]))
+                self.assertEqual(player["speed"], float(row["speed_kmh"]))
+            self.assertEqual(client.get(url).json()["frames"][0][0]["reason"], "speed_window")
+            self.assertEqual(client.get(url, params={"start": 90}).json()["frames"], [])
+            self.assertEqual(client.get(f"/api/videos/{vid}/file").status_code, 200)
             for name in ("annotated.mp4", "players.csv"):
                 self.assertEqual(client.get(f"/api/jobs/{jid}/artifacts/{name}").status_code, 200)
 

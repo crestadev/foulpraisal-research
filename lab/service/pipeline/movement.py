@@ -162,6 +162,8 @@ def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
     frames = np.arange(len(t)) if frames is None else np.asarray(frames)
     segments = np.zeros(len(t), int) if segments is None else np.asarray(segments)
     missing = Counter()
+    reasons = np.full(len(t), None, dtype=object)
+    run_ids = np.zeros(len(t), int)
     idx = np.flatnonzero(np.isfinite(xy).all(1) & np.isfinite(t))
     dt = np.diff(t[idx])
     split = ((np.diff(idx) != 1) | (np.diff(frames[idx]) != 1) | (np.diff(segments[idx]) != 0)
@@ -173,6 +175,7 @@ def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
             local = np.median(xy[block[max(0, k - 5):k + 6]], axis=0)
             if np.linalg.norm(xy[i] - local) > cfg.outlier_m:
                 missing["implausible_displacement"] += 1
+                reasons[i] = "implausible_displacement"
             else:
                 kept.append(i)
         if not kept:
@@ -187,6 +190,7 @@ def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
         tr = t[ii]
         if tr[-1] - tr[0] < cfg.min_run_s:
             missing["short_run"] += len(ii)
+            reasons[ii] = "short_run"
             continue
         pos, vel = _local_fit(tr, xy[ii], cfg.window_s / 2)
         sp = np.linalg.norm(vel, axis=1) * 3.6
@@ -205,9 +209,13 @@ def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
         accepted = valid[step]
         if not accepted.all():
             missing["rejected_speed"] += int((~accepted).sum())
+            reasons[ii[~accepted]] = "rejected_speed"
         if not valid.any():
             continue
         speed[ii[accepted]] = sp[accepted]
+        run_ids[ii[accepted]] = used_runs + 1
+        reasons[ii[accepted & ~np.isfinite(sp)]] = "speed_window"
+        reasons[ii[accepted & too_fast]] = "speed_limit"
         cumulative[ii[accepted]] = distance + np.interp(tr[accepted], grid, np.r_[0.0, np.cumsum(increments)])
         distance += float(increments.sum())
         observed += float(dts[valid].sum())
@@ -215,6 +223,7 @@ def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
         used_runs += 1
     measured = observed > 0 and observed + 1e-9 >= cfg.min_observed_s
     if not measured:
+        reasons[run_ids > 0] = "insufficient_observation"
         speed.fill(np.nan)
         cumulative.fill(np.nan)
     sprint_events = detect_sprints(t, speed, cfg)
@@ -225,7 +234,7 @@ def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
                 avg_speed_kmh=distance / observed * 3.6 if measured else None,
                 max_speed_kmh=float(finite.max()) if measured and len(finite) else None,
                 sprints=len(sprint_events) if measured else None, sprint_events=sprint_events if measured else [], speed_kmh=speed,
-                cumulative_distance_m=cumulative)
+                cumulative_distance_m=cumulative, movement_reason=reasons, run_id=run_ids)
 
 
 def bounded_ball_track(timeline, frames, xy, cfg=MovementConfig(), *, camera=None):

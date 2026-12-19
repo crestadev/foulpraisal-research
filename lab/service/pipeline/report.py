@@ -39,6 +39,7 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
                   cell_size=2.0, samples_out=None):
     """tracks: {id: dict(team, frames, foot_px)}. ball: dict(frames, centre_px) or None. calibrations: {segment_id: Calibration}."""
     n, length, width = timeline.n, *pitch
+    frame_seconds = np.diff(np.r_[timeline.t, timeline.duration_s])
     per = {}
     full_xy = {}
     for pid, tr in tracks.items():
@@ -47,7 +48,7 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
         res = mv.analyse_track(timeline.t[frames], xy, cfg, frames=frames, segments=camera.segment[frames])
         if samples_out is not None:
             samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, speed_kmh=res["speed_kmh"],
-                                    cumulative_distance_m=res["cumulative_distance_m"])
+                                    cumulative_distance_m=res["cumulative_distance_m"], movement_reason=res["movement_reason"], run_id=res["run_id"])
         miss = Counter(r for r in reason if r) + Counter(res["missing"])
         full = np.full((n, 2), np.nan)
         full[frames] = xy
@@ -58,6 +59,7 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
     for pid, p in sorted(per.items(), key=lambda kv: str(kv[0])):
         r = p["res"]
         rows.append(dict(player_id=str(pid), team=p["team"], status=r["status"], detections=p["detections"], used_samples=r["used_samples"],
+                         visible_seconds=_round(frame_seconds[p["frames"]].sum()), first_frame=int(p["frames"][0]) if len(p["frames"]) else None,
                          observed_seconds=_round(r["observed_seconds"]), coverage_of_clip=_round(r["observed_seconds"] / clip, 3),
                          observed_distance_m=_round(r["distance_m"]), avg_speed_kmh=_round(r["avg_speed_kmh"]),
                          max_speed_kmh=_round(r["max_speed_kmh"]), sprints=r["sprints"], runs=r["runs"],

@@ -504,6 +504,17 @@ def create_app(settings=None):
         return Ok(dict(report=read_json(out_dir(job_id) / "report.json"), manifest=read_json(out_dir(job_id) / "manifest.json"), freshness=freshness(job),
                        provenance=rawmod.provenance(out_dir(job_id))))
 
+    @app.get("/api/jobs/{job_id}/review")
+    @locked(export.publication_lock)
+    def review(job_id: str, start: int = Query(0, ge=0), limit: int = Query(600, ge=1, le=600), revision: Optional[str] = None):
+        job = analysis_or_409(job_id)
+        state = freshness(job)
+        if not state["report_matches_calibration"] or (revision and state["report_revision"] != revision):
+            raise HTTPException(409, "Measurements changed. Reload the analysis before reviewing this track.")
+        out = out_dir(job_id)
+        stop = min(start + limit, read_json(out / "manifest.json")["input"]["frames"])
+        return Ok(dict(start=start, revision=state["report_revision"], frames=rawmod.review_frames(out, start, stop)))
+
     @app.get("/api/jobs/{job_id}/raw/frames")
     def raw_frames(job_id: str, offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=200)):
         analysis_or_409(job_id)
