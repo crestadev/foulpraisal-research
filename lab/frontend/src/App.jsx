@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { BarChart3, Crosshair, FlaskConical, LayoutDashboard, Map, Moon, Sun, ScanLine } from "lucide-react";
+import { BarChart3, Crosshair, Flag, FlaskConical, LayoutDashboard, Map, Moon, Sun, ScanLine } from "lucide-react";
 import { LabProvider, useLab } from "./context/LabContext.jsx";
 import logo from "./assets/foulpraisal-logo.svg";
 import Overview from "./pages/Overview.jsx";
@@ -9,10 +9,11 @@ const Analytics = lazy(() => import("./pages/Analytics.jsx"));
 const Tactical = lazy(() => import("./pages/Tactical.jsx"));
 const ResearchLab = lazy(() => import("./pages/ResearchLab.jsx"));
 const PlayerReview = lazy(() => import("./pages/PlayerReview.jsx"));
+const Fouls = lazy(() => import("./pages/Fouls.jsx"));
 
 const NAV = [
   ["/", "Overview and Analysis", LayoutDashboard], ["/calibration", "Pitch Calibration", Crosshair], ["/analytics", "Match Analytics", BarChart3],
-  ["/review", "Player review", ScanLine], ["/tactical", "Tactical Analysis", Map], ["/research", "Research Lab", FlaskConical],
+  ["/review", "Player review", ScanLine], ["/tactical", "Tactical Analysis", Map], ["/fouls", "Foul recognition", Flag], ["/research", "Research Lab", FlaskConical],
 ];
 
 function Sidebar({ dark, setDark }) {
@@ -72,6 +73,7 @@ export default function App() {
               <Route path="/calibration" element={<Calibration />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/review" element={<PlayerReview />} />
+              <Route path="/fouls" element={<Fouls />} />
               <Route path="/tactical" element={<Tactical />} />
               <Route path="/research" element={<ResearchLab />} />
               <Route path="/research/:tab" element={<ResearchLab />} />

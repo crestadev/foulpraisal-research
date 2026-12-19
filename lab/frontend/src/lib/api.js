@@ -50,6 +50,8 @@ export const api = {
     });
   },
   createJob: (body) => request("/api/jobs", json("POST", body)),
+  submitIncident: (body) => request("/api/incidents", json("POST", body)),
+  incident: (id, signal) => request(`/api/incidents/${id}`, { signal }),
   jobs: () => request("/api/jobs"),
   job: (id) => request(`/api/jobs/${id}`),
   cancel: (id) => request(`/api/jobs/${id}/cancel`, json("POST")),
@@ -81,6 +83,8 @@ export const api = {
   researchFigures: () => request("/api/research/figures"),
   researchBenchmarks: () => request("/api/research/benchmarks"),
   urls: {
+    incident: (id) => `/api/incidents/${id}?download=true`,
+    samples: (id, index) => `/api/incidents/${id}/samples/${index}`,
     videoFile: (id) => `/api/videos/${id}/file`,
     videoFrame: (id, index) => `/api/videos/${id}/frame?index=${index}`,
     jobFrame: (id, params) => `/api/jobs/${id}/frame${q(params)}`,

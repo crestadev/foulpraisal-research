@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Download, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Flag, Pause, Play } from "lucide-react";
 import { useLab } from "../context/LabContext.jsx";
 import { Card, NeedAnalysis, Notice, PageHeader, ProvenanceBanner } from "../components/ui.jsx";
 import { PitchSvg } from "../components/pitch.jsx";
@@ -150,6 +150,9 @@ function Review({ job, report, manifest, revision }) {
           <button className="btn btn-sm" aria-label="Next frame" disabled={frame === times.length - 1} onClick={() => seek(frame + 1)}><ChevronRight size={14}/></button>
           <input className="min-w-0 flex-1" type="range" aria-label="Video frame" min="0" max={times.length - 1} value={frame} onChange={(e) => seek(+e.target.value)} />
           <span className="text-xs tabular-nums">{fmt(times[frame], 2, "s")} · F{frame}</span>
+        </div>
+        <div className="px-3 pb-3">
+          <Link className="btn btn-sm" to={`/fouls?video=${job.video_id}&frame=${frame}`}><Flag size={14}/>Review incident around frame {frame}</Link>
         </div>
         {playbackError && <Notice>{playbackError}</Notice>}
       </Card>
