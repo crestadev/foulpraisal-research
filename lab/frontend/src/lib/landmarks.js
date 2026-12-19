@@ -69,3 +69,20 @@ const ERRORS = {
   frame_in_other_shot: "This frame belongs to another shot.",
 };
 export const friendlyError = (preview) => ERRORS[preview?.code] || preview?.message || "This calibration cannot be used.";
+
+export function restorePoints(payload, firstFrame) {
+  return payload.image_points.map((image, i) => ({
+    image, pitch: payload.pitch_points[i],
+    frame: payload.frame_indices?.[i] ?? payload.frame_index ?? firstFrame,
+  }));
+}
+
+export function calibrationBody(pairs, dims, frame, pre) {
+  const frames = pairs.map((p) => p.frame ?? frame);
+  if (pre && new Set(frames).size > 1) throw new Error("Before analysis, mark every point on one frame.");
+  return {
+    image_points: pairs.map((p) => p.image), pitch_points: pairs.map((p) => p.pitch),
+    court_length: dims.L, court_width: dims.W,
+    ...(pre ? { frame_index: frames[0] ?? frame } : { frame_indices: frames }),
+  };
+}

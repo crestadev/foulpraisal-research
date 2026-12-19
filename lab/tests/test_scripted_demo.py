@@ -51,8 +51,19 @@ class StandaloneDemo(unittest.TestCase):
             self.assertEqual(client.get(url).json()["frames"][0][0]["reason"], "speed_window")
             self.assertEqual(client.get(url, params={"start": 90}).json()["frames"], [])
             self.assertEqual(client.get(f"/api/videos/{vid}/file").status_code, 200)
-            for name in ("annotated.mp4", "players.csv"):
+            url = f"/api/jobs/{jid}/calibration/0"
+            mixed = dict(cal, frame_index=None, frame_indices=[0, 0, 0, 10, 10, 10])
+            mixed["image_points"] = [[x - shift, y] for (x, y), shift in zip(cal["image_points"], mixed["frame_indices"])]
+            preview = client.post(url + "/preview", json=dict(mixed, view_frame=15)).json()
+            self.assertTrue(preview["ok"])
+            self.assertGreaterEqual(len(preview["view"]["trusted_region"]), 4)
+            self.assertEqual([p["frame"] for p in preview["per_point"]], mixed["frame_indices"])
+            self.assertEqual(client.put(url, json=mixed).status_code, 200)
+            self.assertEqual(client.get(f"/api/jobs/{jid}/review").status_code, 409)
+            self.assertFalse(client.post(f"/api/jobs/{jid}/reanalyse").json()["models_run"])
+            for name in ("players.csv", "tracks.csv"):
                 self.assertEqual(client.get(f"/api/jobs/{jid}/artifacts/{name}").status_code, 200)
+            self.assertEqual(client.get(f"/api/jobs/{jid}/artifacts/annotated.mp4").status_code, 409)
 
 
 if __name__ == "__main__":

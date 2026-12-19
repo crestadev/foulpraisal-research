@@ -6,7 +6,7 @@ import { useLab } from "../context/LabContext.jsx";
 import { Advanced, Card, Chip, ErrorBox, NeedAnalysis, Notice, PageHeader } from "../components/ui.jsx";
 import { PitchSvg } from "../components/pitch.jsx";
 import { fmt, reasonLabel } from "../lib/format.js";
-import { fitQuality, landmarkAt, landmarks, nearestLandmark } from "../lib/landmarks.js";
+import { calibrationBody, fitQuality, landmarkAt, landmarks, nearestLandmark, restorePoints } from "../lib/landmarks.js";
 import { fmtClock, redrawLayers } from "../lib/workflow.js";
 
 const LINE = "#ff2bd6";
@@ -31,7 +31,7 @@ function marker(ctx, x, y, color, label, size) {
 }
 
 // The video frame with markers, projected pitch lines and a magnifier that follows the pointer.
-function Frame({ src, markers, lines, pending, probe, locked, onPick }) {
+function Frame({ src, markers, lines, region, pending, probe, locked, onPick }) {
   const canvas = useRef();
   const lens = useRef();
   const img = useRef(null);
@@ -55,6 +55,19 @@ function Frame({ src, markers, lines, pending, probe, locked, onPick }) {
     const ctx = c.getContext("2d");
     ctx.drawImage(el, 0, 0);
     const size = Math.max(6, c.width / 140);
+    if (region?.length >= 3) {
+      ctx.save();
+      ctx.beginPath();
+      region.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fillStyle = "rgba(34,211,238,0.12)";
+      ctx.fill();
+      ctx.strokeStyle = "#67e8f9";
+      ctx.setLineDash([size, size / 2]);
+      ctx.lineWidth = size / 3;
+      ctx.stroke();
+      ctx.restore();
+    }
     if (lines?.length) {
       ctx.save(); ctx.lineJoin = "round";
       [["rgba(0,0,0,0.55)", size / 1.6], [LINE, size / 3.2]].forEach(([color, w]) => {
@@ -66,7 +79,7 @@ function Frame({ src, markers, lines, pending, probe, locked, onPick }) {
     (markers || []).forEach((m) => marker(ctx, m.x, m.y, m.bad ? "#ef4444" : "#22c55e", m.label, size));
     if (pending) marker(ctx, pending[0], pending[1], "#f59e0b", "?", size);
     if (probe) marker(ctx, probe.image[0], probe.image[1], probe.status === "ok" ? "#a78bfa" : "#f97316", "", size);
-  }, [ready, markers, lines, pending, probe]);
+  }, [ready, markers, lines, region, pending, probe]);
 
   useEffect(() => {
     const l = lens.current; const c = canvas.current;
@@ -145,7 +158,7 @@ function Diagnostics({ preview, pairs, edit, removeAt, lm, probeMode, setProbeMo
                     const d = preview?.per_point?.[i];
                     return (
                       <tr key={i} className={d && !d.inlier ? "bg-red-50 dark:bg-red-950/30" : ""}>
-                        <td className="td">{i + 1}</td><td className="td">{landmarkAt(lm, p.pitch)?.label || "free point"}</td>
+                        <td className="td">{i + 1} · F{p.frame}</td><td className="td">{landmarkAt(lm, p.pitch)?.label || "free point"}</td>
                         {[["image", 0], ["image", 1], ["pitch", 0], ["pitch", 1]].map(([k, j]) => (
                           <td key={`${k}${j}`} className="td"><input type="number" className="input !w-24 !rounded-lg !px-1.5 !py-0.5 text-xs" value={p[k][j]} step="0.1" onChange={(e) => edit(i, k, j, e.target.value)} aria-label={`${k} ${j ? "y" : "x"} of point ${i + 1}`} /></td>))}
                         <td className="td">{d ? fmt(d.error_m, 3) : "—"}</td><td className="td">{d ? fmt(d.error_px, 2) : "—"}</td><td className="td">{d?.leave_one_out_m != null ? fmt(d.leave_one_out_m, 2) : "—"}</td>
@@ -248,20 +261,22 @@ function CalibrationEditor() {
   useEffect(() => {
     if (!shot) return;
     const saved = shot.saved_payload;
-    const start = snapUsable(shot.usable_ranges, saved?.frame_index ?? shot.start);
-    setPairs(saved ? saved.image_points.map((ip, i) => ({ image: ip, pitch: saved.pitch_points[i] })) : []);
+    const start = snapUsable(shot.usable_ranges, saved?.frame_indices?.[0] ?? saved?.frame_index ?? shot.start);
+    setPairs(saved ? restorePoints(saved, start) : []);
     if (saved) setDims({ L: saved.court_length, W: saved.court_width });
     setMarkFrame(saved ? start : null); setFrame(start);
     setPendingLm(null); setPendingImg(null); setProbe(null); setPreview(null); setDirty(false); setApplied(null); setError(null);
   }, [shot?.id, activeJobId, videoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const marking = markFrame === null || frame === markFrame;
-  const body = useCallback(() => ({ image_points: pairs.map((p) => p.image), pitch_points: pairs.map((p) => p.pitch), court_length: dims.L, court_width: dims.W, frame_index: markFrame ?? frame }), [pairs, dims, markFrame, frame]);
+  const marking = !pre || markFrame === null || frame === markFrame;
+  useEffect(() => { setPendingImg(null); setProbe(null); }, [frame]);
+  const body = useCallback(() => calibrationBody(pairs, dims, frame, pre), [pairs, dims, frame, pre]);
   const fit = useCallback((extra) => (pre ? api.previewVideoCalibration(videoId, { ...body(), ...extra }) : api.previewShotCalibration(activeJobId, segment, { ...body(), ...extra })),
     [pre, videoId, activeJobId, segment, body]);
   const valid = pairs.length >= 4 && pairs.every((p) => [...p.image, ...p.pitch].every(Number.isFinite));
   useEffect(() => {
-    if (!valid || segment === null) { setPreview(null); return undefined; }
+    setPreview(null);
+    if (!valid || segment === null) return undefined;
     let stale = false;
     const t = setTimeout(() => {
       fit({ view_frame: frame }).then((d) => { if (!stale) setPreview(d); }).catch((e) => { if (!stale) setError(e); });
@@ -270,7 +285,7 @@ function CalibrationEditor() {
   }, [valid, fit, frame, segment]);
 
   const addPair = (image, landmark) => {
-    setPairs((p) => [...p.filter((q) => !landmarkAt([landmark], q.pitch)), { image, pitch: [landmark.x, landmark.y] }]);
+    setPairs((p) => [...p.filter((q) => !landmarkAt([landmark], q.pitch)), { image, pitch: [landmark.x, landmark.y], frame }]);
     if (markFrame === null) setMarkFrame(frame);
     setPendingLm(null); setPendingImg(null); setDirty(true); setApplied(null);
   };
@@ -278,7 +293,7 @@ function CalibrationEditor() {
     setError(null);
     if (probeMode) {
       if (!preview?.ok) { setError("Mark at least four landmarks before probing."); return; }
-      try { const res = await fit({ probe_points: [pt] }); setProbe({ image: pt, ...res.probes[0] }); } catch (e) { setError(e); }
+      try { const res = await fit({ probe_points: [pt], view_frame: frame }); setProbe({ image: pt, ...res.probes[0] }); } catch (e) { setError(e); }
       return;
     }
     if (pendingLm) addPair(pt, pendingLm); else setPendingImg(pt);
@@ -301,7 +316,7 @@ function CalibrationEditor() {
   useEffect(() => {
     const onKey = (e) => {
       const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (!step || !pairs.length || !marking || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (!step || pairs.at(-1)?.frame !== frame || !marking || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
       e.preventDefault();
       const k = e.shiftKey ? 5 : 1;
       setPairs((ps) => ps.map((p, n) => (n === ps.length - 1 ? { ...p, image: [p.image[0] + step[0] * k, p.image[1] + step[1] * k] } : p)));
@@ -309,7 +324,7 @@ function CalibrationEditor() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pairs.length, marking]);
+  }, [pairs, frame, marking]);
 
   const run = (name, fn) => async () => {
     setBusy(name); setError(null);
@@ -339,7 +354,7 @@ function CalibrationEditor() {
   const demo = data?.demo_payloads?.[String(segment)];
   const loadDemo = () => {
     const f = snapUsable(shot.usable_ranges, demo.frame_index ?? shot.start);
-    setPairs(demo.image_points.map((ip, i) => ({ image: ip, pitch: demo.pitch_points[i] })));
+    setPairs(restorePoints(demo, f));
     setDims({ L: demo.court_length, W: demo.court_width }); setMarkFrame(f); setFrame(f); setDirty(true); setApplied(null);
   };
 
@@ -349,7 +364,10 @@ function CalibrationEditor() {
   const quality = fitQuality(preview, pairs.length);
   const view = preview?.ok && preview.view?.frame === frame ? preview.view : null;
   const lines = view?.usable ? view.markings : null;
-  const markers = marking ? pairs.map((p, i) => ({ x: p.image[0], y: p.image[1], label: i + 1, bad: preview?.per_point?.[i] && !preview.per_point[i].inlier })) : [];
+  const markers = pairs.flatMap((p, i) => {
+    const point = p.frame === frame ? p.image : view?.points?.[i];
+    return point ? [{ x: point[0], y: point[1], label: i + 1, bad: preview?.per_point?.[i] && !preview.per_point[i].inlier }] : [];
+  });
   const step = (d) => setFrame((f) => snapUsable(shot.usable_ranges, Math.min(shot.end, Math.max(shot.start, f + d))));
   const noCamera = shot.usable_frames === 0;
   const instruction = noCamera ? "The camera could not be followed in this shot, so it cannot be calibrated. Choose another shot."
@@ -365,6 +383,7 @@ function CalibrationEditor() {
     <>
       <PageHeader title="Pitch Calibration" subtitle="The camera sees the pitch at an angle. Mark a few known landmarks and the lab can place every player on the pitch in metres." />
       {shots.length > 1 && <ShotStrip shots={shots} jobId={activeJobId} segment={segment} onSelect={setSegment} fps={fps} />}
+      {!pre && !shot.saved_payload && <p className="mb-3 text-sm text-amber-700 dark:text-amber-300">Shot {segment + 1} is uncalibrated. It contributes no measured speed or distance.</p>}
       {demo && <button className="btn mb-3" onClick={loadDemo} disabled={!!busy}><Wand2 size={14} />Fill in the demo clip's known points</button>}
 
       <div className={`mb-4 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${noCamera ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" : "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100"}`} role="status">
@@ -379,7 +398,7 @@ function CalibrationEditor() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card className="!p-3">
           <Frame src={pre ? api.urls.videoFrame(videoId, frame) : api.urls.jobFrame(activeJobId, { index: frame })} markers={markers} lines={lines} pending={marking ? pendingImg : null} probe={marking ? probe : null}
-            locked={noCamera || !marking} onPick={onFrame} />
+            region={view?.trusted_region} locked={noCamera || !marking} onPick={onFrame} />
           <div className="mt-3 flex items-center gap-2 px-1">
             <button className="btn btn-sm" onClick={() => step(-1)} aria-label="Previous frame"><ChevronLeft size={14} /></button>
             <input type="range" className="min-w-0 flex-1" min={shot.start} max={shot.end} value={frame} aria-label={pre ? "Frame of the video" : "Frame of the shot"}
@@ -389,7 +408,8 @@ function CalibrationEditor() {
           </div>
           <p className="hint mt-1 px-1">{markFrame === null ? "Move the slider to choose the frame to mark." : pre ? "The analysis carries this calibration through the rest of the shot." : "Move the slider to check the pink lines on other frames of this shot."}
             {pre && " If the video cuts between cameras, it covers the shot this frame belongs to. Other shots can be calibrated after the analysis."}
-            {!pre && !marking && view && !view.usable && " The camera position is not known on this frame."}</p>
+            {!pre && " Combine landmarks from usable frames in this shot. Each point keeps its source frame."}</p>
+          {view?.trusted_region && <p className="hint mt-2">The dashed cyan outline encloses the calibration landmarks. Positions beyond it are excluded by default.</p>}
         </Card>
 
         <Card className="!p-3">
@@ -427,7 +447,7 @@ function CalibrationEditor() {
               {busy === "apply" ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}{pre ? "Save calibration" : "Save and apply"}
             </button>
           </div>
-          {pairs.length > 0 && marking && <p className="hint mt-2 px-1">Arrow keys nudge the last marker by one pixel.</p>}
+          {pairs.at(-1)?.frame === frame && <p className="hint mt-2 px-1">Arrow keys nudge the last marker by one pixel.</p>}
         </Card>
       </div>
 
