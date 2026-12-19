@@ -36,6 +36,8 @@ flowchart LR
     P --> A["Movement analytics<br/>observed distance and speed"]
     A --> Lab["Research Lab<br/>inspection and reporting"]
     V1 --> S["Full-match scan<br/>experimental single-view spotting"]
+    S --> EVAL["Held-out match evaluation<br/>protocol ready, data pending"]
+    GT["Blind full-match annotations"] --> EVAL
     S --> F["Review candidates<br/>one to four camera views"]
     V1 --> F
     V2["Additional incident view(s)"] --> F
@@ -46,6 +48,8 @@ flowchart LR
 The [`lab`](lab) folder holds the Foulpraisal Research Lab, a local demonstration application. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics and advisory jersey reading on one computer, shows the speed and distance of each player on an annotated video, and keeps the raw output of every stage inspectable. It is built on the corrected components from the studies here.
 
 The Lab can [scan a full match for possible fouls](lab/README.md#full-match-scan) using frozen V7c weights. Select a recording to see a timeline, ranked candidates and short previews. Open any window in [incident review](lab/README.md#foul-recognition) to inspect it with up to four camera angles. Both workflows run independently of tracking and pitch calibration. Full-match spotting is experimental. The validation replay below evaluated previously selected incidents and provides no estimate of spotting accuracy.
+
+The [independent full-match evaluator](lab/EVALUATION.md) locks the match list and blinded reference events before scanning. It measures event precision, recall, F1 and false alerts per hour, with uncertainty across matches. **Independent results are pending.** The available clips lack the complete, match-disjoint annotations required for this evaluation.
 
 The Lab demonstrates the implementation. Its engineering checks use generated scenes, its jersey readers keep the limits described below, and its calibration, camera compensation and movement analytics have not been validated on real footage. The audits, experiments and reports remain the scientific record. [Lab documentation](lab/README.md) · [Limitations](lab/LIMITATIONS.md)
 

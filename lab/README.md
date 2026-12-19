@@ -1,6 +1,6 @@
 ﻿# Foulpraisal Research Lab
 
-A local demonstration of the Foulpraisal football analysis pipeline, built on the corrected components from this research repository. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics, estimated ball control and advisory jersey recognition on one machine, and keeps the raw output of every stage inspectable.
+A local demonstration of the Foulpraisal football analysis pipeline, built on the corrected components from this research repository. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics, estimated ball control, advisory jersey recognition and foul recognition on one machine. The Lab also supports [independent full-match evaluation](EVALUATION.md).
 
 It is a demonstration and an inspection tool, not a research result and not a product. The findings of the project are in the experiments and reports of the parent repository. Here, physical measurements are only as good as the calibration, jersey readers are development evidence, and nothing is an accuracy benchmark. See [Limitations](#limitations).
 
@@ -19,6 +19,10 @@ flowchart LR
     F --> I["Foul recognition<br/>samples, scores and JSON"]
     F --> W["Ranked moments<br/>timeline, previews and CSV"]
     W -->|review| V
+    Q --> H["Locked cohort<br/>unseen full matches"]
+    H --> S
+    H -->|blinded labels| M["One-to-one event matching<br/>metrics and match-level intervals"]
+    W -->|evaluation alerts| M
     Q --> P["Headless pipeline<br/>service/pipeline"]
     P --> D["Object detector<br/>YOLO26 or scripted demo"]
     D --> T["Multi-object tracking<br/>ByteTrack"]
@@ -57,7 +61,7 @@ The interface has seven sections.
 | Match Analytics | Player table, observed distance, speed and threshold-based sprint counts, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
 | Tactical Analysis | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
 | Player review | Select a track in the video, follow it on the pitch, inspect speed and distance by frame, and record team or identity corrections |
-| Foul recognition | Scan a match for possible fouls, compare moments on the timeline, review a play across camera angles and export scores |
+| Foul recognition | Scan a match for possible fouls, review a play across camera angles or evaluate a held-out cohort against blinded event annotations |
 | Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
 
 Missing measurements are shown as N/A or a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
@@ -70,7 +74,7 @@ The screenshots show the earlier five-section interface with a generated 120-fra
 | ![Tactical analysis](baseline/results/screenshots/05-tactical.png) | ![Raw inference inspector](baseline/results/screenshots/06-inspector.png) |
 | ![Research experiment interface](baseline/results/screenshots/07-experiments.png) | |
 
-Match analysis, full-match scanning and incident review run as separate jobs. Start each one explicitly.
+Match analysis, full-match scanning, incident review and independent evaluation run as separate jobs. Reserve evaluation footage before using either interactive foul tool.
 
 ## Requirements
 
@@ -203,7 +207,17 @@ The mean head score must reach 0.50 and exceed the local median by at least 0.10
 | `GET /api/scans/{id}/export/{table}` | Download `candidates` or `windows` as CSV |
 | `GET /api/scans/{id}/windows/{index}/preview` | Play a short silent MP4 for a zero-based window index |
 
+## Independent evaluation
+
+Open **Foul recognition → Independent evaluation** to upload authorised, previously unseen regulation matches. Download the private cohort template, complete it with independently audited match identities and blinded event labels, then load the file and choose **Lock cohort and evaluate**. A recording submitted to a scan or incident review first is ineligible.
+
+The [evaluation guide](EVALUATION.md) describes the frozen event definition, matching, uncertainty, private exports and offline verification. **No independent full-match performance estimate is available yet.** The previous validation replay and the generated fixtures cannot establish event detection accuracy.
+
 ## Tests
+
+### Phase 5 verification
+
+From the repository root, `python -B -m unittest discover -s lab/tests` passed 167 tests and `python -B -m unittest discover -s tests` passed 68. In `lab/frontend`, `npm test` passed 52 tests and `npm run build` succeeded. The [evaluation guide](EVALUATION.md#engineering-checks) distinguishes these checks from independent evaluation.
 
 ### Phase 4 verification
 
