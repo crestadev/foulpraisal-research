@@ -40,7 +40,7 @@ Stages write to disk, not memory: frames are decoded one at a time and the analy
 
 ## Features
 
-The interface has five sections.
+The interface has six sections.
 
 | Section | What it does |
 |---|---|
@@ -48,11 +48,12 @@ The interface has five sections.
 | Pitch Calibration | Pair pitch landmarks with points on a video frame, before or after the analysis. Pitch size, camera shot selection, undo and reset, a live preview of the projected pitch lines, and an *Advanced diagnostics* panel with the point table, residuals, probe mode and homography |
 | Match Analytics | Player table, observed distance, speed and threshold-based sprint counts, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
 | Tactical Analysis | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
+| Player review | Select a track in the video, follow it on the pitch, inspect speed and distance by frame, and record team or identity corrections |
 | Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
 
 Missing measurements are shown as N/A or a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
 
-The screenshots below were captured from the current five-section interface using a generated 120-frame demonstration clip. Player positions and detections are scripted (not produced by a detector); OSNet is used for appearance matching, and jersey recognition was not run. Every displayed metric is synthetic demo output, not a validated research result. No screenshot or frame from real footage is included.
+The screenshots show the earlier five-section interface with a generated 120-frame clip. That run used scripted positions and detections, OSNet appearance matching and no jersey recognition. The metrics illustrate the interface only. All frames are synthetic.
 
 | | |
 |---|---|
@@ -126,18 +127,30 @@ Without the interface, the headless pipeline is `python -m service.headless VIDE
 
 1. **Upload** a video and confirm you are allowed to process it. *Create a synthetic demonstration clip* gives a generated scene with known trajectories; its detections are scripted and labelled as not a model.
 2. **Calibrate the pitch** (recommended). Choose a frame with clear pitch lines, click a landmark on the pitch diagram and then the same landmark in the video. Four points are the minimum; six or more, spread over the visible pitch, make the result checkable. Without a calibration the analysis still tracks players but reports no distance or speed.
-3. **Analyse.** The defaults suit most broadcast footage. The appearance and jersey stages are real model inference.
-4. **View the results** in Match Analytics, Tactical Analysis and the Research Lab inspector.
+3. **Analyse.** The synthetic demo works without private model files. For uploaded footage, check the available models and settings before starting.
+4. **Review a player.** Click a player in the Match Analytics table, a dot in Tactical Analysis or a box in Player review. Step through the video or use the chart to inspect a frame. Switch between speed and cumulative distance. The chart loads up to 600 frames at a time.
+5. **Check the measurements.** *In view* counts the duration of frames containing the track. *Measured time* counts valid intervals between observations. Select a gap to see why a value is missing. Older jobs may lack detailed reasons or visibility data.
+6. **Record corrections** by assigning a team and player code to a frame range. You can undo assignments and download the review history as JSON. These annotations appear in Player review. Original track IDs and aggregate statistics stay unchanged.
+7. **Download results** from Overview. Use `tracks.csv` to check the per-frame values. Outdated exports stay disabled until refreshed.
 
-Calibrating after the analysis is an optional correction, shot by shot. It recomputes every statistic from the saved tracks without detection; the annotated video is marked stale and redrawn on demand.
+After analysis you can select landmarks across several registered frames of the same camera shot. Each point retains its source frame. Check the pitch lines and highlighted region before saving. Recalibration recomputes statistics from saved tracks without rerunning detection. The annotated video is marked stale and redrawn on demand.
 
 ## Tests
 
-Run individual Lab test scripts with the demo environment (`python lab/tests/test_x.py`).
+### Phase 2 verification
 
-The latest targeted calibration run on the current tree passed all 20 tests. This was a targeted rerun only; it does not refresh the status of the other suites.
+| Working directory | Command | Result |
+|---|---|---|
+| Repository root | `python -B -m unittest discover -s lab/tests` | 122 passed |
+| Repository root | `python -B -m unittest discover -s tests` | 68 passed |
+| `lab/frontend` | `npm test` | 27 passed |
+| `lab/frontend` | `npm run build` | Passed |
 
-The broader integration results below are from the last recorded full run and are historical.
+The browser check used a 120-frame synthetic clip with private models disabled. It covered calibration, playback, player selection, chart navigation, links from the table and map, and saving and undoing a correction. At frame 60 (2.002 s), track 3 showed 10.90 km/h and 6.09 m, matching the CSV at display precision. This checks consistency between views. Real-footage accuracy and full-match responsiveness remain unverified.
+
+### Historical integration results
+
+The table below preserves an earlier run. A subsequent calibration-only rerun passed all 20 tests.
 
 | Suite | Tests | Result |
 |---|---:|---|
@@ -150,8 +163,6 @@ The broader integration results below are from the last recorded full run and ar
 | API endpoints | 12 | pass |
 | Frontend unit tests (`npm test`) | 17 | pass |
 | Repository suite (research code, safety) | 68 | passed in the earlier run; not recorded in the final run |
-
-The current 20/20 calibration result is separate from the historical integration row above; the other suites have not been rerun. The Lab feature commits are already present on `main`; the older statement that this branch had not merged is no longer accurate.
 
 Synthetic results against the original implementation are in `baseline/results/`: calibration and movement before and after, jersey inference parity (bit-identical on all ten checkpoints), and an integrated synthetic run. The real-footage smoke test is blocked on footage authorisation (see FOOTAGE.md).
 
