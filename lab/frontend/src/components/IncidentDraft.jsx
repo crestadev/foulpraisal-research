@@ -44,10 +44,10 @@ function WindowEditor({ video, view, change, anchor }) {
   </div>;
 }
 
-export default function IncidentDraft({ initial, anchor, open }) {
+export default function IncidentDraft({ initial, anchor, windowView, open }) {
   const { videos, config, models, refreshVideos, refreshJobs } = useLab();
   const [title, setTitle] = useState("");
-  const [views, setViews] = useState(() => initial ? [viewFor(initial, anchor)] : []);
+  const [views, setViews] = useState(() => initial ? [windowView || viewFor(initial, anchor)] : []);
   const [index, setIndex] = useState(0);
   const [same, setSame] = useState(false);
   const [authorised, setAuthorised] = useState(false);

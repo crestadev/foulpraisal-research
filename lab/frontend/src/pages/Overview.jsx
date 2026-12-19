@@ -324,7 +324,7 @@ export default function Overview() {
   const cancel = wrap(async (id) => { await api.cancel(id); await lab.refreshJobs(); });
   const retry = wrap(async (id) => { const j = await api.retry(id); setTracked(j.id); await lab.refreshJobs(); });
   const remove = wrap(async () => {
-    if (!window.confirm(`Delete "${video.name}" and all analyses and incident reviews that use it? Other camera clips will be kept.`)) return;
+    if (!window.confirm(`Delete "${video.name}" and all analyses, match scans and incident reviews that use it? Other camera clips will be kept.`)) return;
     await api.deleteVideo(video.id); selectVideo(null); await lab.refreshVideos(); await lab.refreshJobs();
   });
   const redraw = wrap(async () => { await api.annotate(activeJobId, redrawLayers(freshness, active)); await lab.refreshJobs(); });
@@ -336,7 +336,10 @@ export default function Overview() {
   return (
     <>
       <PageHeader title="Overview and Analysis" subtitle="Upload a match video, calibrate the pitch and analyse it. Distance and speed need the calibration."
-        actions={<Link className="btn" to={video ? `/fouls?video=${video.id}` : "/fouls"}>Review a foul incident <ArrowRight size={15}/></Link>} />
+        actions={<>
+          <Link className="btn" to={video ? `/fouls?mode=scan&video=${video.id}` : "/fouls?mode=scan"}>Scan match for fouls <ArrowRight size={15}/></Link>
+          <Link className="btn" to={video ? `/fouls?video=${video.id}` : "/fouls"}>Review a foul incident <ArrowRight size={15}/></Link>
+        </>} />
       <StepBar state={flow.state} />
       <div className="mb-4"><ErrorBox error={error} /></div>
 

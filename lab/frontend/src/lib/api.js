@@ -32,10 +32,10 @@ export const api = {
   videos: () => request("/api/videos"),
   deleteVideo: (id) => request(`/api/videos/${id}`, { method: "DELETE" }),
   demo: (body = {}) => request("/api/demo/synthetic", json("POST", body)),
-  upload(file, authorised, onProgress) {
+  upload(file, authorised, onProgress, match = false) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/api/videos");
+      xhr.open(match ? "PUT" : "POST", match ? "/api/videos/match" : "/api/videos");
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
       xhr.onload = () => {
         let body = {};
@@ -43,6 +43,12 @@ export const api = {
         xhr.status >= 200 && xhr.status < 300 ? resolve(body) : reject(new ApiError(xhr.status, body.detail ?? xhr.statusText));
       };
       xhr.onerror = () => reject(new ApiError(0, "The local service could not be reached"));
+      if (match) {
+        xhr.setRequestHeader("X-Video-Name", encodeURIComponent(file.name));
+        xhr.setRequestHeader("X-Authorised", authorised ? "true" : "false");
+        xhr.send(file);
+        return;
+      }
       const form = new FormData();
       form.append("file", file);
       form.append("authorised", authorised ? "true" : "false");
@@ -51,6 +57,8 @@ export const api = {
   },
   createJob: (body) => request("/api/jobs", json("POST", body)),
   submitIncident: (body) => request("/api/incidents", json("POST", body)),
+  submitScan: (body) => request("/api/scans", json("POST", body)),
+  scan: (id, signal) => request(`/api/scans/${id}`, { signal }),
   incident: (id, signal) => request(`/api/incidents/${id}`, { signal }),
   jobs: () => request("/api/jobs"),
   job: (id) => request(`/api/jobs/${id}`),
@@ -83,6 +91,9 @@ export const api = {
   researchFigures: () => request("/api/research/figures"),
   researchBenchmarks: () => request("/api/research/benchmarks"),
   urls: {
+    scan: (id) => `/api/scans/${id}?download=true`,
+    scanExport: (id, table) => `/api/scans/${id}/export/${table}`,
+    scanPreview: (id, index) => `/api/scans/${id}/windows/${index}/preview`,
     incident: (id) => `/api/incidents/${id}?download=true`,
     samples: (id, index) => `/api/incidents/${id}/samples/${index}`,
     videoFile: (id) => `/api/videos/${id}/file`,
