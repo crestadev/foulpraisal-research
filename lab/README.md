@@ -12,6 +12,9 @@ It is a demonstration and an inspection tool, not a research result and not a pr
 flowchart LR
     UI["React UI<br/>Vite, Tailwind, Recharts"] -->|"/api (localhost)"| API["FastAPI service<br/>uploads, jobs, calibration"]
     API --> Q["Single-worker queue<br/>progress, cancel, retry"]
+    Q --> V["Selected incident<br/>1–4 camera views"]
+    V --> F["Frozen R(2+1)D-18<br/>four V7c heads"]
+    F --> I["Foul recognition<br/>samples, scores and JSON"]
     Q --> P["Headless pipeline<br/>service/pipeline"]
     P --> D["Object detector<br/>YOLO26 or scripted demo"]
     D --> T["Multi-object tracking<br/>ByteTrack"]
@@ -33,6 +36,7 @@ flowchart LR
     API -->|"read only"| FINDINGS[("Research records<br/>docs, results, experiments")]
     ORIG[("Original application<br/>read-only models and modules")] -.-> D
     ORIG -.-> E
+    ORIG -.-> F
     CK[("Private research checkpoints<br/>runs/")] -.-> J
 ```
 
@@ -40,7 +44,7 @@ Stages write to disk, not memory: frames are decoded one at a time and the analy
 
 ## Features
 
-The interface has six sections.
+The interface has seven sections.
 
 | Section | What it does |
 |---|---|
@@ -49,6 +53,7 @@ The interface has six sections.
 | Match Analytics | Player table, observed distance, speed and threshold-based sprint counts, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
 | Tactical Analysis | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
 | Player review | Select a track in the video, follow it on the pitch, inspect speed and distance by frame, and record team or identity corrections |
+| Foul recognition | Select a play, trim the camera views, review sampled frames and four V7c scores, reopen earlier incidents and download the result |
 | Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
 
 Missing measurements are shown as N/A or a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
@@ -61,12 +66,12 @@ The screenshots show the earlier five-section interface with a generated 120-fra
 | ![Tactical analysis](baseline/results/screenshots/05-tactical.png) | ![Raw inference inspector](baseline/results/screenshots/06-inspector.png) |
 | ![Research experiment interface](baseline/results/screenshots/07-experiments.png) | |
 
-The multi-view foul-recognition experiments are a separate research stream and are not run by this demonstration pipeline.
+Foul recognition runs as a separate incident job. Running match analysis never triggers a foul scan.
 
 ## Requirements
 
 - Windows or Linux, Python 3.12, and an NVIDIA GPU is recommended (CPU works but is slow). Developed on an RTX 5070 Ti with CUDA 12.8.
-- Uploaded videos require the **read-only original application** for its detector, ReID and tracker. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. The Lab never modifies it.
+- Match analysis of uploaded videos uses the detector, ReID and tracker from the **read-only original application**. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. The Lab never modifies it.
 - To explore the generated demo without private weights, leave `FOULPRAISAL_ORIGINAL_AI` unset. Create a synthetic clip, select **Calibrate pitch**, fill in the known points, save and analyse with shirt reading off. Positions and track IDs come from the generator. The Lab still computes camera registration, calibrated movement, charts and exports. This path provides no evidence about detector or tracker performance.
 - **Private checkpoints** (never committed):
 
@@ -75,6 +80,7 @@ The multi-view foul-recognition experiments are a separate research stream and a
   | Detector `yolo_detection/best.pt` | `<original>/ai/using_models/` |
   | Fine-tuned OSNet `reid/osnet_x0_25_soccernet.pth` | `<original>/ai/using_models/` |
   | Historical `jersey/jersey_efficientnet_b0.pth` | `<original>/ai/using_models/` |
+  | Four V7c heads `seed_{42,123,3407,7}_best.pt` | `<original>/ai/using_models/foul/ensemble/` |
   | Nine research checkpoints `weights-epoch-15.pt` (whole-number, digit head, colour-augmented digit head, folds 4, 6, 9) | `runs/jersey-lomo-001`, `jersey-digit-001`, `jersey-colour-001` under `run/fold-N/` |
 
   Each checkpoint is verified against a published SHA-256 before it is loaded. A missing file disables that model and the interface says so.
@@ -135,7 +141,44 @@ Without the interface, the headless pipeline is `python -m service.headless VIDE
 
 After analysis you can select landmarks across several registered frames of the same camera shot. Each point retains its source frame. Check the pitch lines and highlighted region before saving. Recalibration recomputes statistics from saved tracks without rerunning detection. The annotated video is marked stale and redrawn on demand.
 
+## Foul recognition
+
+Open **Foul recognition** in the sidebar, **Review a foul incident** on Overview, or use the incident link at the current frame in Player review. No player detector, jersey reader, match analysis or calibration is needed.
+
+1. **Check the model.** The Lab verifies the original `foul/src/model_v7.py` and all four private seeds against the [replay loader](../scripts/replay_validation.py) and [recovery inventory](../docs/recovery.json). It also expects the [official R(2+1)D-18 Kinetics-400 weights](https://download.pytorch.org/models/r2plus1d_18-91a641e6.pth) in the Torch Hub checkpoints cache. The service never downloads weights or falls back to a smaller ensemble. To populate the public backbone cache once, run the following in the Lab Python environment.
+
+   ```sh
+   python -c "from torchvision.models.video import R2Plus1D_18_Weights as W; W.KINETICS400_V1.get_state_dict(progress=True, check_hash=True)"
+   ```
+
+2. **Choose the incident.** Pick one to four distinct camera clips from the library or upload authorised footage. Scrub each view and set its first and last frame, both inclusive and zero-based. Each window must contain 16–900 frames. This is a service limit. The four-second shortcut uses nominal FPS and clips to the video bounds. Confirm that the selected views show the same incident.
+3. **Score and inspect.** Each view contributes 16 uniformly sampled RGB frames resized to 224 × 224 and normalised using the recovered V7 preprocessing. The frozen backbone produces 512 features per view. The four attention heads receive float32 inputs and a mask for real views. A mean sigmoid score of at least 0.50 gives a foul suggestion. The vote count describes disagreement and does not decide the label. A failed view prevents a decision. The built-in synthetic demo can be run alone as a pipeline check with the real weights. Its decision is always withheld.
+4. **Review the record.** Open each camera's sample grid and inspect the full-precision scores in the JSON download. The local record includes clip hashes, frame indices, model hashes, device and processing time excluding queue wait. Keep footage and derived files private. Deleting any source removes dependent reviews. Other camera files remain in the library.
+
+### Incident API
+
+Use the existing authorised `POST /api/videos` upload for each clip. Check `GET /api/models` under `foul`. Submit `POST /api/incidents` with the returned video IDs. The following example uses placeholders.
+
+```json
+{
+  "title": "Penalty area challenge",
+  "same_incident": true,
+  "views": [
+    {"video_id": "000000000001", "start": 0, "end": 99},
+    {"video_id": "000000000002", "start": 25, "end": 124}
+  ]
+}
+```
+
+Poll `GET /api/jobs/{id}` after the 202 response. Standard job cancellation and retry apply. Successful jobs expose `GET /api/incidents/{id}` (add `?download=true` for an attachment) and `GET /api/incidents/{id}/samples/{index}` for each zero-based view. The API accepts local video IDs only and fixes the decision threshold.
+
 ## Tests
+
+### Phase 3 verification
+
+Using the commands below with local model files available, 134 Lab tests, 68 repository tests and 35 frontend tests passed. The frontend production build succeeded. Tests that need the original model files can be skipped on machines without those assets.
+
+On generated features the four V7c head scores matched the replay code for one, two, three and four views. A two-view job processed generated video through the actual backbone and four heads. Browser checks covered trimming clips from the library, switching sample grids, restoring history and withholding the built-in demo decision. The browser file picker was not verified. The upload API and frontend upload logic were tested separately. These checks provide no new evidence about match accuracy.
 
 ### Phase 2 verification
 

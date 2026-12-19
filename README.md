@@ -43,7 +43,9 @@ flowchart LR
 
 The [`lab`](lab) folder holds the Foulpraisal Research Lab, a local demonstration application. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics and advisory jersey reading on one computer, shows the speed and distance of each player on an annotated video, and keeps the raw output of every stage inspectable. It is built on the corrected components from the studies here.
 
-The Lab is a demonstration, not a result. The findings of this project are the audits, experiments and reports listed in the other sections, and the Lab does not add to or replace them. Its quantitative checks use generated scenes with known truth, its jersey readers keep the limits described below, and its calibration, camera compensation and movement analytics have not been validated on real footage. The multi-view foul-recognition research is a separate incident-classification stream and is not integrated into the Lab. [Lab documentation](lab/README.md) · [Limitations](lab/LIMITATIONS.md)
+The Lab also offers [foul recognition](lab/README.md#foul-recognition) for a manually selected incident. Choose one to four camera views and inspect the sampled frames, each V7c head score and the ensemble suggestion. This workflow is independent of tracking and pitch calibration. It does not search full matches for fouls.
+
+The Lab demonstrates the implementation. Its engineering checks use generated scenes, its jersey readers keep the limits described below, and its calibration, camera compensation and movement analytics have not been validated on real footage. The audits, experiments and reports remain the scientific record. [Lab documentation](lab/README.md) · [Limitations](lab/LIMITATIONS.md)
 
 <img src="lab/baseline/results/screenshots/04-analytics.png" alt="Analytics view of the Research Lab for a generated demonstration scene" width="640">
 
@@ -83,7 +85,7 @@ The foul study treats an incident across multiple broadcast views as a classific
 
 ![ROC curve for the recovered foul ensemble on the accepted validation replay.](results/validation-analysis-001/roc.png)
 
-*The ROC curve summarizes this imbalanced replay; it is not evidence of performance on new matches or a real-world officiating system. The comparison with VARS remains blocked on authorized video and annotations. Multi-view foul recognition is not a feature of the Research Lab.*
+*The ROC curve summarizes the imbalanced validation replay. Performance on new matches and the Lab's raw-video workflow remains unverified. The comparison with VARS still requires authorized video and annotations.*
 
 This is incident-level foul classification, not a general action-recognition benchmark. The existing analysis also reports head disagreement and performance by view count, but those groups contain different incidents and class mixes; they do not measure the causal benefit of adding a camera. Visual error causes and match independence remain unverified.
 

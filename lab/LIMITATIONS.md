@@ -1,4 +1,4 @@
-# Remaining limitations (camera, movement and calibration)
+# Research Lab limitations
 
 Quantitative verification uses synthetic ground truth. Real footage was run locally for diagnosis only (see [FOOTAGE.md](FOOTAGE.md)); nothing here is accuracy on football footage.
 
@@ -30,10 +30,16 @@ Quantitative verification uses synthetic ground truth. Real footage was run loca
 - **Camera drift.** On MJPG-compressed synthetic video the pan estimate drifted by up to 1.5 px over 90 frames.
 - **Annotated video.** Encoded with the ffmpeg bundled in `imageio-ffmpeg` at the container's nominal frame rate.
 
+## Foul recognition
+
+- **Incident selection.** The reviewer locates the play and aligns the camera windows. Identical files are rejected by checksum. Different encodings of the same view, unrelated clips and out-of-domain footage can still produce misleading scores. The model does not identify the offender, classify a card or detect when fouls occur.
+- **Evidence.** The [accepted replay](../experiments/validation-analysis-001.md) used cached features from 411 incidents with two to four views. Only 34 were no-foul cases. Single-view accuracy is unknown. Head agreement is not calibrated confidence. The Lab decodes raw clips and runs the frozen backbone in float32, so scores can differ from those produced using archived mixed-precision features. Generated-clip checks do not establish accuracy on matches.
+- **Frame selection.** Camera windows use decoded frame indices. Video seeking can be approximate and four seconds at nominal FPS can differ from elapsed time. Inspect the sample grids before interpreting a score. The 16–900 frame range is an engineering limit, not an empirically optimised duration.
+
 ## Local service and interface
 
 - **Local only.** The service binds to 127.0.0.1, has no accounts or authentication, and stores uploads, jobs and outputs under the git-ignored `lab/data`. It is not hardened for exposure beyond the local machine.
-- **One job at a time.** A single worker serialises analysis, annotation and experiment jobs. Cancellation is checked once per frame, so it takes effect at the next frame.
+- **One job at a time.** A single worker serialises match analysis, annotation, experiment and incident jobs. Cancellation is cooperative. An incident job can finish an in-progress weight load, file check or model call before it stops.
 - **Annotated video.** Overlays are burned in, including each player's speed and distance so far (N/A where unavailable). After a recalibration the old video is served with an explicit stale label until it is re-rendered on demand.
 - **Playback proxy.** Browser playback of the original uses an H.264 proxy made with the bundled ffmpeg. Analysis always reads the original upload.
 - **Raw inspector.** Per-job indexes are held in memory for pagination, so very long matches need more RAM than the pipeline itself.
