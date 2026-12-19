@@ -27,11 +27,17 @@ class Settings:
     max_upload_mb: int
     host: str
     port: int
+    max_match_mb: int | None = None
+
+    @property
+    def match_limit(self):
+        return self.max_upload_mb if self.max_match_mb is None else self.max_match_mb
 
 
 def load_settings():
     return Settings(Path(os.environ.get("FOULPRAISAL_LAB_DATA") or LAB / "data"), int(os.environ.get("FOULPRAISAL_MAX_UPLOAD_MB", "500")),
-                    os.environ.get("FOULPRAISAL_HOST", "127.0.0.1"), int(os.environ.get("FOULPRAISAL_PORT", "8765")))
+                    os.environ.get("FOULPRAISAL_HOST", "127.0.0.1"), int(os.environ.get("FOULPRAISAL_PORT", "8765")),
+                    int(os.environ.get("FOULPRAISAL_MAX_MATCH_MB", os.environ.get("FOULPRAISAL_MAX_UPLOAD_MB", "8192"))))
 
 
 def new_id():
@@ -55,10 +61,12 @@ def write_json(path, obj):
         os.replace(tmp, path)
 
 
-def sha256_file(path):
+def sha256_file(path, check=None):
     h = hashlib.sha256()
     with Path(path).open("rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):
+            if check:
+                check()
             h.update(block)
     return h.hexdigest()
 

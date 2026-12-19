@@ -1,17 +1,21 @@
 """Local FastAPI service wrapping the headless pipeline. Bound to localhost by default. No accounts, database, queue broker or payments."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
 import shutil
+import subprocess
 import threading
 from functools import wraps
 from pathlib import Path
 from typing import Literal, Optional
+from urllib.parse import unquote
 
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -24,7 +28,7 @@ from ..pipeline import camera as cam
 from ..pipeline import export, run
 from ..pipeline.stages import DETECTOR_FLOOR
 from . import raw as rawmod
-from . import incidents, research
+from . import incidents, research, scans
 from .jobs import JobManager, job_videos, pipeline_config, report_metadata
 from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_settings, new_id, now, probe_video, read_frame_jpeg, read_json, sha256_file,
                     write_json)
@@ -32,7 +36,7 @@ from .store import (ALLOWED_EXTENSIONS, LAB, Store, calibration_hash, load_setti
 LAYERS = ("boxes", "ids", "teams", "jersey", "camera", "projection", "pitch", "motion")
 DEFAULT_LAYERS = ["boxes", "ids", "teams", "jersey", "camera", "motion"]
 ARMS = (1, 5, 25)
-VERSION = "1.2"
+VERSION = "1.3"
 
 
 def safe(obj):
@@ -322,7 +326,8 @@ def create_app(settings=None):
 
     @app.get("/api/config")
     def config():
-        return Ok(dict(max_upload_mb=settings.max_upload_mb, allowed_extensions=list(ALLOWED_EXTENSIONS), layers=list(LAYERS), frame_budgets=list(ARMS) + ["full"],
+        return Ok(dict(max_upload_mb=settings.max_upload_mb, max_match_mb=settings.match_limit, allowed_extensions=list(ALLOWED_EXTENSIONS),
+                       layers=list(LAYERS), frame_budgets=list(ARMS) + ["full"],
                        defaults=dict(player_conf=0.40, referee_conf=0.40, ball_conf=0.12, tracker_w_iou=0.5, tracker_w_app=0.5, tracker_app_thresh=0.5),
                        detectors=["yolo26", "scripted_synthetic"], detector_floor=DETECTOR_FLOOR, decision_thresholds=dict(low=jr.REGISTERED_LOW, high=jr.REGISTERED_HIGH,
                                                                                       source="registered historical rule, unchanged"),
@@ -351,7 +356,23 @@ def create_app(settings=None):
     # ------------------------------------------------------------ videos
     @app.post("/api/videos", status_code=201)
     async def upload(file: UploadFile = File(...), authorised: bool = Form(False)):
-        name = Path(file.filename or "upload").name
+        async def blocks():
+            while block := await file.read(1 << 20):
+                yield block
+        return await save_video(file.filename, authorised, blocks(), settings.max_upload_mb)
+
+    @app.put("/api/videos/match", status_code=201)
+    async def upload_match(request: Request):
+        """Stream the video body directly to the library without a second, multipart spool file."""
+        name = unquote(request.headers.get("x-video-name", ""))
+        acknowledged = request.headers.get("x-authorised") == "true"
+        length = request.headers.get("content-length")
+        if length and int(length) > settings.match_limit * 2 ** 20:
+            raise HTTPException(413, f"The file exceeds the {settings.match_limit} MB match limit")
+        return await save_video(name, acknowledged, request.stream(), settings.match_limit)
+
+    async def save_video(filename, authorised, blocks, limit_mb):
+        name = Path(filename or "upload").name
         ext = Path(name).suffix.lower()
         if ext not in ALLOWED_EXTENSIONS:
             raise HTTPException(415, f"Unsupported file type {ext or '(none)'}. Allowed: {', '.join(ALLOWED_EXTENSIONS)}")
@@ -360,23 +381,24 @@ def create_app(settings=None):
         video_id = new_id()
         d = store.videos / video_id
         d.mkdir(parents=True)
-        path, size, limit = d / f"source{ext}", 0, settings.max_upload_mb * 2 ** 20
+        path, size, digest = d / f"source{ext}", 0, hashlib.sha256()
         try:
             with path.open("wb") as out:
-                while block := await file.read(1 << 20):
+                async for block in blocks:
                     size += len(block)
-                    if size > limit:
-                        raise HTTPException(413, f"The file exceeds the {settings.max_upload_mb} MB limit")
-                    out.write(block)
-            info = probe_video(path)
+                    if size > limit_mb * 2 ** 20:
+                        raise HTTPException(413, f"The file exceeds the {limit_mb} MB limit")
+                    digest.update(block)
+                    await run_in_threadpool(out.write, block)
+            info = await run_in_threadpool(probe_video, path)
             if info is None:
                 raise HTTPException(422, "The file could not be decoded as a video")
+            meta = dict(id=video_id, name=name, ext=ext, size_bytes=size, sha256=digest.hexdigest(), source_kind="user_upload", created=now(),
+                        authorisation_acknowledged=True, **info)
+            write_json(d / "meta.json", meta)
         except BaseException:
             shutil.rmtree(d, ignore_errors=True)
             raise
-        meta = dict(id=video_id, name=name, ext=ext, size_bytes=size, sha256=sha256_file(path), source_kind="user_upload", created=now(),
-                    authorisation_acknowledged=True, **info)
-        write_json(d / "meta.json", meta)
         return Ok(meta, status_code=201)
 
     @app.post("/api/demo/synthetic", status_code=201)
@@ -504,10 +526,71 @@ def create_app(settings=None):
         job = job_or_404(job_id)
         if job["type"] == "foul" and job["status"] in ("failed", "cancelled"):
             check_incident(job["config"])
+        if job["type"] == "foul_scan" and job["status"] in ("failed", "cancelled"):
+            check_scan(job["video_id"])
         try:
             return Ok(mgr.retry(job_id), status_code=202)
         except ValueError as e:
             raise HTTPException(409, str(e))
+
+    def require_v7c():
+        model = foul.availability()
+        if not model["available"]:
+            raise HTTPException(503, " ".join(model["issues"]))
+
+    def check_scan(video_id):
+        try:
+            scans.check_video(video_or_404(video_id))
+        except PermissionError as e:
+            raise HTTPException(403, str(e))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        require_v7c()
+
+    @app.post("/api/scans", status_code=202)
+    @locked(edit_lock)
+    def submit_scan(req: scans.Scan):
+        check_scan(req.video_id)
+        return Ok(mgr.submit("foul_scan", req.video_id, req.model_dump(exclude={"video_id"})), status_code=202)
+
+    def scan_dir(job_id):
+        job = job_or_404(job_id)
+        if job["type"] != "foul_scan":
+            raise HTTPException(400, "Expected a full-match scan")
+        if job["status"] != "succeeded":
+            raise HTTPException(409, f"Scan is {job['status']}. No complete result is available.")
+        directory = store.jobs / job_id
+        if not (directory / "scan.json").is_file():
+            raise HTTPException(404, "Scan result unavailable")
+        return directory
+
+    @app.get("/api/scans/{job_id}")
+    def scan_result(job_id: str, download: bool = False):
+        return FileResponse(scan_dir(job_id) / "scan.json", media_type="application/json",
+                            filename=f"scan-{job_id}.json" if download else None)
+
+    @app.get("/api/scans/{job_id}/export/{table}")
+    def scan_table(job_id: str, table: Literal["windows", "candidates"]):
+        path = scan_dir(job_id) / scans.EXPORTS[table]
+        if not path.is_file():
+            raise HTTPException(404, "Scan table unavailable")
+        return FileResponse(path, media_type="text/csv", filename=f"scan-{job_id}-{table}.csv")
+
+    @app.get("/api/scans/{job_id}/windows/{index}/preview")
+    def scan_preview(job_id: str, index: int):
+        directory = scan_dir(job_id)
+        record = read_json(directory / "scan.json")
+        if not 0 <= index < len(record["windows"]):
+            raise HTTPException(404, "Unknown scan window")
+        video_id = record["video_id"]
+        meta = video_or_404(video_id)
+        if not meta.get("authorisation_acknowledged") or meta["sha256"] != record["sha256"]:
+            raise HTTPException(409, "The original authorised source is unavailable")
+        try:
+            clip = scans.preview(store.video_path(video_id), directory, record["windows"][index])
+        except (OSError, subprocess.SubprocessError):
+            raise HTTPException(422, "Could not render the local preview")
+        return Response(clip, media_type="video/mp4", headers={"Cache-Control": "private, no-store"})
 
     # One grouped incident per job, independent of tracking and pitch calibration.
     def check_incident(config):
@@ -519,9 +602,7 @@ def create_app(settings=None):
             raise HTTPException(403, str(e))
         except ValueError as e:
             raise HTTPException(422, str(e))
-        model = foul.availability()
-        if not model["available"]:
-            raise HTTPException(503, " ".join(model["issues"]))
+        require_v7c()
 
     @app.post("/api/incidents", status_code=202)
     @locked(edit_lock)

@@ -14,7 +14,7 @@ from ..jersey import inference as jr
 from ..jersey.comparison import compare_budget, primary_budget
 from ..pipeline import export, run, stages
 from ..pipeline import movement as mv
-from . import incidents
+from . import incidents, scans
 from .store import calibration_hash, now, new_id, read_json, write_json
 
 STAGES = ["timeline", "detect_and_track", "jersey", "analytics", "export", "annotate"]
@@ -97,7 +97,7 @@ class JobManager:
             write_json(d / "calibrations.json", calibrations)
         if pre_calibration:
             write_json(d / "pre_calibration.json", pre_calibration)
-        stages = incidents.STAGES if kind == "foul" else STAGES
+        stages = {"foul": incidents.STAGES, "foul_scan": scans.STAGES}.get(kind, STAGES)
         job = dict(id=job_id, type=kind, video_id=video_id, parent_job=parent_job, retry_of=retry_of, status="queued", config=config, created=now(),
                    started=None, finished=None, error=None, cancel_requested=False,
                    stages={s: "pending" for s in stages}, progress=dict(stage=None, done=0, total=0, fraction=0.0), attempt=1)
@@ -175,14 +175,14 @@ class JobManager:
         try:
             self._save(job)
             {"analysis": run_analysis, "experiment": run_experiment, "annotate": run_annotate,
-             "foul": incidents.run_foul}[job["type"]](self, job, control)
+             "foul": incidents.run_foul, "foul_scan": scans.run_scan}[job["type"]](self, job, control)
         except run.Cancelled:
             status = "cancelled"
         except Exception as e:
             status, error = "failed", f"{type(e).__name__}: {e}"
         finally:
             with self.lock:
-                if job["type"] == "foul" and job["cancel_requested"]:
+                if job["type"] in ("foul", "foul_scan") and job["cancel_requested"]:
                     status, error = "cancelled", None
                 for s in job["stages"]:
                     if status == "succeeded" and job["stages"][s] in ("running", "pending"):
