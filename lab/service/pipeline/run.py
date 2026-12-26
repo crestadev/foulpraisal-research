@@ -130,7 +130,7 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
     resolver = None
     if isinstance(detector, st.YoloDetector) and associator is not None and config.tracker_w_app > 0:
         resolver = ContactResolver(detector, embedder, config.player_conf, config.tracker_app_thresh)
-        associator.provenance.update(policy="lab-2.8", contact_resolution=resolver.stats)
+        associator.provenance.update(policy="lab-2.9", contact_resolution=resolver.stats)
     camera = CameraTracker(config.camera)
     votes, colours, seen = defaultdict(Counter), defaultdict(list), Counter()
     width = height = None
