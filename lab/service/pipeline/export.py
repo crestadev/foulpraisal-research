@@ -410,6 +410,7 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
     drifting camera registration is visible as lines that leave the painted markings.
     """
     from .calibration import markings_in_image
+    from .pan import for_pitch
     try:
         import imageio_ffmpeg
     except ImportError as e:
@@ -425,6 +426,7 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
     w, h = raw.width, raw.height
     motion = _motion_table(out) if "motion" in layers else {}
     estimates = _gap_boxes(raw, timeline) if "boxes" in layers else {}
+    pitch_camera, _ = for_pitch(raw.camera, getattr(raw, "pan_evidence", None), calibrations or {})
     target_dir = target_dir or out
     partial = target_dir / "annotated.partial.mp4"
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{timeline.fps:.6f}",
@@ -490,7 +492,7 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                         label_ids.append(tid)
                 c = r["camera"]
                 if "pitch" in layers and calibrations and c["segment"] in calibrations:
-                    to_frame = raw.camera.from_reference(r["frame"])
+                    to_frame = pitch_camera.from_reference(r["frame"])
                     if to_frame is not None:
                         for line in markings_in_image(calibrations[c["segment"]], to_frame, (w, h)):
                             cv2.polylines(frame, [np.int32(np.round(line)).reshape(-1, 1, 2)], False, (255, 0, 255), 1, cv2.LINE_AA)

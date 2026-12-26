@@ -24,6 +24,7 @@ from ..jersey.comparison import primary_budget
 from . import calibration as cal
 from . import export
 from . import movement as mv
+from . import pan
 from . import report as rp
 from . import stages as st
 from .camera import CameraConfig, CameraMotion, CameraTracker
@@ -267,6 +268,7 @@ class Raw:
     ball_frames: list
     ball_centres: list
     geometry: dict | None = None
+    pan_evidence: dict | None = None
 
 
 def load_raw(raw_dir):
@@ -308,7 +310,9 @@ def load_raw(raw_dir):
         for key, observations in geometry.pop("feet").items():
             track = tracks[int(key)]
             track["boot_y"] = np.array([observations.get(str(f), np.nan) for f in track["frames"]])
-    return Raw(len(states), width, height, motion, tracks, ball_frames, ball_centres, geometry)
+    drift = raw_dir / "pan.json"
+    evidence = json.loads(drift.read_text(encoding="utf-8")) if drift.is_file() else None
+    return Raw(len(states), width, height, motion, tracks, ball_frames, ball_centres, geometry, evidence)
 
 
 # ---------------------------------------------------------------- pass 2
@@ -478,7 +482,10 @@ def analyse_raw(raw, timeline, payloads, config, jersey=None):
     ball = dict(frames=np.array(raw.ball_frames, int), centre_px=np.array(raw.ball_centres, float).reshape(-1, 2)) if raw.ball_frames else None
     pitch = (next(iter(cals.values())).pitch.length, next(iter(cals.values())).pitch.width) if cals else config.pitch
     samples = {}
-    report = rp.analyse_match(timeline, tracks, raw.camera, cals, ball, config.movement, pitch=pitch, samples_out=samples)
+    pitch_camera, correction = pan.for_pitch(raw.camera, raw.pan_evidence, cals)
+    report = rp.analyse_match(timeline, tracks, pitch_camera, cals, ball, config.movement, pitch=pitch, samples_out=samples)
+    if correction:
+        report["pan"] = correction
     if raw.geometry:
         report["geometry"] = dict(raw.geometry, boot_observations=sum(int(s["boot_used"].sum()) for s in samples.values()))
     report["calibration"] = dict(mode="calibrated" if cals else "uncalibrated", segments=info,
