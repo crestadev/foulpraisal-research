@@ -109,6 +109,19 @@ New reports record `robust_spline_v1` in `movement_limits.estimator` and the man
 
 For a like-for-like comparison, use a separate copy of the same saved tracks and calibration. Check the raw file hashes, timestamps, run boundaries and availability of each reading before comparing speeds or distances. A smoother trace can still be wrong. The movement tests cover known paths, including a curved run, irregular timestamps, partial observations and noisy boxes.
 
+### Checking pitch alignment and foot positions
+
+In **Overview**, open a completed analysis with current, calibrated movement measurements and choose **Refine pitch and feet**. The Lab creates an experimental copy with its own report and annotated video. Use **Show source analysis** and **Show refined copy** to switch between them. The source recording must still be available. The Lab checks its hash and the saved inputs, then reuses the timestamps, camera motion, detections, track IDs, teams and any saved jersey results. No models run.
+
+The copy uses two checks.
+
+1. In the frames where you marked the pitch, the Lab looks for two intersecting painted lines near each landmark. It needs at least six inliers and two supported adjustments in a shot. It keeps the original fit unless the new fit preserves the inliers, improves the mean pitch residual and passes the consistency and leave-one-out checks. This changes the mapping from the shot to the pitch. It leaves the frame-to-frame camera motion alone.
+2. Where a lower leg stands out against the turf, the Lab averages the visible boot edge with the bottom of the box. The horizontal position stays at the centre of the box. Crowding, weak contrast or an image boundary prevent this correction. Disputed identities and hidden feet still have no movement reading.
+
+For a local API client, send `POST /api/jobs/{job_id}/refine-geometry` on the source analysis and follow the returned job. The copy records its source and processing time in `manifest.json`. The report counts adjusted landmarks and accepted boot observations. Inspect `raw/geometry.json` for candidate positions and `tracks.csv` for the actual `foot_x_px`, `foot_y_px` and `foot_source` used for projection. An empty source means no accepted foot position. Start from the source analysis for another comparison.
+
+Check a few line intersections in frames you did not mark, including the ends of a camera pan. Compare visible boot edges separately. Keep the same measured intervals when comparing speeds and distances. A better fit at the marked points alone cannot establish physical accuracy.
+
 ### Comparing tracking runs
 
 To compare two local analyses, run `python compare_tracking.py OLD_OUT NEW_OUT` from `lab` with the two jobs' `out` directories. The script checks the recording, frame alignment and saved detections before counting gaps and jumps for all tracked people, including officials. It also checks ID changes between consecutive detections with confidence ≥0.40 in the same shot. Each link between detections and each match to both runs must have box intersection over union ≥0.50 with no alternative above 0.30 in either direction. This proxy misses many crowded crossings. Inspect the players before and after an overlap to check who kept each ID.
