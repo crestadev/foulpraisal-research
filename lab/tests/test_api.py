@@ -183,13 +183,40 @@ class Api(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "supplied calibration"):
             recalibrated_copy(store, self.job["id"], {"0": {}})
         from unittest.mock import patch
-        with patch("recalibrate_copy.sha256_file", return_value="changed"):
+        with patch("service.api.jobs.sha256_file", return_value="changed"):
             with self.assertRaisesRegex(ValueError, "changed recording"):
                 recalibrated_copy(store, self.job["id"], self.video["demo_calibration"])
-        with patch("recalibrate_copy.sha256_file", side_effect=[self.video["sha256"], "changed"]):
+        with patch("service.api.jobs.sha256_file", side_effect=[self.video["sha256"], "changed"]):
             with self.assertRaisesRegex(ValueError, "integrity check failed"):
                 recalibrated_copy(store, self.job["id"], self.video["demo_calibration"])
         self.assertEqual(set(store.jobs.iterdir()), before)
+
+    def test_05_refinement_reuses_checked_records_without_replacing_its_source(self):
+        from unittest.mock import patch
+        store = store_mod.Store(self.settings)
+        self.assertEqual(self.client.post(f"/api/jobs/{self.job['id']}/refine-geometry").status_code, 409)
+        original = recalibrated_copy(store, self.job["id"], self.video["demo_calibration"])
+        folder = store.job_dir(original)
+        before = {p: store_mod.sha256_file(p) for p in folder.rglob("*") if p.is_file()}
+        with TestClient(create_app(self.settings)) as client, patch("service.api.jobs.build_detector", side_effect=AssertionError):
+            response = client.post(f"/api/jobs/{original}/refine-geometry")
+            self.assertEqual(response.status_code, 202, response.text)
+            job = wait(client, response.json()["id"])
+            self.assertEqual(job["status"], "succeeded", job.get("error"))
+            self.assertTrue(job["freshness"]["annotated"]["fresh"])
+            self.assertEqual(job["derived_from"], original)
+            for stage in ("timeline", "detect_and_track", "jersey"):
+                self.assertEqual(job["stages"][stage], "skipped")
+            url = f"/api/jobs/{job['id']}"
+            self.assertEqual(client.post(url+"/refine-geometry").status_code, 409)
+            result = client.get(url+"/report").json()
+            self.assertFalse(result["manifest"]["processing"]["models_run"])
+            self.assertEqual(result["report"]["geometry"]["method"], "paint_and_boot_v1")
+            out = store.job_dir(job["id"]) / "out"
+            for p in (folder / "out/raw").iterdir():
+                self.assertEqual(store_mod.sha256_file(out / "raw" / p.name), before[p])
+            self.assertEqual(client.post(url+"/reanalyse").json()["report"]["geometry"], result["report"]["geometry"])
+        self.assertEqual(before, {p: store_mod.sha256_file(p) for p in folder.rglob("*") if p.is_file()})
 
     def test_05_raw_inspector_pagination(self):
         j = self.job["id"]

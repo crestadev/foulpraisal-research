@@ -858,6 +858,26 @@ def create_app(settings=None):
         rep = run.reanalyse(out_dir(job_id), payloads, pipeline_config(job["config"]), report_meta=report_metadata(payloads))
         return Ok(dict(report=rep, freshness=freshness(job), models_run=False))
 
+    @app.post("/api/jobs/{job_id}/refine-geometry", status_code=202)
+    @locked(edit_lock)
+    def refine_geometry(job_id: str):
+        job = analysis_or_409(job_id)
+        meta = video_or_404(job["video_id"])
+        if not meta.get("authorisation_acknowledged"):
+            raise HTTPException(403, "The source recording needs permission for processing.")
+        if mgr.busy(job_id):
+            raise HTTPException(409, "A job is using this analysis")
+        if job.get("refinement") or (out_dir(job_id) / "raw/geometry.json").exists():
+            raise HTTPException(409, "Choose the source analysis to avoid repeating the refinement.")
+        payloads = read_json(store.job_dir(job_id) / "calibrations.json")
+        state = freshness(job)
+        if not payloads or not state["report_matches_calibration"] or not read_json(out_dir(job_id) / "report.json")["has_movement_data"]:
+            raise HTTPException(409, "Choose a calibrated analysis with current player measurements.")
+        cfg = dict(job["config"], annotate=True)
+        if state["annotated"]["fresh"]:
+            cfg["layers"] = state["annotated"]["layers"]
+        return Ok(mgr.submit("analysis", job["video_id"], cfg, parent_job=job_id, calibrations=payloads), status_code=202)
+
     # ------------------------------------------------------------ annotated video
     @app.post("/api/jobs/{job_id}/annotate", status_code=202)
     @locked(edit_lock)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import queue
 import shutil
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -12,10 +13,10 @@ import numpy as np
 
 from ..jersey import inference as jr
 from ..jersey.comparison import compare_budget, primary_budget
-from ..pipeline import export, run, stages
+from ..pipeline import export, geometry, run, stages
 from ..pipeline import movement as mv
 from . import evaluations, incidents, scans
-from .store import calibration_hash, now, new_id, read_json, write_json
+from .store import calibration_hash, now, new_id, read_json, sha256_file, write_json
 
 STAGES = ["timeline", "detect_and_track", "jersey", "analytics", "export", "annotate"]
 TERMINAL = {"succeeded", "failed", "cancelled"}
@@ -106,6 +107,9 @@ class JobManager:
         job = dict(id=job_id, type=kind, video_id=video_id, parent_job=parent_job, retry_of=retry_of, status="queued", config=config, created=now(),
                    started=None, finished=None, error=None, cancel_requested=False,
                    stages={s: "pending" for s in stages}, progress=dict(stage=None, done=0, total=0, fraction=0.0), attempt=1)
+        if kind == "analysis" and parent_job:
+            job.update(derived_from=parent_job, refinement=geometry.METHOD)
+            job["stages"].update(timeline="skipped", detect_and_track="skipped", jersey="skipped")
         with self.lock:
             self.jobs[job_id] = job
             self._save(job)
@@ -243,7 +247,82 @@ def overlay_metadata(report_meta, layers):
                 layers=list(layers), layout="track-relative-2", generated=now())
 
 
+def copy_verified_inputs(store, original, out, check=None):
+    """Copy only checked source records into a new analysis. Do not reuse old measured outputs."""
+    if original.get("type") != "analysis" or original.get("status") != "succeeded":
+        raise ValueError("Choose a completed analysis.")
+    old = store.job_dir(original["id"]) / "out"
+    video = store.video_meta(original["video_id"])
+    source = store.video_path(video["id"])
+    manifest = read_json(old / "manifest.json", {})
+    if (not video.get("authorisation_acknowledged") or video["sha256"] != manifest.get("input", {}).get("sha256")
+            or sha256_file(source, check) != video["sha256"]):
+        raise ValueError("Missing permission or changed recording.")
+    expected = read_json(old / "checksums.json", {})
+    (out / "raw").mkdir(parents=True)
+    names = ["manifest.json", "raw/frames.jsonl", "raw/teams.json", "raw/camera_segments.json"]
+    if original["config"].get("jersey") or "raw/jersey.json" in expected:
+        names.append("raw/jersey.json")
+    if original.get("refinement") or "raw/geometry.json" in expected:
+        names.append("raw/geometry.json")
+    for name in names:
+        if name not in expected or not (old / name).is_file():
+            raise ValueError(f"Missing source file or checksum for {name}.")
+        shutil.copyfile(old / name, out / name)
+        if sha256_file(out / name, check) != expected[name]:
+            raise ValueError(f"Source integrity check failed for {name}.")
+    return source
+
+
+def run_geometry(mgr, job, control):
+    """Check line and boot evidence on a separate copy, keeping the existing IDs and reader choices."""
+    store = mgr.store
+    folder = store.job_dir(job["id"])
+    parent = mgr.get(job["parent_job"])
+    source_dir = store.job_dir(parent["id"])
+    payloads = read_json(folder / "calibrations.json")
+    if parent["video_id"] != job["video_id"] or not payloads:
+        raise ValueError("Choose a calibrated analysis from this recording.")
+    started = time.perf_counter()
+    cfg = pipeline_config(job["config"])
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        out = Path(tmp) / "out"
+        video = copy_verified_inputs(store, parent, out, control.check)
+        if (out / "raw/geometry.json").exists():
+            raise ValueError("Start from the original analysis to avoid applying the same refinement twice.")
+        control.report("analytics", 0, 1)
+        adjusted, evidence = geometry.refine_frames(video, out / "raw", payloads, control)
+        evidence["source_calibration_hash"] = calibration_hash(payloads)
+        evidence["refined_calibration_hash"] = calibration_hash(adjusted)
+        write_json(out / "raw/geometry.json", evidence)
+        meta = report_metadata(adjusted)
+        control.check()
+        control.report("export", 0, 1)
+        result = run.reanalyse(out, adjusted, cfg, report_meta=meta)
+        if not result["has_movement_data"]:
+            raise ValueError("No measurable runs remained after refinement.")
+        if cfg.annotate:
+            records, timeline, jersey, report = _context(out)
+            export.annotated_video(video, out, records, timeline, jersey, report, cfg.layers, control,
+                                   run.build_calibrations(adjusted, records.camera)[0])
+            write_json(out / "annotated_meta.json", overlay_metadata(meta, cfg.layers))
+        manifest = read_json(out / "manifest.json")
+        manifest["stages"]["geometry"] = geometry.METHOD
+        manifest["refinement"] = dict(source_job=parent["id"], source_processing=manifest["processing"],
+                                      source_checksums_sha256=sha256_file(source_dir / "out/checksums.json"),
+                                      reused=["timeline", "camera", "tracks", "teams"] + (["jersey"] if job["config"].get("jersey") else []))
+        manifest["processing"] = dict(total_seconds=round(time.perf_counter()-started, 3), models_run=False)
+        write_json(out / "manifest.json", manifest)
+        export.write_manifest_hashes(out)
+        control.check()
+        write_json(folder / "source_calibrations.json", payloads)
+        write_json(folder / "calibrations.json", adjusted)
+        out.rename(folder / "out")
+
+
 def run_analysis(mgr, job, control):
+    if job.get("refinement"):
+        return run_geometry(mgr, job, control)
     store, d = mgr.store, mgr.store.jobs / job["id"]
     meta = store.video_meta(job["video_id"])
     if meta["source_kind"] == "user_upload" and not meta.get("authorisation_acknowledged"):
