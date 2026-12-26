@@ -122,6 +122,18 @@ For a local API client, send `POST /api/jobs/{job_id}/refine-geometry` on the so
 
 Check a few line intersections in frames you did not mark, including the ends of a camera pan. Compare visible boot edges separately. Keep the same measured intervals when comparing speeds and distances. A better fit at the marked points alone cannot establish physical accuracy.
 
+### Checking camera drift during pans
+
+Open the analysis you want to keep in **Overview** and choose **Correct camera drift**. To keep the boot estimates from **Refine pitch and feet**, start from that copy. The Lab queues a new analysis and rendered video with the same tracks, jersey settings and overlay layers. Switch back with **Show source analysis**. The equivalent local request is `POST /api/jobs/{job_id}/correct-pan`.
+
+The Lab checks the paint roughly four times per second in calibrated shots with at least six inliers and a consistent fit. It masks people and detections, measures offsets perpendicular to the projected stripes, then fits a small correction to the pitch projection. The fit penalises changes that would move ground positions substantially. This matters on the far side of the pitch where a small pixel error can move a player a long way. Separate areas of the image are reserved to check the fit.
+
+The Lab smooths accepted adjustments over time and interpolates only within supported stretches. It keeps the original mapping elsewhere. The pitch overlay, calibration preview and movement calculations use the correction. The saved camera registration, boxes, tracking, foot pixels and clicked calibration points remain available unchanged. A changed pitch fit disables that shot's adjustment.
+
+The `pan` section of the report lists sampled and corrected frames, accepted checks and any shots skipped after recalibration. The line mismatch is the average absolute offset perpendicular to the paint in the check areas, capped at three pixels per sample and averaged equally across accepted frames. These checks help select corrections. For a separate comparison, inspect other frames and measure the same fixed intersection repeatedly as it crosses the screen. Check both alignment in pixels and the apparent movement of that fixed point on the pitch. Compare players only over matching measured intervals.
+
+The copy stores the per-frame adjustments and check scores in `raw/pan.json`. The manifest records its source and the inputs it reused. Run `python -m unittest discover -s tests -p test_pan.py` from `lab` to test a known pan, missing markings, interruptions and recalibration without model inference.
+
 ### Comparing tracking runs
 
 To compare two local analyses, run `python compare_tracking.py OLD_OUT NEW_OUT` from `lab` with the two jobs' `out` directories. The script checks the recording, frame alignment and saved detections before counting gaps and jumps for all tracked people, including officials. It also checks ID changes between consecutive detections with confidence ≥0.40 in the same shot. Each link between detections and each match to both runs must have box intersection over union ≥0.50 with no alternative above 0.30 in either direction. This proxy misses many crowded crossings. Inspect the players before and after an overlap to check who kept each ID.
