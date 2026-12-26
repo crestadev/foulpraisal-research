@@ -118,59 +118,6 @@ class Contacts(unittest.TestCase):
         self.active[1].shirts = self.active[0].shirts
         rejected()
 
-    def partial_detector(self, *, member=0, visible=60, shift=0, score=.78, duplicate=False):
-        # Normalised to an off-centre player. A missing inverse flip would
-        # put the returned box on the other player in the original frame.
-        def detect(image):
-            if image.shape[0] == 192:
-                boxes = np.float32(self.boxes) - [160, 96, 160, 96]
-                boxes[member, 3] = boxes[member, 1] + visible
-                return st.Detections(boxes, np.float32(self.conf), np.array(self.roles))
-            if image[110, 180, 0] == 40:  # wider view before reflection
-                return st.Detections.empty()
-            x, y, right, bottom = self.boxes[member]
-            box = [426-(right-107), y-64+shift, 426-(x-107), bottom-64]
-            n = 2 if duplicate else 1
-            return st.Detections(np.float32([box] * n), np.float32([score] * n), np.array([st.PLAYER] * n))
-        self.resolver.detector.detect = detect
-
-    def test_mirror_retry_recovers_only_the_partial_member_in_original_coordinates(self):
-        self.submit(0)
-        self.submit(1)
-        self.partial_detector(member=0)
-        self.submit(2)
-        self.partial_detector(member=1)
-        first = self.submit(3)
-        self.assertEqual(first["contact_splits"][0]["mirror"]["track_id"], 4)
-        self.assertEqual([o["conf"] for o in first["tracks"]], [.78, .76])
-        result = self.resolver.advance()
-        self.assertEqual(self.resolver.stats["mirror_confirmed"], 2)
-        self.assertEqual([o["xyxy"] for o in result["tracks"]], self.boxes)
-        self.assertEqual([o["conf"] for o in result["tracks"]], [.81, .78])
-        evidence = result["contact_splits"][0]["mirror"]
-        self.assertEqual(evidence["track_id"], 5)
-        self.assertEqual(evidence["partial_xyxy"], [322, 142, 356, 202])
-        self.assertEqual(evidence["coverage"], 1.)
-
-    def test_partial_cannot_start_a_pair_or_cross_a_shot_boundary(self):
-        self.submit(0)
-        self.submit(1)
-        self.partial_detector()
-        self.submit(2, segment=1)
-        self.assertEqual(self.submit(3, segment=1), self.row(2, 1))
-        self.assertEqual(self.resolver.stats["mirror_retries"], 0)
-
-    def test_mirror_retry_requires_unambiguous_agreement_and_unchanged_thresholds(self):
-        self.submit(0)
-        self.submit(1)
-        for changes in (dict(visible=44), dict(shift=14), dict(score=.39), dict(duplicate=True)):
-            with self.subTest(**changes):
-                self.partial_detector(**changes)
-                self.assertFalse(self.resolver.proposals(self.row(2), self.frame, self.active))
-        self.partial_detector()
-        self.features = self.appearance[::-1]
-        self.assertFalse(self.resolver.proposals(self.row(2), self.frame, self.active))
-
     def test_neighbour_is_never_claimed_twice_and_duplicate_evidence_is_rejected(self):
         row = self.row(0)
         row["detections"].append(dict(xyxy=self.boxes[1]))

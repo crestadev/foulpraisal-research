@@ -27,6 +27,7 @@ from . import movement as mv
 from . import report as rp
 from . import stages as st
 from .camera import CameraConfig, CameraMotion, CameraTracker
+from .contacts import ContactResolver
 from .tracking import shirt_chroma
 
 SCHEMA = "foulpraisal-lab-output/1"
@@ -126,6 +127,10 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
     cap = cv2.VideoCapture(str(video))
     associator = None if embedder is None else st.ByteTrackAssociator(
         timeline.fps, config.tracker_w_iou, config.tracker_w_app, config.tracker_app_thresh)
+    resolver = None
+    if isinstance(detector, st.YoloDetector) and associator is not None and config.tracker_w_app > 0:
+        resolver = ContactResolver(detector, embedder, config.player_conf, config.tracker_app_thresh)
+        associator.provenance.update(policy="lab-2.8", contact_resolution=resolver.stats)
     camera = CameraTracker(config.camera)
     votes, colours, seen = defaultdict(Counter), defaultdict(list), Counter()
     width = height = None
@@ -188,15 +193,22 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
                                     xyxy=[round(v, 1) for v in o["xyxy"]], appearance_cosine=_num(o["appearance_cosine"])))
             shared = [dict(detection_index=int(keep[j]), candidates=ids, withheld=withheld)
                       for j, ids, withheld in associator.shared] if associator else []
-            out.write(json.dumps(dict(
+            row = dict(
                 frame=index, t=round(float(timeline.t[index]), 6), width=width, height=height,
                 camera=dict(offset=[_num(v, 3) for v in cam["offset"]], state=cam["state"], event=cam["event"], segment=int(cam["segment"]),
                             confidence=_num(cam["confidence"], 3), inliers=int(cam["inliers"]), uncertainty_px=_num(cam["uncertainty"], 3),
                             h=None if cam["h"] is None else [float(f"{v:.10g}") for v in cam["h"]]),
                 shared_boxes=shared,
                 detections=[dict(cls=st.CLASS_NAMES[int(c)], conf=round(float(s), 4), xyxy=[round(float(v), 1) for v in b])
-                            for b, s, c in zip(d.xyxy, d.conf, d.cls)], tracks=records, ball=ball), allow_nan=False) + "\n")
+                            for b, s, c in zip(d.xyxy, d.conf, d.cls)], tracks=records, ball=ball)
+            if resolver:
+                with timer("resolve_contacts"):
+                    row = resolver.advance(row, resolver.proposals(row, frame, associator.tracks))
+            if row is not None:
+                out.write(json.dumps(row, allow_nan=False) + "\n")
             index += 1
+        if resolver and index:
+            out.write(json.dumps(resolver.advance(), allow_nan=False) + "\n")
     cap.release()
     if index != timeline.n:
         raise ValueError(f"Decoded {index} frames but the timeline has {timeline.n}")
@@ -261,7 +273,7 @@ def load_raw(raw_dir):
     teams = json.loads((raw_dir / "teams.json").read_text())
     segments = json.loads((raw_dir / "camera_segments.json").read_text())
     tracks = {int(k): dict(cls=v["cls"], team=v["team"], team_status=v["status"], frames=array("l"),
-                           boxes=array("f"), conf=array("f"), shared=array("b"))
+                           boxes=array("f"), conf=array("f"), shared=array("b"), contact=array("b"))
               for k, v in teams.items()}
     offsets, states, events, segs, conf, inl, unc, mats = [], [], [], [], [], [], [], []
     ball_frames, ball_centres, width, height = [], [], 0, 0
@@ -279,6 +291,7 @@ def load_raw(raw_dir):
                 tr = tracks[t["track_id"]]
                 tr["frames"].append(r["frame"])
                 tr["shared"].append(t.get("detection_index") in disputed)
+                tr["contact"].append(t.get("association") == "contact")
                 tr["boxes"].extend(t["xyxy"])
                 tr["conf"].append(t["conf"] if t["conf"] is not None else float("nan"))
             if r["ball"]:
@@ -452,7 +465,7 @@ def _foot_points(boxes):
 def analyse_raw(raw, timeline, payloads, config, jersey=None):
     cals, info = build_calibrations(payloads, raw.camera)
     tracks = {tid: dict(team=t["team"], frames=np.asarray(t["frames"], dtype=np.int64),
-                        foot_px=_foot_points(t["boxes"]), shared=t.get("shared"))
+                        foot_px=_foot_points(t["boxes"]), shared=t.get("shared"), contact=t.get("contact"))
               for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
     ball = dict(frames=np.array(raw.ball_frames, int), centre_px=np.array(raw.ball_centres, float).reshape(-1, 2)) if raw.ball_frames else None
     pitch = (next(iter(cals.values())).pitch.length, next(iter(cals.values())).pitch.width) if cals else config.pitch
@@ -470,6 +483,7 @@ def analyse_raw(raw, timeline, payloads, config, jersey=None):
         speeds=sum(int(np.isfinite(s["speed_kmh"]).sum()) for s in samples.values()),
         distances=sum(int(np.isfinite(s["cumulative_distance_m"]).sum()) for s in samples.values()),
         identity_uncertain=sum(s["reason"].count("identity_uncertain") for s in samples.values()),
+        feet_occluded=sum(s["reason"].count("feet_occluded") for s in samples.values()),
         extrapolated=sum(sum(reason == "extrapolated" for reason in s["reason"]) for s in samples.values()))
     if jersey:
         arm = primary_budget({a for track in jersey["tracks"].values() for a in track["arms"]})

@@ -48,6 +48,7 @@ export const REASON_LABELS = {
   non_finite: "position could not be computed",
   no_foot_point: "no foot position",
   identity_uncertain: "players overlapped and the box could belong to either player",
+  feet_occluded: "the tracker separated the players but could not verify their foot positions",
   implausible_displacement: "impossible jump in position",
   short_run: "seen too briefly without a break",
   rejected_speed: "movement exceeded the speed limit",

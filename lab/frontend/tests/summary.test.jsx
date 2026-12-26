@@ -25,6 +25,9 @@ it("explains excluded shared boxes only when the report records them", () => {
   expect(render(report)).not.toContain("Movement excludes");
   report.motion_coverage.identity_uncertain = 2;
   expect(render(report)).toContain("Movement excludes 2 observations");
+  report.motion_coverage.feet_occluded = 4;
+  expect(render(report)).toContain("4 individual observations");
+  expect(render(report)).toContain("foot positions remain uncertain");
 });
 it("offers a first render on a recalibrated copy only after the measurements are current", () => {
   const show = (current, exists) => renderToStaticMarkup(<Player job={{ id: "copy", status: "succeeded" }}

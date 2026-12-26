@@ -156,8 +156,9 @@ class KitCheck:
                 continue
             # Measure the underlying detection, independent of Kalman box smoothing.
             index = t.get("detection_index")
-            if index is not None and t.get("frame_class") == "player":
-                box = row["detections"][index]["xyxy"]
+            if (index is not None or t.get("association") == "contact") and t.get("frame_class") == "player":
+                # Contact tracks store the detector's native crop result directly in frame coordinates.
+                box = row["detections"][index]["xyxy"] if index is not None else t["xyxy"]
                 detected = _lime_white(frame, [round(x) for x in box])
                 if detected:
                     self.detection_kits[tid][detected] += 1
@@ -209,7 +210,39 @@ def _check_kits(roots, source, manifest):
                 scope="Exploratory lime/white colour check. Cannot detect same-kit swaps or establish identity.")
 
 
-def compare(before, after, lime_white_source=None):
+def contact_window(rows, start, end, *ids):
+    """Inspect a fixed interval even if adding a nearby player breaks the isolated-link test."""
+    wanted = set(ids)
+    if len(wanted) < 2 or len(wanted) != len(ids) or not 0 <= start <= end:
+        raise ValueError("Choose an inclusive frame interval and at least two distinct track IDs.")
+    counts = Counter(observations=0, all_present=0, all_separate=0, contact_observations=0)
+    missing = {}
+    next_frame = start
+    for row in rows:
+        frame = row["frame"]
+        if frame < start:
+            continue
+        if frame != next_frame:
+            raise ValueError("The contact window must have consecutive frame records.")
+        people = [t for t in row["tracks"] if t["track_id"] in wanted]
+        observed = {t["track_id"] for t in people}
+        if len(people) != len(observed):
+            raise ValueError("Duplicate ID in the contact window.")
+        counts["observations"] += len(observed)
+        counts["contact_observations"] += sum(t.get("association") == "contact" for t in people)
+        if observed == wanted:
+            counts["all_present"] += 1
+            shared = any(wanted.intersection(s["candidates"]) for s in row.get("shared_boxes", ()))
+            counts["all_separate"] += not shared and len({tuple(t["xyxy"]) for t in people}) == len(ids)
+        else:
+            missing[frame] = sorted(wanted - observed)
+        if frame == end:
+            return dict(counts, missing=missing)
+        next_frame += 1
+    raise ValueError("Contact interval extends past the recording.")
+
+
+def compare(before, after, lime_white_source=None, contact=None):
     roots = (before, after)
     manifests = [json.loads((root / "manifest.json").read_text(encoding="utf-8")) for root in roots]
     inputs = [m["input"] for m in manifests]
@@ -219,6 +252,15 @@ def compare(before, after, lime_white_source=None):
         report = compare_frames(map(json.loads, a), map(json.loads, b))
     if lime_white_source is not None:
         report["kit_check"] = _check_kits(roots, lime_white_source, manifests[0])
+    if contact is not None:
+        if len(contact) < 4:
+            raise ValueError("Specify start, end and at least two track IDs.")
+        window = dict(start=contact[0], end=contact[1], ids=contact[2:],
+                      scope="Counts observed boxes. Check identity and ID correspondence in the video.")
+        for side, root in zip(("before", "after"), roots):
+            with (root / "raw/frames.jsonl").open(encoding="utf-8") as f:
+                window[side] = contact_window(map(json.loads, f), *contact)
+        report["contact"] = window
     return report
 
 
@@ -227,5 +269,6 @@ if __name__ == "__main__":
     parser.add_argument("before", type=Path, help="Earlier job's out directory")
     parser.add_argument("after", type=Path, help="New job's out directory")
     parser.add_argument("--lime-white-source", type=Path, help="Original video for an optional lime versus white kit check")
+    parser.add_argument("--contact", nargs="+", type=int, help="Inclusive start and end frames followed by the track IDs")
     args = parser.parse_args()
-    print(json.dumps(compare(args.before, args.after, args.lime_white_source), indent=2))
+    print(json.dumps(compare(args.before, args.after, args.lime_white_source, args.contact), indent=2))

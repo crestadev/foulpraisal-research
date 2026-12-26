@@ -124,6 +124,18 @@ class SpeedDistanceAndMissing(unittest.TestCase):
         for column in ("speed_kmh", "cumulative_distance_m"):
             self.assertTrue(np.isnan(r[column]).all())
 
+    def test_resolved_id_does_not_imply_verified_feet(self):
+        n = 181
+        person = track(path([18.] * n), noise_px=0)
+        person["contact"] = np.arange(n) == 90
+        samples = {}
+        report = rp.analyse_match(timeline(n), {1: person}, cam.CameraMotion.static(n), {0: CAL},
+                                  samples_out=samples)
+        self.assertEqual(samples[1]["reason"][90], "feet_occluded")
+        self.assertTrue(np.isnan(samples[1]["speed_kmh"][90]))
+        self.assertTrue(np.isnan(samples[1]["cumulative_distance_m"][90]))
+        self.assertEqual(report["players"]["1"]["runs"], 2)
+
     def test_speed_and_distance_use_real_fps_and_match_ground_truth(self):
         n = 300
         res = run({1: track(path([18.0] * n), seed=1), 2: track(path([25.2] * n, (5, 40)), seed=2)}, n)
