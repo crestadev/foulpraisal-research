@@ -216,6 +216,27 @@ class Api(unittest.TestCase):
             for p in (folder / "out/raw").iterdir():
                 self.assertEqual(store_mod.sha256_file(out / "raw" / p.name), before[p])
             self.assertEqual(client.post(url+"/reanalyse").json()["report"]["geometry"], result["report"]["geometry"])
+            hashes = {p: store_mod.sha256_file(p) for p in out.rglob("*") if p.is_file()}
+            response = client.post(url+"/correct-pan")
+            self.assertEqual(response.status_code, 202, response.text)
+            corrected = wait(client, response.json()["id"])
+            self.assertEqual(corrected["status"], "succeeded", corrected.get("error"))
+            self.assertEqual(corrected["derived_from"], job["id"])
+            self.assertTrue(corrected["freshness"]["annotated"]["fresh"])
+            directory = store.job_dir(corrected["id"])
+            self.assertTrue((directory / "out/raw/pan.json").is_file())
+            for p in (out / "raw").iterdir():
+                self.assertEqual(store_mod.sha256_file(directory / "out/raw" / p.name), hashes[p])
+            self.assertEqual(hashes, {p: store_mod.sha256_file(p) for p in out.rglob("*") if p.is_file()})
+            child = f"/api/jobs/{corrected['id']}"
+            for action in ("/correct-pan", "/refine-geometry"):
+                self.assertEqual(client.post(child+action).status_code, 409)
+            saved = client.get(child+"/report").json()
+            self.assertEqual(saved["report"]["geometry"], result["report"]["geometry"])
+            self.assertEqual(saved["manifest"]["pan_correction"]["source_job"], job["id"])
+            self.assertFalse(saved["manifest"]["processing"]["models_run"])
+            self.assertEqual(saved["report"]["pan"]["method"], "pitch_pan_v1")
+            self.assertEqual(client.post(child+"/reanalyse").json()["report"]["pan"], saved["report"]["pan"])
         self.assertEqual(before, {p: store_mod.sha256_file(p) for p in folder.rglob("*") if p.is_file()})
 
     def test_05_raw_inspector_pagination(self):

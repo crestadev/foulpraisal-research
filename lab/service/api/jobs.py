@@ -13,7 +13,7 @@ import numpy as np
 
 from ..jersey import inference as jr
 from ..jersey.comparison import compare_budget, primary_budget
-from ..pipeline import export, geometry, run, stages
+from ..pipeline import export, geometry, pan, run, stages
 from ..pipeline import movement as mv
 from . import evaluations, incidents, scans
 from .store import calibration_hash, now, new_id, read_json, sha256_file, write_json
@@ -93,7 +93,8 @@ class JobManager:
                 shutil.rmtree(self.store.jobs / job_id, ignore_errors=True)
         return ids
 
-    def submit(self, kind, video_id, config, parent_job=None, retry_of=None, calibrations=None, pre_calibration=None, cohort=None):
+    def submit(self, kind, video_id, config, parent_job=None, retry_of=None, calibrations=None, pre_calibration=None, cohort=None,
+               refinement=None):
         job_id = new_id()
         d = self.store.jobs / job_id
         d.mkdir(parents=True)
@@ -108,7 +109,7 @@ class JobManager:
                    started=None, finished=None, error=None, cancel_requested=False,
                    stages={s: "pending" for s in stages}, progress=dict(stage=None, done=0, total=0, fraction=0.0), attempt=1)
         if kind == "analysis" and parent_job:
-            job.update(derived_from=parent_job, refinement=geometry.METHOD)
+            job.update(derived_from=parent_job, refinement=refinement or geometry.METHOD)
             job["stages"].update(timeline="skipped", detect_and_track="skipped", jersey="skipped")
         with self.lock:
             self.jobs[job_id] = job
@@ -140,7 +141,7 @@ class JobManager:
             evaluations.check_sources(self, cohort, retry=old)
         calibrations = read_json(self.store.jobs / job_id / "calibrations.json")
         new = self.submit(old["type"], old["video_id"], old["config"], old.get("parent_job"), retry_of=job_id,
-                          calibrations=calibrations, cohort=cohort,
+                          calibrations=calibrations, cohort=cohort, refinement=old.get("refinement"),
                           pre_calibration=read_json(self.store.videos / old["video_id"] / "calibration.json") if old["type"] == "analysis" else None)
         new["attempt"] = old.get("attempt", 1) + 1
         self._save(new)
@@ -263,8 +264,10 @@ def copy_verified_inputs(store, original, out, check=None):
     names = ["manifest.json", "raw/frames.jsonl", "raw/teams.json", "raw/camera_segments.json"]
     if original["config"].get("jersey") or "raw/jersey.json" in expected:
         names.append("raw/jersey.json")
-    if original.get("refinement") or "raw/geometry.json" in expected:
+    if original.get("refinement") == geometry.METHOD or "raw/geometry.json" in expected:
         names.append("raw/geometry.json")
+    if original.get("refinement") == pan.METHOD or "raw/pan.json" in expected:
+        names.append("raw/pan.json")
     for name in names:
         if name not in expected or not (old / name).is_file():
             raise ValueError(f"Missing source file or checksum for {name}.")
@@ -288,13 +291,21 @@ def run_geometry(mgr, job, control):
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         out = Path(tmp) / "out"
         video = copy_verified_inputs(store, parent, out, control.check)
-        if (out / "raw/geometry.json").exists():
-            raise ValueError("Start from the original analysis to avoid applying the same refinement twice.")
+        drift = job["refinement"] == pan.METHOD
+        has_geometry = (out / "raw/geometry.json").exists()
+        if (out / "raw/pan.json").exists() or (has_geometry and not drift):
+            raise ValueError("Choose the source analysis to avoid repeating a correction.")
         control.report("analytics", 0, 1)
-        adjusted, evidence = geometry.refine_frames(video, out / "raw", payloads, control)
-        evidence["source_calibration_hash"] = calibration_hash(payloads)
-        evidence["refined_calibration_hash"] = calibration_hash(adjusted)
-        write_json(out / "raw/geometry.json", evidence)
+        if drift:
+            adjusted = payloads
+            times = read_json(out / "manifest.json")["timeline"]["t"]
+            evidence = pan.measure(video, out / "raw", payloads, times, control)
+            write_json(out / "raw/pan.json", evidence)
+        else:
+            adjusted, evidence = geometry.refine_frames(video, out / "raw", payloads, control)
+            evidence["source_calibration_hash"] = calibration_hash(payloads)
+            evidence["refined_calibration_hash"] = calibration_hash(adjusted)
+            write_json(out / "raw/geometry.json", evidence)
         meta = report_metadata(adjusted)
         control.check()
         control.report("export", 0, 1)
@@ -307,10 +318,17 @@ def run_geometry(mgr, job, control):
                                    run.build_calibrations(adjusted, records.camera)[0])
             write_json(out / "annotated_meta.json", overlay_metadata(meta, cfg.layers))
         manifest = read_json(out / "manifest.json")
-        manifest["stages"]["geometry"] = geometry.METHOD
-        manifest["refinement"] = dict(source_job=parent["id"], source_processing=manifest["processing"],
-                                      source_checksums_sha256=sha256_file(source_dir / "out/checksums.json"),
-                                      reused=["timeline", "camera", "tracks", "teams"] + (["jersey"] if job["config"].get("jersey") else []))
+        manifest["stages"]["pan" if drift else "geometry"] = job["refinement"]
+        reused = ["timeline", "camera", "tracks", "teams"]
+        if job["config"].get("jersey"):
+            reused.append("jersey")
+        if drift:
+            reused.append("calibration")
+            if has_geometry:
+                reused.append("geometry")
+        manifest["pan_correction" if drift else "refinement"] = dict(
+            source_job=parent["id"], source_processing=manifest["processing"],
+            source_checksums_sha256=sha256_file(source_dir / "out/checksums.json"), reused=reused)
         manifest["processing"] = dict(total_seconds=round(time.perf_counter()-started, 3), models_run=False)
         write_json(out / "manifest.json", manifest)
         export.write_manifest_hashes(out)

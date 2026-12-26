@@ -25,7 +25,7 @@ from .. import evaluation, foul
 from ..jersey import inference as jr, visible
 from ..pipeline import calibration as cal
 from ..pipeline import camera as cam
-from ..pipeline import export, run
+from ..pipeline import export, geometry, pan, run
 from ..pipeline.stages import DETECTOR_FLOOR
 from . import raw as rawmod
 from . import evaluations, incidents, research, scans
@@ -178,7 +178,7 @@ def _view(camera, segment, frame, size, clicked, frames, c=None):
                 trusted_region=cam._apply(to_frame, c.hull).tolist() if c is not None else None)
 
 
-def calibration_diagnostics(payload, camera=None, segment=None, size=None):
+def calibration_diagnostics(payload, camera=None, segment=None, size=None, pan_evidence=None):
     """Fit, consistency assessment and reprojection diagnostics. Residuals are consistency, not physical accuracy.
 
     With a camera, each image point is in the pixels of the frame it was clicked on. The points are carried to the reference frame of
@@ -197,7 +197,12 @@ def calibration_diagnostics(payload, camera=None, segment=None, size=None):
         return dict(ok=False, code=e.code, message=str(e), view=view_of(None) if view_of else None)
     except (KeyError, TypeError, ValueError, IndexError) as e:
         return dict(ok=False, code="bad_payload", message=str(e), view=None)
-    view = view_of(c) if view_of else None
+    # The clicked-point fit stays in the original camera coordinates. Display pitch
+    # markings and probe positions using the same correction as the movement report.
+    display = camera
+    if frames and pan_evidence:
+        display, _ = pan.for_pitch(camera, pan_evidence, {int(segment): c})
+    view = _view(display, segment, target, size, clicked, frames, c) if frames else None
     assessment = cal.assess(c)
     fitted, _ = cal._apply(c.H, c.image_points)
     back = c.to_image(c.pitch_points)
@@ -211,7 +216,7 @@ def calibration_diagnostics(payload, camera=None, segment=None, size=None):
     probes = None
     if payload.get("probe_points") and (view is None or view["usable"]):
         pts = np.asarray(payload["probe_points"], float).reshape(-1, 2)
-        p = c.project(pts if view is None else camera.map_to_reference(np.full(len(pts), view["frame"]), pts))
+        p = c.project(pts if view is None else display.map_to_reference(np.full(len(pts), view["frame"]), pts))
         probes = [dict(image=pt, status=s, x_m=x, y_m=y) for pt, s, x, y in zip(payload["probe_points"], p.status, p.x, p.y)]
     return dict(ok=True, assessment=assessment, per_point=per_point, calibration=c.to_dict(), view=view, probes=probes)
 
@@ -293,7 +298,7 @@ def create_app(settings=None):
 
     def diagnostics_for(job_id, segment, payload):
         raw = raw_of(job_id)
-        return calibration_diagnostics(payload, raw.camera, segment, (raw.width, raw.height))
+        return calibration_diagnostics(payload, raw.camera, segment, (raw.width, raw.height), raw.pan_evidence)
 
     @locked(export.publication_lock)
     def freshness(job):
@@ -802,7 +807,8 @@ def create_app(settings=None):
             segments.append(dict(s, frames=int(len(idx)), usable_frames=int(ok.sum()), usable_ranges=[[int(idx[a]), int(idx[b - 1])] for a, b in zip(edges[::2], edges[1::2])],
                                  start_s=float(rep["timing"]["duration_s"] * s["start"] / max(rep["frame_count"], 1)),
                                  person_samples=int(people[s["id"]]), mean_people=float(people[s["id"]] / ok.sum()) if ok.sum() else None,
-                                 saved_payload=payload, diagnostics=calibration_diagnostics(payload, camera, s["id"], (raw.width, raw.height)) if payload else None,
+                                 saved_payload=payload, diagnostics=calibration_diagnostics(
+                                     payload, camera, s["id"], (raw.width, raw.height), raw.pan_evidence) if payload else None,
                                  projection_reasons=rep["calibration"]["segments"].get(str(s["id"]))))
         try:
             demo = store.video_meta(job["video_id"]).get("demo_calibration")
@@ -858,17 +864,17 @@ def create_app(settings=None):
         rep = run.reanalyse(out_dir(job_id), payloads, pipeline_config(job["config"]), report_meta=report_metadata(payloads))
         return Ok(dict(report=rep, freshness=freshness(job), models_run=False))
 
-    @app.post("/api/jobs/{job_id}/refine-geometry", status_code=202)
-    @locked(edit_lock)
-    def refine_geometry(job_id: str):
+    def queue_refinement(job_id, method):
         job = analysis_or_409(job_id)
         meta = video_or_404(job["video_id"])
         if not meta.get("authorisation_acknowledged"):
             raise HTTPException(403, "The source recording needs permission for processing.")
         if mgr.busy(job_id):
             raise HTTPException(409, "A job is using this analysis")
-        if job.get("refinement") or (out_dir(job_id) / "raw/geometry.json").exists():
-            raise HTTPException(409, "Choose the source analysis to avoid repeating the refinement.")
+        raw = out_dir(job_id) / "raw"
+        if (job.get("refinement") == pan.METHOD or (raw / "pan.json").exists()
+                or (method == geometry.METHOD and (job.get("refinement") or (raw / "geometry.json").exists()))):
+            raise HTTPException(409, "Choose the source analysis to avoid repeating a correction.")
         payloads = read_json(store.job_dir(job_id) / "calibrations.json")
         state = freshness(job)
         if not payloads or not state["report_matches_calibration"] or not read_json(out_dir(job_id) / "report.json")["has_movement_data"]:
@@ -876,7 +882,18 @@ def create_app(settings=None):
         cfg = dict(job["config"], annotate=True)
         if state["annotated"]["fresh"]:
             cfg["layers"] = state["annotated"]["layers"]
-        return Ok(mgr.submit("analysis", job["video_id"], cfg, parent_job=job_id, calibrations=payloads), status_code=202)
+        return Ok(mgr.submit("analysis", job["video_id"], cfg, parent_job=job_id, calibrations=payloads,
+                             refinement=method), status_code=202)
+
+    @app.post("/api/jobs/{job_id}/refine-geometry", status_code=202)
+    @locked(edit_lock)
+    def refine_geometry(job_id: str):
+        return queue_refinement(job_id, geometry.METHOD)
+
+    @app.post("/api/jobs/{job_id}/correct-pan", status_code=202)
+    @locked(edit_lock)
+    def correct_pan(job_id: str):
+        return queue_refinement(job_id, pan.METHOD)
 
     # ------------------------------------------------------------ annotated video
     @app.post("/api/jobs/{job_id}/annotate", status_code=202)
@@ -934,7 +951,7 @@ def create_app(settings=None):
             if p.is_file() and p.suffix in (".csv", ".json", ".mp4") and not p.name.endswith(".tmp") and p.name not in ("annotated.partial.mp4",):
                 table[p.name] = p
         for name, rel in (("raw-frames.jsonl", "raw/frames.jsonl"), ("raw-jersey.json", "raw/jersey.json"), ("raw-teams.json", "raw/teams.json"),
-                          ("raw-camera-segments.json", "raw/camera_segments.json")):
+                          ("raw-camera-segments.json", "raw/camera_segments.json"), ("raw-pan.json", "raw/pan.json")):
             if (out / rel).is_file():
                 table[name] = out / rel
         return table
