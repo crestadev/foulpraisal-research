@@ -78,6 +78,11 @@ def _accept_fit(before, after):
     if after is None or before.inliers.sum() < 6 or np.any(before.inliers & ~after.inliers):
         return False
     old, new = cal.assess(before), cal.assess(after)
+    # Comparing different subsets could reward a fit that failed on the hardest point.
+    for assessment in (old, new):
+        loo = assessment.get("leave_one_out_m")
+        if not loo or loo["failed_folds"] or "median" not in loo:
+            return False
     anchors = before.image_points[before.inliers]
     delta = _apply(after.H, anchors) - _apply(before.H, anchors)
     return (new["consistency_grade"] == "consistent"

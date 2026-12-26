@@ -2,6 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -51,6 +52,20 @@ class PitchAlignment(unittest.TestCase):
         self.assertEqual([p[1] for p in plan[1]], [0, 2])
         self.assertFalse(geometry._accept_fit(fit, fit))
         self.assertFalse(geometry._accept_fit(fit, None))
+
+    def test_incomplete_leave_one_out_checks_cannot_justify_a_new_fit(self):
+        pitch = np.array([[0, 0], [105, 0], [105, 68], [0, 68], [52.5, 34], [16.5, 13.84]])
+        image = 8*pitch + 30
+        better = cal.fit_calibration(image, pitch)
+        image[-1] += 1
+        previous = cal.fit_calibration(image, pitch)
+        self.assertTrue(geometry._accept_fit(previous, better))
+        old, new = cal.assess(previous), cal.assess(better)
+        with patch.object(cal, "assess", side_effect=[dict(old, leave_one_out_m=None), new]):
+            self.assertFalse(geometry._accept_fit(previous, better))
+        new["leave_one_out_m"]["failed_folds"] = 1
+        with patch.object(cal, "assess", side_effect=[old, new]):
+            self.assertFalse(geometry._accept_fit(previous, better))
 
 
 class FootEvidence(unittest.TestCase):
