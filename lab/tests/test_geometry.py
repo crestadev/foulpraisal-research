@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from service.pipeline import calibration as cal, camera, geometry, run
+from service.pipeline import movement, report
 
 
 class PitchAlignment(unittest.TestCase):
@@ -50,3 +51,49 @@ class PitchAlignment(unittest.TestCase):
         self.assertEqual([p[1] for p in plan[1]], [0, 2])
         self.assertFalse(geometry._accept_fit(fit, fit))
         self.assertFalse(geometry._accept_fit(fit, None))
+
+
+class FootEvidence(unittest.TestCase):
+    def setUp(self):
+        self.image = np.full((140, 180, 3), (42, 120, 57), np.uint8)
+        self.person = dict(track_id=4, frame_class="player", xyxy=[50, 20, 90, 105], association="primary", conf=.9)
+        self.row = dict(tracks=[self.person])
+        self.image[75:102, 55:62] = 235
+        self.image[75:99, 77:83] = 230
+
+    def test_lowest_connected_boot_ignores_a_detached_speck(self):
+        self.image[105, 70] = 10
+        self.assertEqual(geometry.boot_edge(self.image, self.person["xyxy"]), 101)
+        self.assertEqual(list(geometry.foot_observations(self.image, self.row)), [("4", 103.)])
+
+    def test_stays_with_box_on_lines_blank_turf_and_at_image_boundary(self):
+        self.assertIsNone(geometry.boot_edge(self.image, [50, 20, 90, 135]))
+        self.image[97:103, :] = 240
+        self.assertIsNone(geometry.boot_edge(self.image, self.person["xyxy"]))
+        self.image[:] = (42, 120, 57)
+        self.assertIsNone(geometry.boot_edge(self.image, self.person["xyxy"]))
+        self.image[:] = 178
+        self.assertIsNone(geometry.boot_edge(self.image, self.person["xyxy"]))
+
+    def test_skips_contacts_groups_and_other_players_covering_the_feet(self):
+        for row in [dict(tracks=[dict(self.person, association="contact")]),
+                    dict(tracks=[dict(self.person, conf=.15)]),
+                    dict(self.row, shared_boxes=[dict(candidates=[2, 4])]),
+                    dict(tracks=[self.person, dict(self.person, track_id=7, xyxy=[81, 65, 108, 128])])]:
+            self.assertFalse(list(geometry.foot_observations(self.image, row)))
+
+    def test_foot_refinement_cannot_restore_invalid_or_occluded_positions(self):
+        points = [[0, 0], [105, 0], [105, 68], [0, 68]]
+        fit = cal.fit_calibration(points, points)
+        track = dict(team=1, frames=np.arange(6), foot_px=[[45, 30], [45, 40], [45, 40], [45, 72], [45, 40], [45, 40]],
+                     boot_y=[29, 39, 42, 66, 80, np.nan], shared=[False, True, False, False, False, False],
+                     contact=[False, False, True, False, False, False])
+        samples = {}
+        report.analyse_match(movement.Timeline.from_fps(25, 6), {4: track}, camera.CameraMotion.static(6),
+                             {0: fit}, samples_out=samples)
+        s = samples[4]
+        self.assertEqual(s["boot_used"].tolist(), [True, False, False, False, False, False])
+        self.assertEqual(s["reason"][1:4], ["identity_uncertain", "feet_occluded", "outside_pitch"])
+        self.assertTrue(np.isnan(s["xy"][1:4]).all())
+        np.testing.assert_allclose(s["xy"][[0, 4, 5]], [[45, 29], [45, 40], [45, 40]])
+        self.assertEqual(track["foot_px"][0][1], 30)

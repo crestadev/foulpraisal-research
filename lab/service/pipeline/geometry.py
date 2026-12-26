@@ -108,6 +108,57 @@ def alignment_plan(payloads, camera, calibrations, point_frames):
     return plan
 
 
+def boot_edge(image, box):
+    """Lowest supported foreground pixel connected to a leg, measured against nearby turf."""
+    left, top, right, bottom = box
+    w, h = right-left, bottom-top
+    if h < 36 or w < 9:
+        return None
+    x0, x1 = round(left), round(right)
+    y0, y1 = round(bottom-.29*h), round(bottom+.13*h)
+    if x0 < 1 or y0 < 1 or x1 >= image.shape[1]-1 or y1 >= image.shape[0]-1:
+        return None
+    crop = image[y0:y1, x0:x1].astype(np.float32)
+    below = crop[round(bottom+.06*h)-y0:].reshape(-1, 3)
+    grass = below[_grass(below)]
+    if not len(grass) or len(grass) < .8 * len(below):
+        return None
+    background = np.median(grass, axis=0)
+    noise = np.median(np.linalg.norm(grass-background, axis=1))
+    separated = np.linalg.norm(crop-background, axis=2) > max(32, noise*4.5)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(separated.astype(np.uint8))
+    candidates = []
+    for label, (_, y, width, height, area) in enumerate(stats[1:], 1):
+        # Ignore detached specks, broad painted lines and a partial lower leg.
+        if y > .12*h or height < .12*h or area < .004*h*h or width > .86*w:
+            continue
+        edge = int(y0+y+height-1)
+        if abs(edge-bottom) > .06*h:
+            continue
+        if np.sum(labels[y+height-2:y+height] == label) >= max(3, .042*h):
+            candidates.append(edge)
+    return max(candidates) if candidates else None
+
+
+def foot_observations(image, row):
+    """Return vertical evidence only. Preserve the horizontal body axis across strides."""
+    shared = {tid for group in row.get("shared_boxes", ()) for tid in group["candidates"]}
+    for track in row["tracks"]:
+        tid = track["track_id"]
+        if (tid in shared or track.get("association") != "primary" or (track.get("conf") or 0) < .4
+                or track.get("frame_class") not in ("player", "goalkeeper")):
+            continue
+        left, top, right, bottom = track["xyxy"]
+        band = bottom-.22*(bottom-top)
+        if any(other["track_id"] != tid and min(right, x2) > max(left, x1) and bottom > y1 and band < y2
+               for other in row["tracks"] for x1, y1, x2, y2 in [other["xyxy"]]):
+            continue
+        y = boot_edge(image, track["xyxy"])
+        if y is not None:
+            # A visible shoe may be moving. Limit the influence of either estimate.
+            yield str(tid), round((bottom+y)*.5, 3)
+
+
 def refine_frames(video, raw_dir, payloads, control):
     """Read the source sequentially. Keep the original calibration if the new fit is weaker."""
     from . import run
@@ -117,6 +168,8 @@ def refine_frames(video, raw_dir, payloads, control):
     plan = alignment_plan(payloads, raw.camera, fits, run.point_frames)
     adjusted = deepcopy(payloads)
     proposed = defaultdict(list)
+    feet = defaultdict(dict)
+    usable = raw.camera.usable
     cap = cv2.VideoCapture(str(video))
     try:
         with (raw_dir / "frames.jsonl").open(encoding="utf-8") as stream:
@@ -132,6 +185,9 @@ def refine_frames(video, raw_dir, payloads, control):
                     if update is not None and update != points[i]:
                         points[i] = update
                         proposed[shot].append(i)
+                if usable[f] and raw.camera.segment[f] in fits:
+                    for tid, y in foot_observations(image, row):
+                        feet[tid][str(f)] = y
                 control.report("analytics", f+1, raw.n+1)
             if cap.read()[0]:
                 raise ValueError("Source video continues after the saved observations.")
@@ -144,4 +200,4 @@ def refine_frames(video, raw_dir, payloads, control):
             accepted[shot] = indices
         else:
             adjusted[shot] = payloads[shot]
-    return adjusted, dict(method=METHOD, landmarks_by_shot=accepted, marked_frames=sorted(plan))
+    return adjusted, dict(method=METHOD, landmarks_by_shot=accepted, marked_frames=sorted(plan), feet=feet)

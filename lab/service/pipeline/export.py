@@ -40,7 +40,8 @@ def _frame_csvs(out, teams, samples, raw_dir):
         wd, wt, wc = csv.writer(fd), csv.writer(ft), csv.writer(fc)
         wd.writerow(["frame", "t", "class", "confidence", "x1", "y1", "x2", "y2"])
         wt.writerow(["frame", "t", "track_id", "class", "team", "confidence", "iou_with_detection", "x1", "y1", "x2", "y2", "appearance_cosine",
-                     "pitch_x_m", "pitch_y_m", "projection_status", "speed_kmh", "cumulative_distance_m", "movement_reason", "run_id", "shot"])
+                     "pitch_x_m", "pitch_y_m", "projection_status", "speed_kmh", "cumulative_distance_m", "movement_reason", "run_id", "shot",
+                     "foot_x_px", "foot_y_px", "foot_source"])
         wc.writerow(["frame", "t", "offset_x_px", "offset_y_px", "state", "event", "segment", "confidence", "inliers", "uncertainty_px", "width", "height"])
         with raw.open(encoding="utf-8") as f:
             for line in f:
@@ -54,6 +55,7 @@ def _frame_csvs(out, teams, samples, raw_dir):
                 for t in r["tracks"]:
                     tid, s = t["track_id"], samples.get(t["track_id"])
                     x = y = None
+                    foot_x = foot_y = foot_source = ""
                     speed = distance = reason = run_id = ""
                     status = "not_a_tracked_person"
                     if s is not None:
@@ -65,12 +67,14 @@ def _frame_csvs(out, teams, samples, raw_dir):
                         run_id = s["run_id"][p] or ""
                         if np.isfinite(s["xy"][p]).all():
                             x, y, status = round(float(s["xy"][p][0]), 3), round(float(s["xy"][p][1]), 3), "trusted"
+                            foot_x, foot_y = (round(float(v), 3) for v in s["foot_px"][p])
+                            foot_source = "boot_blend" if s["boot_used"][p] else "box"
                         else:
                             status = s["reason"][p] or "untrusted"
                     wt.writerow([r["frame"], r["t"], tid, teams.get(str(tid), {}).get("cls", t["frame_class"]), teams.get(str(tid), {}).get("team", 0),
                                  "" if t["conf"] is None else t["conf"], "" if t["iou"] is None else t["iou"], *t["xyxy"],
                                  "" if t["appearance_cosine"] is None else t["appearance_cosine"], "" if x is None else x, "" if y is None else y,
-                                 status, speed, distance, reason, run_id, c["segment"]])
+                                 status, speed, distance, reason, run_id, c["segment"], foot_x, foot_y, foot_source])
 
 
 def write_all(out, report, raw, samples, jersey, *, raw_dir=None):
@@ -417,7 +421,7 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
     status = {}
     if "projection" in layers:
         with (out / "tracks.csv").open(newline="", encoding="utf-8") as tf:
-            status = {(int(r["frame"]), r["track_id"]): r["projection_status"] for r in csv.DictReader(tf)}
+            status = {(int(r["frame"]), r["track_id"]): (r["projection_status"], r.get("foot_y_px")) for r in csv.DictReader(tf)}
     w, h = raw.width, raw.height
     motion = _motion_table(out) if "motion" in layers else {}
     estimates = _gap_boxes(raw, timeline) if "boxes" in layers else {}
@@ -470,8 +474,9 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                     track_label = f"T{tid}" + ("*" if estimated else "") if "ids" in layers else ""
                     label = " ".join(p for p in (track_label, "" if estimated else advisory.get(tid, "")) if p)
                     if "projection" in layers and not estimated:
-                        trusted = status.get((r["frame"], str(tid))) == "trusted"
-                        cv2.circle(frame, ((x1 + x2) // 2, y2), 5, (80, 200, 80) if trusted else (60, 60, 230), -1)
+                        state, foot_y = status.get((r["frame"], str(tid)), (None, None))
+                        dot = ((x1 + x2) // 2, round(float(foot_y)) if foot_y else y2)
+                        cv2.circle(frame, dot, 5, (80, 200, 80) if state == "trusted" else (60, 60, 230), -1)
                     show_motion = not estimated and "motion" in layers and info.get("cls") in ("player", "goalkeeper")
                     measurement = None
                     if show_motion:

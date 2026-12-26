@@ -44,7 +44,8 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
     full_xy = {}
     for pid, tr in tracks.items():
         frames = np.asarray(tr["frames"], int)
-        xy, reason = mv.project_samples(frames, tr["foot_px"], camera, calibrations, cfg.include_extrapolated)
+        feet = np.asarray(tr["foot_px"], float).reshape(-1, 2).copy()
+        xy, reason = mv.project_samples(frames, feet, camera, calibrations, cfg.include_extrapolated)
         # A box may keep the tracker alive without identifying whose feet are visible.
         # Split the run here, before smoothing, distances, heatmaps and ball control.
         for field, exclusion in (("shared", "identity_uncertain"), ("contact", "feet_occluded")):
@@ -55,9 +56,21 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
             for i in np.flatnonzero(mask):
                 # Retain any independent camera or calibration failure.
                 reason[i] = reason[i] or exclusion
+        # Never make a missing or disputed observation eligible by moving its foot.
+        boot_used = np.zeros(len(frames), bool)
+        if tr.get("boot_y") is not None:
+            boot = np.asarray(tr["boot_y"], float)
+            candidates = np.flatnonzero(np.isfinite(boot) & np.isfinite(xy).all(axis=1))
+            points = np.column_stack((feet[candidates, 0], boot[candidates]))
+            projected, _ = mv.project_samples(frames[candidates], points, camera, calibrations)
+            keep = np.isfinite(projected).all(axis=1)
+            selected = candidates[keep]
+            feet[selected], xy[selected] = points[keep], projected[keep]
+            boot_used[selected] = True
         res = mv.analyse_track(timeline.t[frames], xy, cfg, frames=frames, segments=camera.segment[frames])
         if samples_out is not None:
-            samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, speed_kmh=res["speed_kmh"],
+            samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, foot_px=feet, boot_used=boot_used,
+                                    speed_kmh=res["speed_kmh"],
                                     cumulative_distance_m=res["cumulative_distance_m"], movement_reason=res["movement_reason"], run_id=res["run_id"])
         miss = Counter(r for r in reason if r) + Counter(res["missing"])
         full = np.full((n, 2), np.nan)

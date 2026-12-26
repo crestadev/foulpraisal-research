@@ -266,6 +266,7 @@ class Raw:
     tracks: dict
     ball_frames: list
     ball_centres: list
+    geometry: dict | None = None
 
 
 def load_raw(raw_dir):
@@ -301,7 +302,13 @@ def load_raw(raw_dir):
     matrix = np.array(mats, float).reshape(-1, 3, 3) if len(mats) == len(states) and mats else None
     motion = CameraMotion(np.array(offsets, float).reshape(-1, 2), states, events, np.array(segs, int), np.array(conf), np.array(inl),
                           np.array(unc, float), segments, matrix)
-    return Raw(len(states), width, height, motion, tracks, ball_frames, ball_centres)
+    evidence = raw_dir / "geometry.json"
+    geometry = json.loads(evidence.read_text(encoding="utf-8")) if evidence.is_file() else None
+    if geometry:
+        for key, observations in geometry.pop("feet").items():
+            track = tracks[int(key)]
+            track["boot_y"] = np.array([observations.get(str(f), np.nan) for f in track["frames"]])
+    return Raw(len(states), width, height, motion, tracks, ball_frames, ball_centres, geometry)
 
 
 # ---------------------------------------------------------------- pass 2
@@ -465,12 +472,15 @@ def _foot_points(boxes):
 def analyse_raw(raw, timeline, payloads, config, jersey=None):
     cals, info = build_calibrations(payloads, raw.camera)
     tracks = {tid: dict(team=t["team"], frames=np.asarray(t["frames"], dtype=np.int64),
-                        foot_px=_foot_points(t["boxes"]), shared=t.get("shared"), contact=t.get("contact"))
+                        foot_px=_foot_points(t["boxes"]), boot_y=t.get("boot_y"),
+                        shared=t.get("shared"), contact=t.get("contact"))
               for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
     ball = dict(frames=np.array(raw.ball_frames, int), centre_px=np.array(raw.ball_centres, float).reshape(-1, 2)) if raw.ball_frames else None
     pitch = (next(iter(cals.values())).pitch.length, next(iter(cals.values())).pitch.width) if cals else config.pitch
     samples = {}
     report = rp.analyse_match(timeline, tracks, raw.camera, cals, ball, config.movement, pitch=pitch, samples_out=samples)
+    if raw.geometry:
+        report["geometry"] = dict(raw.geometry, boot_observations=sum(int(s["boot_used"].sum()) for s in samples.values()))
     report["calibration"] = dict(mode="calibrated" if cals else "uncalibrated", segments=info,
                                  note="A calibration holds for one shot. It is carried to every frame of that shot by the camera registration. "
                                       "Shots without a calibration report null physical measurements.")
