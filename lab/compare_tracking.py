@@ -8,6 +8,11 @@ from pathlib import Path
 
 import numpy as np
 
+if __package__:
+    from .switch_review import SwitchReview, summarize_flags
+else:
+    from switch_review import SwitchReview, summarize_flags
+
 
 def unique_pairs(left, right):
     """Conservative spatial links. Reject ambiguous overlaps in either direction."""
@@ -27,23 +32,28 @@ class _ChangeAudit:
 
     def __init__(self):
         self.last = {}
+        self.events = []
         self.counts = Counter(links=0, changes=0, shared_endpoint=0, other_changed=0,
                               other_stable=0, other_unmatched=0)
 
-    def observe(self, frame, links, own, other, shared):
-        current = {j: (frame, tid, other.get(j), j in shared) for j, tid in own.items()}
+    def observe(self, frame, links, own, other, shared, indices):
+        current = {j: (frame, tid, other.get(j), j in shared, [indices[j]]) for j, tid in own.items()}
         for i, j in links.items():
             if i not in self.last:
                 continue
-            start, tid, counterpart, ambiguous = self.last[i]
+            start, tid, counterpart, ambiguous, path = self.last[i]
+            path = path + [indices[j]]
             if j not in own:
                 if frame-start <= 2:
-                    current[j] = self.last[i]
+                    current[j] = (start, tid, counterpart, ambiguous, path)
                 continue
             self.counts["links"] += 1
             if tid == own[j]:
                 continue
             self.counts["changes"] += 1
+            self.events.append(dict(start=start, end=frame, from_id=tid, to_id=own[j],
+                                    detection_indices=path, verdict="possible_switch",
+                                    reason="source_not_checked" if frame > start+1 else "direct_change"))
             self.counts["shared_endpoint"] += ambiguous or j in shared
             if counterpart is None or j not in other:
                 self.counts["other_unmatched"] += 1
@@ -67,7 +77,8 @@ def compare_frames(before, after):
             raise ValueError("Frame alignment or detector outputs differ.")
         frame = a["frame"]
         shots = (a["camera"]["segment"], b["camera"]["segment"])
-        dets = [d for d in a["detections"] if d["cls"] != "ball" and d["conf"] >= .40]
+        indices = [i for i, d in enumerate(a["detections"]) if d["cls"] != "ball" and d["conf"] >= .40]
+        dets = [a["detections"][i] for i in indices]
         matched, disputed = [], []
         for row, history, counts in zip((a, b), histories, stats):
             tracks = row["tracks"]
@@ -100,7 +111,7 @@ def compare_frames(before, after):
         continuous = previous and previous[0] == shots and frame == previous[2]+1
         detector_links = unique_pairs(previous[1], dets) if continuous else {}
         for side, audit in enumerate(audits):
-            audit.observe(frame, detector_links, matched[side], matched[1-side], disputed[side])
+            audit.observe(frame, detector_links, matched[side], matched[1-side], disputed[side], indices)
         for i, j in detector_links.items():
             if i not in carried:
                 continue
@@ -118,6 +129,9 @@ def compare_frames(before, after):
         counts["tracks"] = len(history)
     return dict(before=stats[0], after=stats[1], shared_links=links, links_including_short_gaps=extended_links,
                 change_audit=dict(before=audits[0].counts, after=audits[1].counts),
+                switch_review=dict(before=summarize_flags(audits[0].events), after=summarize_flags(audits[1].events),
+                                   scope="Per-run flags. Likely detector crossovers remain in the raw counts. "
+                                         "Kit exchanges are separate alerts. Neither check establishes identity."),
                 scope="All tracked people including officials. ID changes on shared isolated links are a proxy only.")
 
 
@@ -150,6 +164,7 @@ class KitCheck:
         self.detection_kits = defaultdict(Counter)
 
     def observe(self, frame, row):
+        colours = {}
         for t in row["tracks"]:
             tid = t["track_id"]
             if tid not in self.players:
@@ -165,10 +180,12 @@ class KitCheck:
             kit = _lime_white(frame, t["xyxy"])
             if kit is None:
                 continue
+            colours[tid] = kit
             hits = self.hits[tid, kit]
             hits.append(row["frame"])
             if len(hits) == self.minimum and hits[-1] - hits[0] < self.window:
                 self.sustained[tid].add(kit)
+        return colours
 
     def result(self):
         established = [c for c in self.detection_kits.values()
@@ -179,13 +196,14 @@ class KitCheck:
                     both_kits=sum(len(kits) == 2 for kits in self.sustained.values()))
 
 
-def _check_kits(roots, source, manifest):
+def _check_kits(roots, source, manifest, review):
     import cv2
 
     with source.open("rb") as video:
         if hashlib.file_digest(video, "sha256").hexdigest() != manifest["input"]["sha256"]:
             raise ValueError("The supplied source does not match the recording.")
     checks = []
+    reviewers = [SwitchReview(review[side]["events"], _lime_white) for side in ("before", "after")]
     for root in roots:
         teams = json.loads((root / "raw/teams.json").read_text(encoding="utf-8"))
         players = {int(k) for k, team in teams.items() if team["cls"] == "player"}
@@ -197,15 +215,18 @@ def _check_kits(roots, source, manifest):
                 ok, frame = cap.read()
                 if not ok:
                     raise ValueError("Source ended before the saved observations.")
-                for check, line in zip(checks, pair):
+                for check, reviewer, line in zip(checks, reviewers, pair):
                     row = json.loads(line)
                     if row["frame"] != index:
                         raise ValueError("Frame records must be sequential for the kit check.")
-                    check.observe(frame, row)
+                    colours = check.observe(frame, row)
+                    reviewer.observe(frame, row, colours)
             if cap.read()[0]:
                 raise ValueError("Source continues after the saved observations.")
     finally:
         cap.release()
+    for side, reviewer in zip(("before", "after"), reviewers):
+        review[side] = reviewer.result()
     return dict(before=checks[0].result(), after=checks[1].result(),
                 scope="Exploratory lime/white colour check. Cannot detect same-kit swaps or establish identity.")
 
@@ -251,7 +272,7 @@ def compare(before, after, lime_white_source=None, contact=None):
     with (before / "raw/frames.jsonl").open(encoding="utf-8") as a, (after / "raw/frames.jsonl").open(encoding="utf-8") as b:
         report = compare_frames(map(json.loads, a), map(json.loads, b))
     if lime_white_source is not None:
-        report["kit_check"] = _check_kits(roots, lime_white_source, manifests[0])
+        report["kit_check"] = _check_kits(roots, lime_white_source, manifests[0], report["switch_review"])
     if contact is not None:
         if len(contact) < 4:
             raise ValueError("Specify start, end and at least two track IDs.")

@@ -111,6 +111,10 @@ Adding a second player can make an originally isolated link ineligible for compa
 
 For footage with bright lime and white kits, add `--lime-white-source ORIGINAL_VIDEO` to the comparison command. It checks the source hash and counts outfield tracks with evidence of both colours in separate windows. Each colour must appear in at least 80% of a nominal second. It also counts detections showing the minority colour on tracks with at least one nominal second of classifiable observations and at least 80% agreement on the main colour. This exploratory check uses bright torso pixels, can be confused by lighting and occlusion, and misses switches between teammates. It writes no images and does not affect tracking.
 
+The `switch_review` section lists each run's raw flags from `change_audit`, including the frame range, track IDs and original detection indices. A box can move from one player to another through a merged detection even when the tracker follows both correctly. With the verified lime/white source, the review marks a **likely detector crossover** only when every intervening box is a documented merge of the same pair, both players remain separately observed, their different kit colours stay consistent and forward and reverse optical flow support both IDs. It checks one extra frame on either side. Direct changes, missing evidence, ambiguous colours and uncertain motion stay open. All original counts are preserved.
+
+Check `needs_review` in each run. It includes both `remaining_flags` and separate `kit_exchange_alerts` for two players swapping apparent colours across a contact. A reciprocal exchange can escape the box comparison entirely. Without a source video all raw flags stay open and kit alerts are unavailable. These are review aids for this kit combination. They cannot verify a player's identity or establish a switch rate.
+
 The screenshots show the earlier five-section interface with a generated 120-frame clip. That run used scripted positions and detections, OSNet appearance matching and no jersey recognition. The metrics illustrate the interface only. All frames are synthetic.
 
 | | |
