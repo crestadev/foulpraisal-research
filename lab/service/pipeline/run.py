@@ -19,7 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ..jersey import inference as jr
+from ..jersey import inference as jr, visible
 from ..jersey.comparison import primary_budget
 from . import calibration as cal
 from . import export
@@ -27,6 +27,7 @@ from . import movement as mv
 from . import report as rp
 from . import stages as st
 from .camera import CameraConfig, CameraMotion, CameraTracker
+from .tracking import shirt_chroma
 
 SCHEMA = "foulpraisal-lab-output/1"
 PEOPLE = ("player", "goalkeeper")
@@ -63,6 +64,7 @@ class PipelineConfig:
     tracker_app_thresh: float = 0.50
     jersey_arms: tuple = (1, 5, 25)
     jersey_full: bool = False
+    visible_digits: bool = False
     jersey_batch: int = 64
     annotate: bool = True
     layers: tuple = ("boxes", "ids", "teams", "jersey", "camera", "motion")
@@ -144,39 +146,54 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
             for b, s, c in zip(d.xyxy, d.conf, d.cls):
                 if c == st.BALL and s >= config.ball_conf and s > best:
                     best, ball = float(s), dict(xyxy=[round(float(v), 1) for v in b], conf=round(float(s), 4))
-            keep = [i for i, (s, c) in enumerate(zip(d.conf, d.cls))
-                    if (c in (st.PLAYER, st.GOALKEEPER) and s >= config.player_conf) or (c == st.REFEREE and s >= config.referee_conf)]
+            humans = np.isin(d.cls, [st.PLAYER, st.GOALKEEPER, st.REFEREE])
+            primary = humans & (d.conf >= np.where(d.cls == st.REFEREE, config.referee_conf, config.player_conf))
+            keep = np.flatnonzero(primary)
+            if associator is not None:
+                weak = np.flatnonzero(humans & ~primary & (d.conf >= st.DETECTOR_FLOOR))
+                keep = np.concatenate((keep, weak))
             h_xyxy, h_conf = d.xyxy[keep], d.conf[keep]
+            strong = primary[keep]
+            # Register background before association to predict in this frame's view.
+            with timer("camera"):
+                cam = camera.update(frame, h_xyxy[strong].tolist())
             if associator is None:
                 # The demo generator writes the same players in fixed order on every frame.
-                outputs = [dict(track_id=i + 1, xyxy=d.xyxy[i].tolist(), appearance_cosine=None) for i in keep]
+                outputs = [dict(track_id=int(i) + 1, xyxy=d.xyxy[i].tolist(), appearance_cosine=None,
+                                detection=j, association="scripted") for j, i in enumerate(keep)]
             else:
                 with timer("appearance"):
-                    feats = embedder.embed(frame, h_xyxy) if keep else None
+                    feats = embedder.embed(frame, h_xyxy[strong]) if strong.any() else None
+                    shirts = None
+                    if config.tracker_w_app > 0:
+                        shirts = [shirt_chroma(frame[max(y, 0):max(bottom, 0), max(x, 0):max(right, 0)])
+                                  for x, y, right, bottom in np.rint(h_xyxy).astype(int)]
                 with timer("track"):
-                    outputs = associator.update(h_xyxy, h_conf, feats, frame.shape)
+                    outputs = associator.update(h_xyxy, h_conf, feats, d.cls[keep], strong, cam,
+                                                image_width=width, shirts=shirts, image=frame)
             records = []
             for o in outputs:
-                j = max(range(len(keep)), key=lambda k: st.iou(o["xyxy"], h_xyxy[k])) if keep else None
-                cls = st.CLASS_NAMES[int(d.cls[keep[j]])] if j is not None else "player"
+                j = o["detection"]
+                cls = st.CLASS_NAMES[int(d.cls[keep[j]])]
                 votes[o["track_id"]][cls] += 1
-                if cls == "player":
+                if cls == "player" and strong[j]:
                     seen[o["track_id"]] += 1
                     if seen[o["track_id"]] % config.colour_every == 1 and len(colours[o["track_id"]]) < config.colour_max:
                         with timer("colour"):
                             c = st.torso_colour(frame, o["xyxy"])
                         if c is not None:
                             colours[o["track_id"]].append(c.tolist())
-                records.append(dict(track_id=o["track_id"], frame_class=cls, conf=_num(h_conf[j]) if j is not None else None,
-                                    iou=_num(st.iou(o["xyxy"], h_xyxy[j])) if j is not None else None,
+                records.append(dict(track_id=o["track_id"], frame_class=cls, conf=_num(h_conf[j]), detection_index=int(keep[j]),
+                                    association=o["association"], iou=_num(st.iou(o["xyxy"], h_xyxy[j])),
                                     xyxy=[round(v, 1) for v in o["xyxy"]], appearance_cosine=_num(o["appearance_cosine"])))
-            with timer("camera"):
-                cam = camera.update(frame, [r["xyxy"] for r in records])
+            shared = [dict(detection_index=int(keep[j]), candidates=ids, withheld=withheld)
+                      for j, ids, withheld in associator.shared] if associator else []
             out.write(json.dumps(dict(
                 frame=index, t=round(float(timeline.t[index]), 6), width=width, height=height,
                 camera=dict(offset=[_num(v, 3) for v in cam["offset"]], state=cam["state"], event=cam["event"], segment=int(cam["segment"]),
                             confidence=_num(cam["confidence"], 3), inliers=int(cam["inliers"]), uncertainty_px=_num(cam["uncertainty"], 3),
                             h=None if cam["h"] is None else [float(f"{v:.10g}") for v in cam["h"]]),
+                shared_boxes=shared,
                 detections=[dict(cls=st.CLASS_NAMES[int(c)], conf=round(float(s), 4), xyxy=[round(float(v), 1) for v in b])
                             for b, s, c in zip(d.xyxy, d.conf, d.cls)], tracks=records, ball=ball), allow_nan=False) + "\n")
             index += 1
@@ -192,7 +209,8 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
         t.update(cls=classes[tid], colour_samples=len(colours.get(tid, [])))
     (raw_dir / "teams.json").write_text(json.dumps({str(k): v for k, v in teams.items()}, indent=1, allow_nan=False))
     (raw_dir / "camera_segments.json").write_text(json.dumps(motion.segments, indent=1))
-    return dict(frames=index, width=width, height=height, tracks=len(classes))
+    return dict(frames=index, width=width, height=height, tracks=len(classes),
+                association=associator.provenance if associator else None)
 
 
 def reregister_camera(video, raw_dir, config=PipelineConfig(), control=None):
@@ -271,10 +289,15 @@ def load_raw(raw_dir):
 
 
 # ---------------------------------------------------------------- pass 2
-def read_jerseys(video, raw, reader, config, timer, control=None):
+def read_jerseys(video, raw, reader, config, timer, control=None, *, timeline=None):
     """Offline, registered frame positions over each complete tracklet. Predictions are advisory and never touch track identifiers."""
     control = control or Control()
     people = {tid: t for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
+    visual = None
+    if config.visible_digits:
+        if timeline is None:
+            raise ValueError("Visible digits require the source timeline.")
+        visual = visible.VisibleDigits(people, timeline.t, config.player_conf)
     needed, rows, sums, counts = defaultdict(list), defaultdict(dict), {}, Counter()
     positions = {}
     keep_positions = {}
@@ -282,7 +305,7 @@ def read_jerseys(video, raw, reader, config, timer, control=None):
         n = len(t["frames"])
         positions[tid] = {int(a): jr.positions_for(n, int(a)) for a in config.jersey_arms}
         keep_positions[tid] = {p for v in positions[tid].values() for p in v}
-        wanted = set(range(n)) if config.jersey_full else keep_positions[tid]
+        wanted = range(n) if config.jersey_full or visual else keep_positions[tid]
         for p in wanted:
             needed[t["frames"][p]].append((tid, p))
         if config.jersey_full:
@@ -308,23 +331,30 @@ def read_jerseys(video, raw, reader, config, timer, control=None):
 
     cap = cv2.VideoCapture(str(video))
     index = 0
-    while needed and index <= max(needed):
+    last = max(needed, default=-1)
+    while index <= last:
         ok, frame = cap.read()
         if not ok:
             break
         control.check()
-        control.report("jersey", index, max(needed))
+        control.report("jersey", index, last)
         for tid, p in needed.get(index, ()):
             x1, y1, x2, y2 = (int(round(v)) for v in people[tid]["boxes"][4 * p:4 * p + 4])
-            crop = frame[max(0, y1):min(frame.shape[0], y2), max(0, x1):min(frame.shape[1], x2)]
+            crop = frame[max(0, y1):max(0, y2), max(0, x1):max(0, x2)]
             if crop.shape[0] < 2 or crop.shape[1] < 2:
                 continue
-            pending.append((tid, p, crop.copy()))
+            if visual:
+                clipped = x1 <= 1 or y1 <= 1 or x2 >= frame.shape[1]-1 or y2 >= frame.shape[0]-1
+                visual.observe(tid, index, crop, people[tid]["conf"][p], clipped)
+            if config.jersey_full or p in keep_positions[tid]:
+                pending.append((tid, p, crop.copy()))
         if len(pending) >= config.jersey_batch:
             flush()
         index += 1
     flush()
     cap.release()
+    if visual and index <= last:
+        raise ValueError("Video ended before the last tracked shirt observation.")
     out = {}
     for tid, t in people.items():
         per_arm = {}
@@ -345,9 +375,13 @@ def read_jerseys(video, raw, reader, config, timer, control=None):
         elif config.jersey_full:
             per_arm["full"] = dict(status="unavailable", reason="no_valid_crop")
         out[str(tid)] = dict(frames=len(t["frames"]), class_=t["cls"], arms=per_arm)
-    return dict(model=reader.model.description(), mode="offline_registered", notice=jr.GENERALIZATION_NOTICE,
-                published_evidence=jr.published_evidence(reader.model.spec), thresholds=dict(low=reader.low, high=reader.high),
-                advisory=True, overwrites_track_id=False, crops_scored=scored, tracks=out)
+    readings = dict(model=reader.model.description(), mode="offline_registered", notice=jr.GENERALIZATION_NOTICE,
+                    published_evidence=jr.published_evidence(reader.model.spec), thresholds=dict(low=reader.low, high=reader.high),
+                    advisory=True, overwrites_track_id=False, crops_scored=scored, tracks=out)
+    if visual:
+        readings[visible.MODE] = visual.finish(out)
+        readings["advisory_budget"] = visible.MODE
+    return readings
 
 
 # ---------------------------------------------------------------- analytics
@@ -427,14 +461,25 @@ def analyse_raw(raw, timeline, payloads, config, jersey=None):
     report["tracking"] = dict(frames=raw.n, person_tracks=len(tracks), referee_tracks=classes.get("referee", 0), goalkeeper_tracks=classes.get("goalkeeper", 0),
                               ball_frames_detected=len(raw.ball_frames),
                               team_tracks={str(k): sum(1 for t in tracks.values() if int(t["team"] or 0) == k) for k in (1, 2, 0)})
+    report["motion_coverage"] = dict(
+        observations=sum(len(s["frames"]) for s in samples.values()),
+        speeds=sum(int(np.isfinite(s["speed_kmh"]).sum()) for s in samples.values()),
+        distances=sum(int(np.isfinite(s["cumulative_distance_m"]).sum()) for s in samples.values()),
+        extrapolated=sum(sum(reason == "extrapolated" for reason in s["reason"]) for s in samples.values()))
     if jersey:
         arm = primary_budget({a for track in jersey["tracks"].values() for a in track["arms"]})
         for pid, row in report["players"].items():
             j = jersey["tracks"].get(pid)
             r = (j or {}).get("arms", {}).get(arm)
             row["jersey_advisory"] = None if not r else {k: r.get(k) for k in ("status", "number", "candidate_number", "confidence", "frame_budget", "mode")}
+            if visible.MODE in jersey:
+                row["jersey_reference"] = row["jersey_advisory"]
+                reading = (j or {}).get(visible.MODE, {})
+                row["jersey_advisory"] = {k: v for k, v in reading.items() if k != "vote_log"}
         report["jersey"] = dict(model=jersey["model"], mode=jersey["mode"], thresholds=jersey["thresholds"], notice=jersey["notice"],
                                 advisory=True, advisory_budget=arm, overwrites_track_id=False, tracks=len(jersey["tracks"]))
+        if visible.MODE in jersey:
+            report["jersey"].update(advisory_budget=visible.MODE, reference_budget=arm, visible_digits=jersey[visible.MODE])
     else:
         report["jersey"] = dict(status="not_run")
     return report, samples
@@ -486,7 +531,7 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
     jersey = None
     if jersey_reader is not None:
         with timer("pass2_jersey"):
-            jersey = read_jerseys(video, raw, jersey_reader, config, timer, control)
+            jersey = read_jerseys(video, raw, jersey_reader, config, timer, control, timeline=timeline)
         (raw_dir / "jersey.json").write_text(json.dumps(jersey, indent=1, allow_nan=False, default=float))
     control.check()
     control.report("analytics", 0, 1)
@@ -509,6 +554,7 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
         timeline=dict(fps=timeline.fps, irregular=timeline.irregular, warnings=list(timeline.warnings), t=[round(float(v), 6) for v in timeline.t]),
         stages=dict(detector=detector.provenance, appearance=embedder.provenance if embedder is not None else None,
                     tracker=st.ByteTrackAssociator.__name__ if embedder is not None else "scripted_synthetic",
+                    association=summary["association"],
                     camera="keyframe-chained homography registration per shot (service.pipeline.camera)",
                     calibration=report["calibration"]["mode"], jersey=jersey["model"] if jersey else None),
         processing=dict(total_seconds=round(time.perf_counter() - started, 3), seconds={k: round(v, 3) for k, v in timer.seconds.items()},
@@ -516,7 +562,10 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
                         peak_process_memory_mb=round(peak_memory_mb(), 1), peak_gpu_allocated_mb=None if gpu is None else round(gpu, 1),
                         python=platform.python_version(), frames_resident_at_once=2),
         config=dict(player_conf=config.player_conf, referee_conf=config.referee_conf, ball_conf=config.ball_conf, jersey_arms=list(config.jersey_arms),
-                    jersey_full=config.jersey_full, movement=config.movement.__dict__, camera=config.camera.__dict__))
+                    jersey_full=config.jersey_full, visible_digits=config.visible_digits,
+                    movement=config.movement.__dict__, camera=config.camera.__dict__))
+    if jersey and visible.MODE in jersey:
+        manifest["stages"][visible.MODE] = jersey[visible.MODE]
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, allow_nan=False, default=float))
     if not defer_checksums:
         export.write_manifest_hashes(out)

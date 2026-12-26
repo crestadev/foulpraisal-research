@@ -16,6 +16,7 @@ import numpy as np
 
 from ..jersey.inference import sha256
 from ..paths import original_ai_root
+from .tracking import ByteTrackAssociator
 
 LAB = Path(__file__).resolve().parents[2]
 DETECTOR_FLOOR = 0.10
@@ -115,35 +116,6 @@ class ScriptedEmbedder:
             h = cv2.calcHist([crop], [0, 1, 2], None, [4, 4, 4], [0, 256] * 3).ravel()
             feats.append(np.pad(h / max(h.sum(), 1), (0, 512 - 64)))
         return np.array(feats, np.float32).reshape(-1, 512)
-
-
-class ByteTrackAssociator:
-    """The original ByteTrack with appearance fusion, configured exactly as the original application configures it."""
-
-    def __init__(self, frame_rate, w_iou=0.50, w_app=0.50, app_thresh=0.50):
-        original_modules_on_path()
-        from yolox.tracker.byte_tracker import BYTETracker, BaseTrack
-
-        class Args:
-            track_thresh, track_buffer, match_thresh, mot20 = 0.05, 180, 1.0, False
-        BaseTrack._count = 0
-        self.tracker = BYTETracker(Args(), frame_rate=frame_rate, w_iou=w_iou, w_app=w_app, app_thresh=app_thresh)
-        self.provenance = dict(kind="algorithm", name="ByteTrack with appearance fusion", frame_rate=frame_rate, w_iou=w_iou, w_app=w_app,
-                               app_thresh=app_thresh, track_thresh=0.05, track_buffer=180, match_thresh=1.0)
-
-    def update(self, xyxy, conf, features, shape):
-        h, w = shape[:2]
-        if len(xyxy):
-            dets = np.column_stack([xyxy, conf]).astype(np.float32)
-            outputs = self.tracker.update(dets, [h, w], [h, w], det_features=features)
-        else:
-            outputs = self.tracker.update(np.empty((0, 5), np.float32), [h, w], [h, w], None)
-        result = []
-        for s in outputs:
-            cur, smooth = getattr(s, "curr_feat", None), getattr(s, "smooth_feat", None)
-            cosine = float(np.dot(cur, smooth)) if cur is not None and smooth is not None else None
-            result.append(dict(track_id=int(s.track_id), xyxy=[float(v) for v in s.tlbr], appearance_cosine=cosine))
-        return result
 
 
 def iou(a, b):

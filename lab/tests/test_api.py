@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from service.api import store as store_mod
 from service.api.app import create_app
+from recalibrate_copy import recalibrated_copy
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -131,6 +133,9 @@ class Api(unittest.TestCase):
         rep, prov = r["report"], r["provenance"]
         self.assertEqual(rep["calibration"]["mode"], "uncalibrated")
         self.assertFalse(rep["has_movement_data"])
+        self.assertGreater(rep["motion_coverage"]["observations"], 0)
+        self.assertEqual(rep["motion_coverage"]["speeds"], 0)
+        self.assertEqual(rep["motion_coverage"]["distances"], 0)
         for p in rep["players"].values():
             self.assertIsNone(p["observed_distance_m"])
             self.assertIsNone(p["max_speed_kmh"])
@@ -140,6 +145,49 @@ class Api(unittest.TestCase):
         self.assertTrue(prov["label"].startswith("SCRIPTED SYNTHETIC"))
         self.assertEqual(prov["appearance"]["kind"], "model")
         self.assertEqual(prov["jersey"]["recipe"], "digit_head")
+
+    def test_05_calibration_copy_preserves_raw_records_and_counts_real_measurements(self):
+        store = store_mod.Store(self.settings)
+        job_id = self.job["id"]
+        source = store.job_dir(job_id)
+        before = {p: store_mod.sha256_file(p) for p in source.rglob("*") if p.is_file()}
+        new_id = recalibrated_copy(store, job_id, self.video["demo_calibration"])
+        self.assertNotEqual(new_id, job_id)
+        self.assertEqual(before, {p: store_mod.sha256_file(p) for p in source.rglob("*") if p.is_file()})
+        out = store.job_dir(new_id) / "out"
+        # The offline tool writes a new record. The Lab discovers it at startup.
+        with TestClient(create_app(self.settings)) as restarted:
+            meta = restarted.get(f"/api/jobs/{new_id}").json()
+        self.assertEqual(meta["derived_from"], job_id)
+        self.assertTrue(meta["freshness"]["report_matches_calibration"])
+        self.assertFalse(store_mod.read_json(out / "manifest.json")["processing"]["models_run"])
+        for p in (out / "raw").iterdir():
+            self.assertEqual(store_mod.sha256_file(p), before[source / "out" / "raw" / p.name])
+        counts = store_mod.read_json(out / "report.json")["motion_coverage"]
+        # tracks.csv includes untrusted observations too, unlike the projection export.
+        with (out / "tracks.csv").open(newline="") as f:
+            rows = [r for r in csv.DictReader(f) if r["class"] in ("player", "goalkeeper")]
+        self.assertEqual(counts["observations"], len(rows))
+        self.assertGreater(counts["speeds"], 0)
+        for key, field in [("speeds", "speed_kmh"), ("distances", "cumulative_distance_m")]:
+            self.assertEqual(counts[key], sum(bool(row[field]) for row in rows))
+        self.assertEqual(counts["extrapolated"], sum(r["projection_status"] == "extrapolated" for r in rows))
+
+    def test_05_invalid_calibration_copy_leaves_no_partial_job(self):
+        store = store_mod.Store(self.settings)
+        before = set(store.jobs.iterdir())
+        with self.assertRaisesRegex(ValueError, "shot ID"):
+            recalibrated_copy(store, self.job["id"], {"999": self.video["demo_calibration"]["0"]})
+        with self.assertRaisesRegex(ValueError, "supplied calibration"):
+            recalibrated_copy(store, self.job["id"], {"0": {}})
+        from unittest.mock import patch
+        with patch("recalibrate_copy.sha256_file", return_value="changed"):
+            with self.assertRaisesRegex(ValueError, "changed recording"):
+                recalibrated_copy(store, self.job["id"], self.video["demo_calibration"])
+        with patch("recalibrate_copy.sha256_file", side_effect=[self.video["sha256"], "changed"]):
+            with self.assertRaisesRegex(ValueError, "integrity check failed"):
+                recalibrated_copy(store, self.job["id"], self.video["demo_calibration"])
+        self.assertEqual(set(store.jobs.iterdir()), before)
 
     def test_05_raw_inspector_pagination(self):
         j = self.job["id"]

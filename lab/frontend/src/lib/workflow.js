@@ -44,10 +44,10 @@ export function workflow({ video, job, report }) {
 export const STAGES = [
   ["timeline", "Reading the video", "Reads the time of every frame so that speeds use real time."],
   ["detect_and_track", "Finding and following players", "Detects players, referees and the ball in every frame, follows each player through the clip, sorts players into two teams by shirt colour and tracks how the camera moves."],
-  ["jersey", "Reading shirt numbers", "Reads shirt numbers from each player's best frames. Results are suggestions only."],
+  ["jersey", "Reading shirt numbers", "Scores sampled frames and, when enabled, checks for repeated visible digits. Results are suggestions only."],
   ["analytics", "Computing statistics", "Turns positions into distance, speed, sprints and ball control. Needs a calibrated pitch."],
   ["export", "Saving results", "Writes tables and raw records you can download."],
-  ["annotate", "Drawing the annotated video", "Renders the video with boxes, player numbers and team colours."],
+  ["annotate", "Drawing the annotated video", "Renders the selected layers, including track IDs and any accepted shirt suggestions."],
 ];
 
 export function fmtClock(seconds) {

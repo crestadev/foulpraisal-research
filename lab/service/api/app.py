@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .. import evaluation, foul
-from ..jersey import inference as jr
+from ..jersey import inference as jr, visible
 from ..pipeline import calibration as cal
 from ..pipeline import camera as cam
 from ..pipeline import export, run
@@ -94,6 +94,7 @@ class AnalysisRequest(BaseModel):
     tracker_w_app: float = Field(0.50, ge=0, le=1)
     tracker_app_thresh: float = Field(0.50, ge=0, le=1)
     jersey: Optional[JerseyChoice] = None
+    visible_digits: bool = False
     annotate: bool = True
     layers: list[str] = Field(default_factory=lambda: list(DEFAULT_LAYERS))
     calibrations: Optional[dict] = None
@@ -327,7 +328,7 @@ def create_app(settings=None):
     @app.get("/api/config")
     def config():
         return Ok(dict(max_upload_mb=settings.max_upload_mb, max_match_mb=settings.match_limit, allowed_extensions=list(ALLOWED_EXTENSIONS),
-                       layers=list(LAYERS), frame_budgets=list(ARMS) + ["full"],
+                       layers=list(LAYERS), frame_budgets=list(ARMS) + ["full"], visible_digits=visible.available(),
                        defaults=dict(player_conf=0.40, referee_conf=0.40, ball_conf=0.12, tracker_w_iou=0.5, tracker_w_app=0.5, tracker_app_thresh=0.5),
                        detectors=["yolo26", "scripted_synthetic"], detector_floor=DETECTOR_FLOOR, decision_thresholds=dict(low=jr.REGISTERED_LOW, high=jr.REGISTERED_HIGH,
                                                                                       source="registered historical rule, unchanged"),
@@ -486,6 +487,8 @@ def create_app(settings=None):
     @locked(edit_lock)
     def create_job(req: AnalysisRequest):
         meta = video_or_404(req.video_id)
+        if req.visible_digits and (not req.jersey or not visible.available()):
+            raise HTTPException(422, "Visible digits require a reference reader and the existing local Impact font.")
         if req.detector == "scripted_synthetic" and meta["source_kind"] != "synthetic_demo":
             raise HTTPException(422, "Scripted detections exist only for synthetic demonstration videos")
         if req.jersey:

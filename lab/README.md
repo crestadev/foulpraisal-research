@@ -56,7 +56,7 @@ The interface has seven sections.
 
 | Section | What it does |
 |---|---|
-| Overview and Analysis | Upload, optional pitch calibration, analysis settings with defaults (detector, tracker and jersey model under *Advanced settings*), staged progress, cancel and retry, original and annotated playback. The annotated video shows each player's speed (km/h) and distance so far (m), or N/A when there is no valid measurement |
+| Overview and Analysis | Upload, optional pitch calibration, analysis settings, progress, cancel and retry, original and annotated playback. The overview separates shirt suggestions from movement coverage. The video shows measured speed (km/h) and cumulative observed distance (m) when available. |
 | Pitch Calibration | Pair pitch landmarks with points on a video frame, before or after the analysis. Pitch size, camera shot selection, undo and reset, a live preview of the projected pitch lines, and an *Advanced diagnostics* panel with the point table, residuals, probe mode and homography |
 | Match Analytics | Player table, observed distance, speed and threshold-based sprint counts, ball-control estimate with an explicit unknown share, team comparison, leaderboards, speed-distance scatter, speed over time, coverage and the reasons measurements are missing |
 | Tactical Analysis | Bird's-eye positions, trajectories, team heatmaps, team, player and time filters |
@@ -64,7 +64,40 @@ The interface has seven sections.
 | Foul recognition | Scan a match for possible fouls, review a play across camera angles or evaluate a held-out cohort against blinded event annotations |
 | Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
 
-Missing measurements are shown as N/A or a dash, never as zero. Distances are observed valid distance, never full-match totals. Extrapolated coordinates are excluded from trusted statistics.
+In new annotated videos, `T` identifies a track and `~` marks an unverified shirt suggestion. Only accepted numbers appear. A low classifier score alone cannot establish whether a human could read the shirt.
+
+**Visible digits** is an experimental option for dark numbers on bright shirts. On machines with the existing Windows Impact font, the interface enables it for new non-demo analyses using the historical reader. Turn it off to display the classifier decisions. Open a suggestion in Overview to step through its supporting frames and inspect an enlarged source crop in Player review. Repeated views can share the same error.
+
+The API enables this option only with `visible_digits: true` and a configured jersey reader. It looks for printed shapes in the original player boxes and compares them with locally rendered digits. The comparison uses the entire track. The classifier still runs on its original frame budgets. Its outputs remain in `raw/jersey.json` under `arms` and the selected reference in `report.json` under `jersey_reference`. The separate visual vote log is under `visible_digits`. The active advisory drives the overview and video. Only a new analysis can change the reader.
+
+Version 2 adds a second check when the local Bahnschrift font is also available. It looks for two strokes separated near both the top and bottom of the print and compares the region with blurred templates at different spacings. It can suggest a pair when the whole-number reader has too few matches. It can also veto a whole-number suggestion if the original proportions consistently favour one digit. Without the second font, the original reader remains available. The Lab downloads no fonts.
+
+In `raw/jersey.json`, each active `visible_digits.matcher` is `whole` or `separated_pair`. When the fallback is evaluated, `visible_digits_alternate` keeps the other decision and its votes. The two histories are never pooled. For a suggested pair, `clear_support` counts the supporting frames that also beat all single-digit alternatives by the required margin. Check the supporting source frames before using a suggestion.
+
+**Temporal jersey comparison** is a read-only experiment. From `lab` with the Lab Python environment, run `python compare_jersey_alignment.py data/jobs/JOB_ID --window 3` and repeat with `--window 5`. Use a completed Visible digits analysis with the authorized source available. The script checks the file hashes, reader settings and fonts. It prints JSON locally. Add `--details` for per-track support and evidence frames.
+
+Each group contains distinct, consecutive observations of one track in one shot. The script aligns each neighboring shirt to the center using normalized correlation and a subpixel translation. It rejects weak registrations and never magnifies the shirt. A group supplies at most one observation to each method. The methods use the same groups and the original reader thresholds. They never pool votes or update the Lab.
+
+On the 750-frame development clip, the saved reader suggested four numbers across 24 tracks. The table counts those suggestions retained when each method ran alone. No method added a suggestion on the other 20 tracks.
+
+| Frames per group | Eligible groups | Center alone | Unaligned mean | Aligned mean | Aligned median | Aligned robust mean |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 | 4,082 | 2 | 0 | 1 | 1 | 1 |
+| 5 | 2,081 | 1 | 0 | 0 | 0 | 0 |
+
+Mean absolute green-channel differences from the center patch fell from 16.76 to 8.25 and from 19.48 to 9.18 on a 0–255 scale. This measures agreement on the same pixels used for registration. Groups also reduce the number of votes available. The clip lacks verified labels, so these counts only describe coverage. The Lab continues to use the original per-frame method.
+
+Older videos used N/A for missing speed or distance. New overlays omit unavailable fields and count measurements per frame. A measured zero remains visible. Overview counts each player or goalkeeper track once per visible frame, including positions outside the calibration. The projected observations export excludes those positions. Distance covers measured movement only. Gaps are never filled with the previous value.
+
+Labels keep a position relative to each track, move around nearby players and reset at shot boundaries. An asterisk and corner marks flag a display-only box in a short gap. Those boxes never enter the raw tracks, shirt reader, movement estimates or coverage totals. A redraw can update presentation on an old job. Run a new analysis to apply tracking changes and retain the earlier job for comparison.
+
+When two tracks compete for one detection, a neutral label such as `T7 / T24 ?` shows the possible IDs. The overlay hides individual measurements and shirt numbers on that box. The raw frame's `shared_boxes` entries identify these cases. A `withheld` entry has no measured owner. A `reconnected` observation resumes an earlier ID after a longer detection gap without filling in the missing positions. See [tracking limitations](LIMITATIONS.md) for the conditions.
+
+To compare two local analyses, run `python compare_tracking.py OLD_OUT NEW_OUT` from `lab` with the two jobs' `out` directories. The script checks the recording, frame alignment and saved detections before counting gaps and jumps for all tracked people, including officials. It also checks ID changes between consecutive detections with confidence ≥0.40 in the same shot. Each link between detections and each match to both runs must have box intersection over union ≥0.50 with no alternative above 0.30 in either direction. This proxy misses many crowded crossings. Inspect the players before and after an overlap to check who kept each ID.
+
+Read `id_changes` alongside `changes_including_short_gaps`. The latter includes links spanning one or two intermediate frames where either run lacked a match. Every intermediate detector link must remain unambiguous, and both runs must match at both endpoints. This helps reveal handoffs hidden by a brief abstention. Neither count establishes identity accuracy without labelled video.
+
+For footage with bright lime and white kits, add `--lime-white-source ORIGINAL_VIDEO` to the comparison command. It checks the source hash and counts outfield tracks with evidence of both colours in separate windows. Each colour must appear in at least 80% of a nominal second. It also counts detections showing the minority colour on tracks with at least one nominal second of classifiable observations and at least 80% agreement on the main colour. This exploratory check uses bright torso pixels, can be confused by lighting and occlusion, and misses switches between teammates. It writes no images and does not affect tracking.
 
 The screenshots show the earlier five-section interface with a generated 120-frame clip. That run used scripted positions and detections, OSNet appearance matching and no jersey recognition. The metrics illustrate the interface only. All frames are synthetic.
 
@@ -79,7 +112,7 @@ Match analysis, full-match scanning, incident review and independent evaluation 
 ## Requirements
 
 - Windows or Linux, Python 3.12, and an NVIDIA GPU is recommended (CPU works but is slow). Developed on an RTX 5070 Ti with CUDA 12.8.
-- Match analysis of uploaded videos uses the detector, ReID and tracker from the **read-only original application**. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. The Lab never modifies it.
+- Match analysis uses the detector, ReID model and ByteTrack components from the **read-only original application**. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. The Lab applies its own association rules in [tracking.py](service/pipeline/tracking.py). The original application remains unchanged.
 - To explore the generated demo without private weights, leave `FOULPRAISAL_ORIGINAL_AI` unset. Create a synthetic clip, select **Calibrate pitch**, fill in the known points, save and analyse with shirt reading off. Positions and track IDs come from the generator. The Lab still computes camera registration, calibrated movement, charts and exports. This path provides no evidence about detector or tracker performance.
 - **Private checkpoints** (never committed):
 
@@ -136,6 +169,8 @@ The service binds to localhost only, has no accounts, and keeps all data under t
 For frontend development run `npm run dev` in `lab/frontend` (port 5173, proxies `/api`).
 
 Without the interface, the headless pipeline is `python -m service.headless VIDEO OUT [--calibration FILE] [--jersey digit_head:6]`, and `--reanalyse OUT --calibration FILE` recomputes from saved records.
+
+To keep the source analysis intact, run `python recalibrate_copy.py ANALYSIS_ID CALIBRATIONS.json` from `lab` before starting the service. Supply a JSON object keyed by the saved shot IDs, as in a job's `calibrations.json`. Each shot can include a `frame_indices` entry for each landmark. The command checks recording permission, the recording hash and the saved input checksums. It creates a separate analysis using the saved tracks, camera positions and any shirt readings. No model runs. Open the new analysis using `/?analysis=NEW_ID` and draw its annotated video from Overview. The original analysis and its video remain available.
 
 ## Workflow
 
@@ -267,8 +302,8 @@ Synthetic results against the original implementation are in `baseline/results/`
 The full list is in [LIMITATIONS.md](LIMITATIONS.md) and the footage record in [FOOTAGE.md](FOOTAGE.md). In short:
 
 - **Footage.** Quantitative checks use synthetic scenes with known truth, and none is an accuracy benchmark. Two real clips were run locally to diagnose the camera and calibration code. Permission to process or publish them is not established, nothing derived from them is published, and they are not an evaluation.
-- **Calibration coverage.** A calibration is trusted only inside the region its landmarks span. Marking a small part of the pitch, such as one penalty area (about 5%), leaves most players outside it, and they show N/A. This is deliberate, because outside that region the projection is an extrapolation. Residuals measure consistency, not physical accuracy, and geometry cannot detect every incorrect pairing.
-- **Camera compensation.** Each frame is registered to its shot by a homography, with measured uncertainty. Heavy motion blur, strong zoom, replays and cuts can end a shot, and a new shot needs its own calibration. The original application applies a per-frame translation that never reports failure; the Lab withholds a measurement when the camera position is unknown, so it reports N/A where the original reports a number. Registration has not been checked against ground truth on real footage.
+- **Calibration coverage.** Marking one penalty area covers about 5% of the pitch. Most players may then be outside the trusted area. Mark spread-out landmarks on several frames of the same shot. A low residual indicates consistency but cannot establish physical accuracy or detect every incorrect pairing.
+- **Camera compensation.** Each frame is registered to its shot by a homography, with measured uncertainty. Heavy motion blur, strong zoom, replays and cuts can end a shot, and a new shot needs its own calibration. The Lab withholds measurements when the camera position is unknown. Registration has not been checked against ground truth on real footage.
 - **Jersey generalisation.** The readers reach their published figures only on research crops of matches the historical model was fitted on. Cross-match accuracy was markedly lower and no independent validation exists. Predictions are advisory and never replace a tracker ID.
 - **Team assignment** is two-colour clustering; team numbers are arbitrary.
 - **Local service.** No authentication, one job at a time, not hardened for network exposure.

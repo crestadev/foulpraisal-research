@@ -49,6 +49,7 @@ def job_videos(job):
 def pipeline_config(cfg):
     jersey = cfg.get("jersey") or {}
     return run.PipelineConfig(
+        visible_digits=bool(jersey and cfg.get("visible_digits")),
         player_conf=cfg.get("player_conf", 0.40), referee_conf=cfg.get("referee_conf", 0.40), ball_conf=cfg.get("ball_conf", 0.12),
         tracker_w_iou=cfg.get("tracker_w_iou", 0.5), tracker_w_app=cfg.get("tracker_w_app", 0.5), tracker_app_thresh=cfg.get("tracker_app_thresh", 0.5),
         jersey_arms=tuple(jersey.get("arms", (1, 5, 25))), jersey_full=bool(jersey.get("full")), annotate=bool(cfg.get("annotate", True)),
@@ -239,7 +240,7 @@ def report_metadata(payloads):
 
 def overlay_metadata(report_meta, layers):
     return dict(calibration_hash=report_meta["calibration_hash"], report_revision=report_meta["revision"],
-                layers=list(layers), generated=now())
+                layers=list(layers), layout="track-relative-2", generated=now())
 
 
 def run_analysis(mgr, job, control):

@@ -7,6 +7,7 @@ import { PitchSvg } from "../components/pitch.jsx";
 import TrackCorrections from "../components/TrackCorrections.jsx";
 import { api } from "../lib/api.js";
 import { fmt, reasonLabel, TEAM } from "../lib/format.js";
+import { shirtDescription } from "../lib/jersey.js";
 import { assignment, frameAt, gaps, splitObservations, WINDOW } from "../lib/playerReview.js";
 
 function useWindow(job, start, revision) {
@@ -66,6 +67,21 @@ function Timeline({ rows, index, times, seek }) {
         </button>))}</div>
     </details>}
   </Card>;
+}
+
+export function ShirtCrop({ videoId, frame, box, width, height }) {
+  if (!box) return null;
+  const [x, y, right, bottom] = box;
+  const w = right - x, h = (bottom - y) * 0.55;
+  if (!(w > 0 && h > 0)) return null;
+  return <figure className="my-2">
+    <svg role="img" aria-label={`Magnified original shirt area at frame ${frame}`}
+      className="mx-auto block max-h-48 max-w-full overflow-hidden rounded-lg"
+      viewBox={`${x} ${y} ${w} ${h}`} style={{ aspectRatio: `${w} / ${h}` }}>
+      <image key={frame} href={api.urls.videoFrame(videoId, frame)} width={width} height={height} />
+    </svg>
+    <figcaption className="hint mt-1 text-center">F{frame} · enlarged source crop</figcaption>
+  </figure>;
 }
 
 function Review({ job, report, manifest, revision }) {
@@ -137,7 +153,7 @@ function Review({ job, report, manifest, revision }) {
               onClick={() => select(p.id)} style={{ left: x / width * 100 + "%", top: y / height * 100 + "%",
                 width: (right - x) / width * 100 + "%", height: (bottom - y) / height * 100 + "%",
                 borderColor: selected ? "white" : teamColour(p) }}>
-              {selected && <span className="absolute left-0 top-0 rounded-sm bg-slate-950 px-1 text-xs font-semibold text-white">#{id}</span>}
+              {selected && <span className="absolute left-0 top-0 rounded-sm bg-slate-950 px-1 text-xs font-semibold text-white">T{id}</span>}
             </button>;
           })}
         </div>
@@ -169,7 +185,17 @@ function Review({ job, report, manifest, revision }) {
         {Object.entries(players).map(([key, p]) => <option key={key} value={key}>Track {key} · {TEAM[p.team]?.name}</option>)}
       </select>
       {correction && <p className="mt-2 text-sm font-medium">Reviewed · {correction.identity} · {TEAM[correction.team].name}</p>}
-      {player.jersey_advisory && <p className="hint mt-2">Shirt suggestion · {player.jersey_advisory.number ?? player.jersey_advisory.status}</p>}
+      {player.jersey_advisory && <p className="hint mt-2">{shirtDescription(player.jersey_advisory, report.jersey?.thresholds)}</p>}
+      {!playing && player.jersey_advisory?.mode === "visible_digits" &&
+        <ShirtCrop videoId={job.video_id} frame={frame} box={sample?.box} width={width} height={height} />}
+      {player.jersey_advisory?.evidence_frames?.length > 0 && <div className="mt-2">
+        <p className="hint">Review supporting frames · suggestions can be wrong</p>
+        <div className="mt-1 flex max-h-28 flex-wrap gap-1 overflow-y-auto">
+          {player.jersey_advisory.evidence_frames.map((i) => <button key={i} type="button"
+            aria-pressed={i === frame} className={`btn btn-sm ${i === frame ? "btn-on" : ""}`} onClick={() => seek(i)}>F{i}</button>)}
+        </div>
+      </div>}
+      {player.jersey_reference && <p className="hint mt-2">Classifier reference · {shirtDescription(player.jersey_reference, report.jersey?.thresholds)}</p>}
       <dl className="my-4 grid grid-cols-2 gap-3 rounded-xl bg-blue-50 p-3 text-blue-950 dark:bg-blue-950/40 dark:text-blue-100">
         {metric("Speed now", sample?.speed, "km/h")}{metric("Distance so far", sample?.distance, "m")}
       </dl>

@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, CircleDot, Clock, Cpu, Film, Hash, Loader2, Play, RefreshCw, Shirt, Square, Target, Trash2, UploadCloud, Users, Video } from "lucide-react";
 import { api } from "../lib/api.js";
 import Exports from "../components/Exports.jsx";
 import { useLab } from "../context/LabContext.jsx";
 import { Advanced, Card, Chip, ErrorBox, JobChip, Notice, PageHeader, ProgressBar, StageIcon, Stat, Tabs, Toggle } from "../components/ui.jsx";
-import { fmtBytes } from "../lib/format.js";
+import { fmtBytes, fmtFraction, isNum } from "../lib/format.js";
+import { acceptedShirt, budgetLabel, shirtSummary } from "../lib/jersey.js";
 import { DEFAULT_LAYERS, STAGES, STEPS, fmtClock, redrawLayers, workflow } from "../lib/workflow.js";
 
 const LAYERS = [["boxes", "Player boxes"], ["ids", "Track numbers"], ["teams", "Team colours"], ["jersey", "Shirt numbers"], ["motion", "Speed and distance per player"], ["pitch", "Pitch lines (after calibration)"], ["camera", "Frame and shot caption"], ["projection", "Measured or not, per player"]];
 const RECIPES = [["historical", "Original Foulpraisal reader (EfficientNet-B0)"], ["whole_number", "Research: whole-number classifier"],
   ["digit_head", "Research: digit classifier"], ["colour_augmented_digit_head", "Research: colour-augmented digit classifier"]];
 const DEFAULTS = { detector: "yolo26", player_conf: 0.4, referee_conf: 0.4, ball_conf: 0.12, tracker_w_iou: 0.5, tracker_w_app: 0.5, tracker_app_thresh: 0.5,
-  jersey: true, recipe: "historical", fold: "", arms: [1, 5, 25], full: false, annotate: true, layers: DEFAULT_LAYERS };
+  jersey: true, visible_digits: true, recipe: "historical", fold: "", arms: [1, 5, 25], full: false, annotate: true, layers: DEFAULT_LAYERS };
 
 function StepBar({ state }) {
   return (
@@ -71,10 +72,11 @@ function UploadZone({ onDone, compact }) {
 }
 
 function ModelSummary({ settings, synthetic, stages }) {
-  const { health, models } = useLab();
+  const { health, models, config } = useLab();
   const gpu = health?.gpu;
   if (stages) {
-    const details = [["Detector", stages.detector], ["Appearance", stages.appearance], ["Shirt numbers", stages.jersey]];
+    const details = [["Detector", stages.detector], ["Appearance", stages.appearance], [stages.visible_digits ? "Shirt classifier reference" : "Shirt numbers", stages.jersey]];
+    if (stages.visible_digits) details.push(["Shirt suggestions", { name: "Visible digits · experimental" }]);
     return <dl className="space-y-2 text-sm">
       {details.map(([label, stage]) => <div key={label}>
         <dt className="text-xs text-slate-500">{label}</dt>
@@ -83,15 +85,17 @@ function ModelSummary({ settings, synthetic, stages }) {
           {stage?.hash_verified_against && <span className="text-xs text-green-700 dark:text-green-400"> · verified weights</span>}
         </dd>
       </div>)}
-      <div><dt className="text-xs text-slate-500">Tracking</dt><dd>{stages.tracker === "scripted_synthetic" ? "Scripted demo track IDs" : stages.tracker}</dd></div>
+      <div><dt className="text-xs text-slate-500">Tracking</dt><dd>{stages.tracker === "scripted_synthetic" ? "Scripted demo track IDs" : stages.association?.name ?? stages.tracker}</dd></div>
     </dl>;
   }
   const rows = [
     ["Finds players and the ball", settings.detector === "scripted_synthetic" ? "Scripted positions of the demo clip (no model)" : "YOLO26, original Foulpraisal weights", settings.detector === "scripted_synthetic" || models?.stages?.detector],
     settings.detector === "scripted_synthetic" && !models?.original_configured
       ? ["Track IDs", "Scripted demo tracks. Tracking and appearance models are skipped.", true]
-      : ["Follows each player", "ByteTrack with OSNet appearance matching", models?.stages?.appearance],
-    ["Reads shirt numbers", settings.jersey ? `${RECIPES.find(([r]) => r === settings.recipe)?.[1]}${settings.fold ? `, held-out match ${settings.fold}` : ""}` : "Off", true],
+      : ["Follows each player", "ByteTrack with camera compensation and OSNet appearance matching", models?.stages?.appearance],
+    ["Reads shirt numbers", !settings.jersey ? "Off" : settings.visible_digits && config?.visible_digits && !synthetic && settings.recipe === "historical"
+      ? "Visible digits · experimental, with the original classifier for comparison"
+      : `${RECIPES.find(([r]) => r === settings.recipe)?.[1]}${settings.fold ? `, held-out match ${settings.fold}` : ""}`, true],
     ["Hardware available", !gpu ? "Checking…" : gpu.available ? `${gpu.name} and CPU` : "CPU only", true],
   ];
   return (
@@ -137,11 +141,11 @@ function AdvancedSettings({ settings, set, video }) {
         {(settings.detector !== "scripted_synthetic" || models?.original_configured) && <div>
           <h3 className="mb-2">Player tracking</h3>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Num label="Position weight" min={0} max={1} value={settings.tracker_w_iou} onChange={(v) => set("tracker_w_iou", v)} hint="How much box overlap decides who is who." />
+            <Num label="Position weight" min={0} max={1} value={settings.tracker_w_iou} onChange={(v) => set("tracker_w_iou", v)} hint="Weight of predicted position and box overlap." />
             <Num label="Appearance weight" min={0} max={1} value={settings.tracker_w_app} onChange={(v) => set("tracker_w_app", v)} hint="How much looks decide who is who." />
             <Num label="Appearance limit" min={0} max={1} value={settings.tracker_app_thresh} onChange={(v) => set("tracker_app_thresh", v)} hint="Matches that look less alike are refused." />
           </div>
-          <p className="hint mt-2">The defaults are the settings of the original Foulpraisal application.</p>
+          <p className="hint mt-2">Only detections above the selected threshold can start a track. Weaker detections can briefly continue a nearby track. A camera cut starts new IDs.</p>
         </div>}
         <div>
           <h3 className="mb-2">Shirt-number model</h3>
@@ -164,7 +168,7 @@ function AdvancedSettings({ settings, set, video }) {
           {settings.jersey && spec && <p className="hint mt-2">{spec.fitting_exposure}</p>}
           {settings.jersey && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span className="hint">Frames read per player:</span>
+              <span className="hint">Classifier frames per player</span>
               {[1, 5, 25].map((a) => (
                 <label key={a} className="flex items-center gap-1.5"><input type="checkbox" checked={settings.arms.includes(a)}
                   onChange={(e) => set("arms", e.target.checked ? [...settings.arms, a].sort((x, y) => x - y) : settings.arms.filter((x) => x !== a))} />{a}</label>
@@ -172,7 +176,7 @@ function AdvancedSettings({ settings, set, video }) {
               <label className="flex items-center gap-1.5"><input type="checkbox" checked={settings.full} onChange={(e) => set("full", e.target.checked)} />every frame</label>
             </div>
           )}
-          <p className="hint mt-2">A number is shown only when the reader's confidence reaches {config?.decision_thresholds?.high ?? 0.6}. {config?.notice}</p>
+          <p className="hint mt-2">The classifier uses a cutoff of {config?.decision_thresholds?.high ?? 0.6}. {config?.notice}</p>
         </div>
         {settings.annotate && (
           <div>
@@ -225,7 +229,7 @@ function Progress({ job, onCancel }) {
   );
 }
 
-function Player({ job, video, freshness, onRedraw, redrawing }) {
+export function Player({ job, video, freshness, onRedraw, redrawing }) {
   const annotated = freshness?.annotated;
   const has = job?.status === "succeeded" && annotated?.exists;
   const [tab, setTab] = useState("annotated");
@@ -236,6 +240,8 @@ function Player({ job, video, freshness, onRedraw, redrawing }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
         <h2 className="flex items-center gap-2"><Play size={16} />{show === "annotated" ? "Annotated video" : "Original video"}</h2>
         {has && <Tabs value={tab} onChange={setTab} options={[["annotated", "Annotated"], ["original", "Original"]]} />}
+        {job?.status === "succeeded" && annotated?.exists === false && freshness.report_matches_calibration &&
+          <button className="btn btn-sm" disabled={redrawing} onClick={onRedraw}><Film size={13} />Draw annotated video</button>}
       </div>
       <div className="bg-black">
         <video key={show === "annotated" ? `a${annotated.generated}` : `o${video.id}`} className="mx-auto aspect-video max-h-[70vh] w-full object-contain" controls preload="metadata"
@@ -252,29 +258,74 @@ function Player({ job, video, freshness, onRedraw, redrawing }) {
   );
 }
 
-function Summary({ report, manifest, job }) {
+function DigitSummary({ report }) {
+  const players = Object.entries(report.players);
+  const reference = players.filter(([, p]) => acceptedShirt(p.jersey_reference) !== null).length;
+  const accepted = players.filter(([, p]) => acceptedShirt(p.jersey_advisory) !== null);
+  return <>
+    <p className="hint">At least eight matching frames across separate moments are required. Select a suggestion to inspect the footage.</p>
+    <div className="flex flex-wrap gap-2">
+      {accepted.map(([id, p]) => {
+        const r = p.jersey_advisory;
+        return <Link key={id} className="btn btn-sm" to={`/review?track=${id}&frame=${r.evidence_frames[0]}`}>
+          T{id} · ~{r.number} · {r.support}/{r.votes} votes <ArrowRight size={13} />
+        </Link>;
+      })}
+    </div>
+    <p className="hint">{players.length - accepted.length} withheld · ~ marks an unverified suggestion. Votes do not measure accuracy.</p>
+    <p className="hint">Classifier reference · {budgetLabel(report.jersey.reference_budget)} · {reference} of {players.length} accepted at {fmtFraction(report.jersey.thresholds.high)}.</p>
+  </>;
+}
+
+export function Summary({ report, manifest, job }) {
   const tr = report.tracking || {};
-  const rows = report.player_table || [];
-  const jersey = Object.values(report.players || {}).map((p) => p.jersey_advisory).filter(Boolean);
-  const read = jersey.filter((j) => j.status === "number").length;
+  const rows = report.player_table ?? Object.values(report.players ?? {});
+  const shirts = shirtSummary(report);
+  const motion = report.motion_coverage;
+  const measured = rows.filter((p) => p.status === "measured").length;
+  const outside = motion?.extrapolated ?? rows.reduce((n, p) => n + (p.missing_by_reason?.extrapolated ?? 0), 0);
   const shots = report.camera?.segments || [];
   const calibrated = shots.filter((s) => s.calibrated).length;
   const ball = tr.frames ? Math.round((100 * (tr.ball_frames_detected ?? 0)) / tr.frames) : null;
   const seconds = manifest?.processing?.total_seconds;
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11.5rem),1fr))] gap-3">
-      <Stat icon={Users} label="Players followed" value={tr.person_tracks ?? rows.length} hint="Each is one continuous track. A player who leaves and re-enters the picture may be counted again." />
+      <Stat icon={Users} label="Player tracks" value={tr.person_tracks ?? rows.length} hint="One person may have several track IDs after an occlusion, a cut or a return to view." />
       <Stat icon={Shirt} tone="violet" label="Team 1 vs Team 2" value={tr.team_tracks ? `${tr.team_tracks[1]} · ${tr.team_tracks[2]}` : "—"} hint="Tracks sorted into two teams by shirt colour" />
       <Stat icon={Target} tone="amber" label="Frames with the ball" value={ball === null ? "—" : `${ball}%`} hint="Share of frames in which the ball was detected" />
-      <Stat icon={Hash} tone="green" label="Shirt numbers read" value={report.jersey?.status === "not_run" ? "Off" : `${read} of ${jersey.length}`} hint="Suggestions only. Unread means the reader was not confident enough." />
+      <Stat icon={Hash} tone={shirts?.accepted ? "green" : "slate"} label="Shirt suggestions accepted" value={shirts ? `${shirts.accepted} of ${shirts.total}` : "Off"} hint="One decision per player track. A suggestion can still be incorrect." />
       <Stat icon={Video} tone="slate" label="Camera shots calibrated" value={`${calibrated} of ${shots.length}`} hint="Each camera shot needs its own pitch calibration" />
-      <Stat icon={Clock} tone="slate" label={`Analysis time · ${report.frame_count} frames`} value={seconds ? fmtClock(seconds) : "—"} hint={job?.finished} />
+      <Stat icon={Clock} tone="slate" label={`${job?.derived_from ? "Recalculation" : "Analysis"} time · ${report.frame_count} frames`} value={isNum(seconds) ? fmtClock(seconds) : "—"} hint={job?.finished} />
+      {rows.length > 0 && <div className="card col-span-full grid gap-4 text-sm sm:grid-cols-2">
+        <section className="space-y-1.5">
+          <h3>Movement · {measured} of {rows.length} tracks measured</h3>
+          {motion?.observations > 0 && <>
+            <p className="font-medium tabular-nums">Speed {fmtFraction(motion.speeds / motion.observations, 1)} · Distance {fmtFraction(motion.distances / motion.observations, 1)}</p>
+            <p className="hint">Share of {motion.observations.toLocaleString()} player observations with a measurement. Each visible player counts once per frame.</p>
+          </>}
+          {outside > 0 ? <p className="hint">{outside.toLocaleString()} observations fell outside the calibrated area. <Link to="/calibration" className="underline">Mark more widely spaced landmarks</Link> across the same shot.</p>
+            : <p className="hint">Speed needs a continuous run of positions. Distance includes only measured movement.</p>}
+          <p className="hint">Missing measurements are omitted on new videos and marked N/A on older ones.</p>
+          {manifest?.stages?.association && <p className="hint">Corner marks and a star (*) indicate an estimated box during a short gap. These estimates contribute no speed or distance measurements.</p>}
+        </section>
+        <section className="space-y-1.5">
+          <h3>Shirt numbers{shirts?.budget && ` · ${budgetLabel(shirts.budget)}`}</h3>
+          {shirts?.budget === "visible_digits" ? <DigitSummary report={report} /> : shirts ? <>
+            <p className="font-medium tabular-nums">{[isNum(shirts.best) && `Highest score ${fmtFraction(shirts.best, 1)}`,
+              isNum(shirts.high) && `Acceptance cutoff ${fmtFraction(shirts.high)}`].filter(Boolean).join(" · ")}</p>
+            <p className="hint">{shirts.unreadable} {isNum(shirts.low) ? `below ${fmtFraction(shirts.low)}` : "low-confidence decisions"} · {shirts.abstain} {shirts.abstain === 1 ? "abstention" : "abstentions"}{shirts.unavailable > 0 && ` · ${shirts.unavailable} unavailable`}</p>
+            <p className="hint">Low confidence alone cannot establish whether a shirt is legible. A tilde (~) marks a suggestion.</p>
+          </> : <p className="hint">The shirt reader was off.</p>}
+          <p className="hint">T followed by a number identifies a track.</p>
+        </section>
+      </div>}
     </div>
   );
 }
 
 export default function Overview() {
   const lab = useLab();
+  const [params, setParams] = useSearchParams();
   const { videos, jobs, activeVideoId, selectVideo, active, activeJobId, setActiveJobId, freshness, report, manifest, models } = lab;
   const [settings, setSettings] = useState(DEFAULTS);
   const [error, setError] = useState(null);
@@ -286,11 +337,14 @@ export default function Overview() {
   const videoJobs = useMemo(() => jobs.filter((j) => j.video_id === activeVideoId && j.type === "analysis"), [jobs, activeVideoId]);
   const tracked = jobs.find((j) => j.id === trackedId && j.video_id === activeVideoId);
   const shown = tracked || videoJobs.find((j) => ["queued", "running"].includes(j.status)) || videoJobs.find((j) => j.id === activeJobId) || videoJobs[0] || null;
+  const related = shown && videoJobs.find((j) => j.status === "succeeded" &&
+    (shown.derived_from ? j.id === shown.derived_from : j.derived_from === shown.id));
   const running = shown && ["queued", "running"].includes(shown.status);
   const redrawing = jobs.some((j) => j.type === "annotate" && ["queued", "running"].includes(j.status) && j.parent_job === activeJobId);
   const mine = active?.video_id === activeVideoId;
   const flow = workflow({ video, job: shown, report: mine && shown?.id === activeJobId ? report : null });
   const synthetic = video?.source_kind === "synthetic_demo";
+  const canReadDigits = !!lab.config?.visible_digits && !synthetic && settings.recipe === "historical" && settings.jersey;
   const historical = models?.jersey?.find((m) => m.recipe === "historical")?.available;
   const scripted = synthetic && settings.detector === "scripted_synthetic";
   const ready = !!models && ((scripted && !models.original_configured) || (!!models.stages?.appearance && (scripted || !!models.stages?.detector)));
@@ -300,6 +354,20 @@ export default function Overview() {
   const invalidConfidence = [settings.player_conf, settings.referee_conf, settings.ball_conf].some((v) => v < floor || v > 0.99);
 
   useEffect(() => { if (videos.length && !videos.some((v) => v.id === activeVideoId)) selectVideo(videos[0].id); }, [videos, activeVideoId, selectVideo]);
+  useEffect(() => {
+    const id = params.get("analysis");
+    if (!id || !videos.length || !jobs.length) return;
+    const target = jobs.find((j) => j.id === id && j.type === "analysis" && j.status === "succeeded" && !j.video_missing);
+    if (target && videos.some((v) => v.id === target.video_id)) {
+      if (target.id !== activeJobId || target.video_id !== activeVideoId) {
+        setActiveJobId(target.id);
+        return;
+      }
+    } else setError("The linked analysis is unavailable.");
+    const next = new URLSearchParams(params);
+    next.delete("analysis");
+    setParams(next, { replace: true });
+  }, [params, setParams, videos, jobs, activeVideoId, activeJobId, setActiveJobId]);
   useEffect(() => { setSettings((s) => ({ ...s, detector: synthetic ? "scripted_synthetic" : "yolo26" })); setAgain(false); setTracked(null); }, [activeVideoId, synthetic]);
   useEffect(() => { if (models && historical === false) setSettings((s) => (s.recipe === "historical" ? { ...s, jersey: false } : s)); }, [models, historical]);
   // When the analysis being watched finishes, show its results everywhere.
@@ -317,7 +385,8 @@ export default function Overview() {
   const run = wrap(async () => {
     const jersey = settings.jersey ? { recipe: settings.recipe, fold: settings.fold || null, arms: settings.arms, full: settings.full } : null;
     const job = await api.createJob({ video_id: activeVideoId, detector: settings.detector, player_conf: settings.player_conf, referee_conf: settings.referee_conf, ball_conf: settings.ball_conf,
-      tracker_w_iou: settings.tracker_w_iou, tracker_w_app: settings.tracker_w_app, tracker_app_thresh: settings.tracker_app_thresh, jersey, annotate: settings.annotate, layers: settings.layers });
+      tracker_w_iou: settings.tracker_w_iou, tracker_w_app: settings.tracker_w_app, tracker_app_thresh: settings.tracker_app_thresh, jersey,
+      visible_digits: canReadDigits && settings.visible_digits, annotate: settings.annotate, layers: settings.layers });
     setTracked(job.id); setAgain(false);
     await lab.refreshJobs();
   });
@@ -351,6 +420,10 @@ export default function Overview() {
       ) : (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="min-w-0 space-y-5">
+            {results && related && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <strong>{shown.derived_from ? "Recalibrated copy · saved tracks" : "Original analysis"}</strong>
+              <button className="btn btn-sm" onClick={() => setActiveJobId(related.id)}>{shown.derived_from ? "Show original analysis" : "Show recalibrated copy"}</button>
+            </div>}
             <Player job={mine ? active : null} video={video} freshness={mine ? freshness : null} onRedraw={redraw} redrawing={redrawing} />
             {results && (freshness?.report_matches_calibration === false
               ? <Notice>Calibration has changed. <button className="btn btn-sm" onClick={recalculate}>Recalculate measurements</button></Notice>
@@ -406,6 +479,9 @@ export default function Overview() {
                   <button className="btn btn-primary btn-lg w-full" disabled={!ready || needsFold || noFrames || invalidConfidence || lab.offline} onClick={run}><Play size={18} />Analyse video</button>
                   {invalidConfidence && <p className="hint text-amber-700 dark:text-amber-300">Set detection thresholds between {floor.toFixed(2)} and 0.99.</p>}
                   {needsFold && <p className="hint text-amber-700 dark:text-amber-300">Open Advanced settings and choose the held-out match for this research model.</p>}
+                  {canReadDigits && <Toggle checked={settings.visible_digits} onChange={(v) => set("visible_digits", v)}
+                    label="Use visible digits for suggestions · experimental"
+                    hint="Checks real frames for repeated dark digits on bright shirts. The classifier is kept for comparison. Turn off to use its decisions." />}
                   {noFrames && <p className="hint text-amber-700 dark:text-amber-300">Choose at least one frame count for the shirt-number reader.</p>}
                   {["failed", "cancelled"].includes(shown?.status) && <button className="btn w-full" onClick={() => retry(shown.id)}><RefreshCw size={14} />Retry with the same settings</button>}
                   {again && <button className="btn w-full" onClick={() => setAgain(false)}>Keep the current analysis</button>}
@@ -424,7 +500,7 @@ export default function Overview() {
                       {flow.calibrated && flow.measured && <Link to="/tactical" className="btn ml-2 mt-3">Tactical view</Link>}
                       {results && report.player_table.length > 0 && <Link to="/review" className="btn mt-3 w-full">Review a player</Link>}
                     </div>
-                    <ModelSummary stages={results ? manifest?.stages : null} settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
+                    <ModelSummary stages={results ? manifest?.stages : null} settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, visible_digits: shown.config.visible_digits, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
                     <button className="btn w-full" onClick={() => setAgain(true)}><RefreshCw size={14} />Analyse again with other settings</button>
                   </div>
                 )}
@@ -432,11 +508,11 @@ export default function Overview() {
             )}
 
             {videoJobs.length > 1 && (
-              <Advanced title={`Earlier analyses of this video (${videoJobs.length})`}>
+              <Advanced title={`Analyses of this video (${videoJobs.length})`}>
                 <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-700">
                   {videoJobs.map((j) => (
                     <li key={j.id} className="flex items-center justify-between gap-2 py-2">
-                      <span className="tabular-nums text-slate-600 dark:text-slate-300">{(j.created || "").slice(0, 16).replace("T", " ")}{j.config.jersey ? " · shirt numbers" : ""}</span>
+                      <span className="tabular-nums text-slate-600 dark:text-slate-300">{(j.created || "").slice(0, 16).replace("T", " ")}{j.derived_from && " · Recalibrated"}{j.config.jersey ? " · shirt numbers" : ""}</span>
                       <span className="flex items-center gap-2">
                         <JobChip status={j.status} />
                         {j.status === "succeeded" && (j.id === activeJobId ? <Chip tone="blue">shown</Chip> : <button className="btn btn-sm" onClick={() => { setActiveJobId(j.id); setTracked(j.id); }}>Show</button>)}

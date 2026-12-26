@@ -280,7 +280,8 @@ class CutsAndRecalibration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp()
-        cls.scene = Scene(cls.dir, frames=120, cut=75, seed=3)
+        # Each shot must independently clear the two-second observation minimum.
+        cls.scene = Scene(cls.dir, frames=170, cut=75, seed=3)
         cls.out = Path(cls.dir) / "cut"
         execute(cls.scene, cls.out, {"0": cls.scene.payload()}, jersey=False, embedder=stages.ScriptedEmbedder())
         cls.report = strict_json(cls.out / "report.json")
@@ -318,8 +319,15 @@ class CutsAndRecalibration(unittest.TestCase):
         self.assertEqual((scratch / "raw" / "frames.jsonl").stat().st_mtime_ns, raw_before)
         measured = [p for p in report["players"].values() if p["status"] == "measured"]
         old = [p for p in self.report["players"].values() if p["status"] == "measured"]
+        # Camera cuts start new identities. Added coverage must come from the new shot.
         self.assertGreater(max(p["observed_seconds"] for p in measured), max(p["observed_seconds"] for p in old))
+        self.assertGreater(sum(p["observed_seconds"] for p in measured), sum(p["observed_seconds"] for p in old))
         start = report["camera"]["segments"][1]["start"]
+        rows = read_csv(scratch / "tracks.csv")
+        first_ids = {r["track_id"] for r in rows if int(r["frame"]) < start}
+        second_ids = {r["track_id"] for r in rows if int(r["frame"]) >= start}
+        self.assertTrue(first_ids and second_ids and first_ids.isdisjoint(second_ids))
+        self.assertTrue(any(str(p["player_id"]) in second_ids for p in measured))
         self.assertTrue(all(r["projection_status"] != "segment_not_calibrated" for r in read_csv(scratch / "tracks.csv")))
         # The clicks made on frame 90 were carried to the shot correctly: each tracked foot pixel lands where the scene's own geometry puts
         # that pixel. Comparing with the pixel, not with the player, keeps the tracker's lag after the cut out of this check.

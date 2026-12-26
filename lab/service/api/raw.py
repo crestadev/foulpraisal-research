@@ -76,6 +76,9 @@ def frames(out, offset, limit):
                 t["team_status"] = teams.get(tid, {}).get("status")
                 t["projection"] = proj.get(r["frame"], {}).get(tid)
                 arms = (jersey.get(tid) or {}).get("arms", {})
+                visual = (jersey.get(tid) or {}).get("visible_digits")
+                if visual:
+                    t["visible_digits"] = {k: visual.get(k) for k in ("status", "number", "votes", "support", "reason")}
                 t["jersey"] = {a: {k: v.get(k) for k in ("status", "number", "candidate_number", "confidence", "top_k", "frames_used", "mode")} for a, v in arms.items()}
             items.append(r)
     return dict(total=len(offsets), offset=offset, limit=limit, items=items, provenance=provenance(out))

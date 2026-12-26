@@ -4,7 +4,7 @@ import { api } from "../lib/api.js";
 import { useLab } from "../context/LabContext.jsx";
 import { Card, Chip, ErrorBox, NeedAnalysis, PageHeader, ProvenanceBanner, Spinner, Notice } from "../components/ui.jsx";
 import { MISSING, TEAM, fmt, reasonLabel } from "../lib/format.js";
-import { budgetLabel, preferredBudget } from "../lib/jersey.js";
+import { budgetLabel, preferredBudget, shirtDescription } from "../lib/jersey.js";
 
 const PAGE = 25;
 
@@ -73,7 +73,7 @@ function FrameDetail({ record }) {
                     <td className="td">{fmt(t.conf, 2)}</td><td className="td">{fmt(t.iou, 2)}</td><td className="td">{fmt(t.appearance_cosine, 3)}</td>
                     <td className="td">{t.projection?.x_m != null ? `${t.projection.x_m.toFixed(1)}, ${t.projection.y_m.toFixed(1)}` : MISSING}</td>
                     <td className="td">{t.projection ? (t.projection.status === "trusted" ? <Chip tone="green">trusted</Chip> : <Chip tone="amber">{reasonLabel(t.projection.status)}</Chip>) : MISSING}</td>
-                    <td className="td">{j ? (
+                    <td className="td">{t.visible_digits && <div>Visible digits · {shirtDescription(t.visible_digits)}</div>}{j ? (
                       <span title={(j.top_k || []).map((k) => `${k.number}: ${k.probability.toFixed(3)}`).join("\n")}>
                         {budgetLabel(budget)} · <Chip tone={j.status === "number" ? "blue" : "slate"}>{j.status}</Chip> {j.candidate_number != null && <span className="text-slate-500">cand. {j.candidate_number} · {fmt(j.confidence, 2)}</span>}
                       </span>) : MISSING}</td>
