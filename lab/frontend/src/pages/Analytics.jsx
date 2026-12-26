@@ -27,7 +27,10 @@ export default function Analytics() {
         actions={<a className="btn" href={api.urls.artifact(activeJobId, "players.csv")}><Download size={15} />Download table</a>} />
       <ProvenanceBanner provenance={provenance} />
       {report.movement_limits && <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">
-        Speed uses a {report.movement_limits.speed_window_s} s window. A track needs {report.movement_limits.min_observed_s} s of valid observation.
+        {report.movement_limits.estimator === "robust_spline_v1"
+          ? "Speed and distance follow the same smoothed path through turns. Each break starts a new path."
+          : `Speed uses a ${report.movement_limits.speed_window_s} s window.`}{" "}
+        A track needs {report.movement_limits.min_observed_s} s of valid observation.
         Gaps and intervals above {report.movement_limits.max_speed_kmh} km/h add no distance or time.
       </p>}
       {!measured && (

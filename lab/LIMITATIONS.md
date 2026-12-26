@@ -11,7 +11,8 @@ Quantitative verification uses synthetic ground truth. Real footage was run loca
 - **Calibration before analysis.** The calibration is marked on one frame and applies to the shot that frame turns out to belong to. Other shots are calibrated after the analysis, which recomputes the statistics from the saved tracks.
 - **Ground contact.** Feet and ball are projected as ground points. An airborne ball is displaced.
 - **Configuration.** Smoothing window, step, noise floor, sprint thresholds and control radius are unvalidated choices.
-- **Noise model.** Synthetic noise is Gaussian and independent. Real jitter is correlated and box dependent.
+- **Movement estimates.** Speed and distance assume that the bottom centre of each accepted box follows the player's position on the pitch. The fitted path can round off a quick stop or turn and can retain a sustained position error. Small changes to the feet can move an interval across the stationary threshold. Runs with fewer than five samples use the observed path for distance and have no instantaneous speed. An identity switch can still combine different players under one ID.
+- **Noise model.** The tests include Gaussian noise, periodic foot motion and short box errors. They cannot establish accuracy for a broadcast clip without independent position or speed measurements.
 - **Ball control.** An estimate from trusted foot-to-ball distance. Unseen players are not considered. The unknown share is reported with reasons.
 - **Timing.** Timestamps are taken as supplied. `video_timeline` was tested on a synthetic container only. Some sources repeat frames after a frame-rate conversion, which the camera step tolerates but which makes frame-to-frame motion uneven.
 - **Footage.** Permission to process or publish the candidate clips is not established. No footage, frame or output derived from it is published.

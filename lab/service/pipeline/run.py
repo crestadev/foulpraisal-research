@@ -522,6 +522,8 @@ def reanalyse(out_dir, payloads, config=PipelineConfig(), timeline=None, *, repo
             (stage / "report_meta.json").write_text("{}")
         if manifest.get("stages"):
             manifest["stages"]["calibration"] = report["calibration"]["mode"]
+            manifest["stages"]["movement"] = mv.ESTIMATOR
+            manifest.setdefault("config", {})["movement"] = config.movement.__dict__
             (stage / "manifest.json").write_text(json.dumps(manifest, indent=1, allow_nan=False))
     return report
 
@@ -575,7 +577,7 @@ def run_pipeline(video, out_dir, detector, embedder, config=PipelineConfig(), je
                     tracker=st.ByteTrackAssociator.__name__ if embedder is not None else "scripted_synthetic",
                     association=summary["association"],
                     camera="keyframe-chained homography registration per shot (service.pipeline.camera)",
-                    calibration=report["calibration"]["mode"], jersey=jersey["model"] if jersey else None),
+                    calibration=report["calibration"]["mode"], movement=mv.ESTIMATOR, jersey=jersey["model"] if jersey else None),
         processing=dict(total_seconds=round(time.perf_counter() - started, 3), seconds={k: round(v, 3) for k, v in timer.seconds.items()},
                         ms_per_frame={k: round(1000 * v / frames, 3) for k, v in timer.seconds.items() if k in ("detect", "appearance", "track", "camera", "colour")},
                         peak_process_memory_mb=round(peak_memory_mb(), 1), peak_gpu_allocated_mb=None if gpu is None else round(gpu, 1),

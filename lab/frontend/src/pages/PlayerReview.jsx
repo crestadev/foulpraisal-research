@@ -6,7 +6,7 @@ import { Card, NeedAnalysis, Notice, PageHeader, ProvenanceBanner } from "../com
 import { PitchSvg } from "../components/pitch.jsx";
 import TrackCorrections from "../components/TrackCorrections.jsx";
 import { api } from "../lib/api.js";
-import { fmt, reasonLabel, TEAM } from "../lib/format.js";
+import { fmt, fmtFraction, reasonLabel, TEAM } from "../lib/format.js";
 import { shirtDescription } from "../lib/jersey.js";
 import { assignment, frameAt, gaps, splitObservations, WINDOW } from "../lib/playerReview.js";
 
@@ -84,6 +84,24 @@ export function ShirtCrop({ videoId, frame, box, width, height }) {
   </figure>;
 }
 
+function metric(label, value, unit) {
+  return <div className="min-w-0">
+    <dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt>
+    <dd className="text-lg font-semibold tabular-nums">{unit === "%" ? fmtFraction(value, 1) : fmt(value, 2, unit)}</dd>
+  </div>;
+}
+
+export function MovementSummary({ player }) {
+  return <>
+    <dl className="mt-3 grid grid-cols-2 gap-3">
+      {metric("Measured", player.observed_seconds, "s")}{metric("In view", player.visible_seconds, "s")}
+      {metric("Observed distance", player.observed_distance_m, "m")}{metric("Peak speed", player.max_speed_kmh, "km/h")}
+      {metric("Average speed", player.avg_speed_kmh, "km/h")}{metric("Clip measured", player.coverage_of_clip, "%")}
+    </dl>
+    <p className="hint mt-3">Average speed uses only measured time. A player can be in view while their feet are hidden.</p>
+  </>;
+}
+
 function Review({ job, report, manifest, revision }) {
   const [params, setParams] = useSearchParams();
   const players = report.players;
@@ -134,10 +152,6 @@ function Review({ job, report, manifest, revision }) {
     update();
     return () => el.cancelVideoFrameCallback ? el.cancelVideoFrameCallback(handle) : cancelAnimationFrame(handle);
   }, [playing, times]);
-  const metric = (label, value, unit) => <div className="min-w-0">
-    <dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt>
-    <dd className="text-lg font-semibold tabular-nums">{fmt(value, 2, unit)}</dd>
-  </div>;
   return <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
     <div className="min-w-0 space-y-4">
       <Card className="overflow-hidden !p-0">
@@ -208,12 +222,8 @@ function Review({ job, report, manifest, revision }) {
       </PitchSvg>
       <p className="hint mt-2">Pick a player on the video or pitch. The white trail covers the current chart window.</p>
       <h3 className="mt-4 border-t pt-3 dark:border-slate-700" style={{ borderTopColor: colour }}>Track {id} · whole clip</h3>
-      <dl className="mt-3 grid grid-cols-2 gap-3">
-        {metric("Measured", player.observed_seconds, "s")}{metric("In view", player.visible_seconds, "s")}
-        {metric("Observed distance", player.observed_distance_m, "m")}{metric("Peak speed", player.max_speed_kmh, "km/h")}
-      </dl>
+      <MovementSummary player={player} />
       {player.first_frame != null && <button className="btn btn-sm mt-3" onClick={() => seek(player.first_frame)}>Jump to first appearance</button>}
-      <p className="hint mt-3">In view counts displayed frames. Measured time counts valid intervals between observations.</p>
     </Card>
   </div>;
 }

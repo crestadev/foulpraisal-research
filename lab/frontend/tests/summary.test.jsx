@@ -2,10 +2,20 @@ import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { Player, Summary } from "../src/pages/Overview.jsx";
-import { ShirtCrop } from "../src/pages/PlayerReview.jsx";
+import { MovementSummary, ShirtCrop } from "../src/pages/PlayerReview.jsx";
 import { acceptedShirt, shirtDescription, shirtSummary } from "../src/lib/jersey.js";
 
 const render = (report) => renderToStaticMarkup(<StaticRouter><Summary report={report} /></StaticRouter>);
+it("shows measured coverage and average speed without inventing missing values", () => {
+  const player = { observed_seconds: 5, visible_seconds: 6, avg_speed_kmh: 7.2, observed_distance_m: 10, coverage_of_clip: .5 };
+  const summary = renderToStaticMarkup(<MovementSummary player={player} />);
+  expect(summary).toContain("7.20 km/h");
+  expect(summary).toContain("50.0%");
+  expect(summary).toContain("10.00 m");
+  expect(renderToStaticMarkup(<MovementSummary player={{}} />)).not.toContain("0.00 km/h");
+  expect(renderToStaticMarkup(<MovementSummary player={{ avg_speed_kmh: 0 }} />)).toContain("0.00 km/h");
+});
+
 it("uses the original source for close inspection and never reuses a missing box", () => {
   const props = { videoId: "clip", frame: 89, width: 1920, height: 1080 };
   const crop = renderToStaticMarkup(<ShirtCrop {...props} box={[100, 50, 148, 130]} />);

@@ -201,6 +201,67 @@ class SpeedDistanceAndMissing(unittest.TestCase):
         self.assertGreaterEqual(glitch["missing"]["implausible_displacement"], 1)
 
 
+class MovementFit(unittest.TestCase):
+    def test_constant_speed_bend_preserves_distance_at_different_frame_rates(self):
+        for fps in (25, 50):
+            with self.subTest(fps=fps):
+                t = np.arange(10 * fps + 1) / fps
+                xy = np.c_[4 * np.cos(t), 4 * np.sin(t)]
+                xy[:, 1] += .12 * np.sin(2 * np.pi * 2.3 * t)
+                r = mv.analyse_track(t, xy)
+                self.assertAlmostEqual(r["distance_m"], 40, delta=.5)
+                self.assertLess(np.nanmean(abs(r["speed_kmh"] - 14.4)), .25)
+                self.assertTrue(np.all(np.diff(r["cumulative_distance_m"]) >= 0))
+                self.assertAlmostEqual(r["cumulative_distance_m"][-1], r["distance_m"])
+
+    def test_path_includes_turns_inside_a_step(self):
+        t = np.array([0., .2, .4, .5, .9, 1.])
+        xy = np.c_[[0., 1., 0., 0., 0., 0.], np.zeros(len(t))]
+        distance, valid, seconds, rejected = mv._distance_profile(t, xy, mv.MovementConfig())
+        np.testing.assert_allclose(distance, [0, 1, 2, 2, 2, 2])
+        self.assertTrue(valid.all())
+        self.assertEqual((seconds, rejected), (1., 0))
+
+    def test_brief_foot_errors_do_not_create_a_false_sprint(self):
+        t = np.arange(251) / 25
+        xy = np.c_[t * 3, t * 4]
+        for i in (50, 90, 125, 192):
+            xy[i:i+3, 1] += [.4, .8, .4]
+        r = mv.analyse_track(t, xy)
+        self.assertEqual(r["observed_seconds"], 10)
+        self.assertEqual(r["sprints"], 0)
+        self.assertLess(r["max_speed_kmh"], 18.5)
+        self.assertAlmostEqual(r["distance_m"], 50, delta=.05)
+
+    def test_irregular_times_and_change_of_origin_preserve_velocity(self):
+        t = np.r_[0., np.cumsum(np.tile([.025, .060, .035], 80))]
+        xy = np.c_[t * 3, t * -4]
+        r = mv.analyse_track(t + 7200, xy + [12, 58])
+        self.assertAlmostEqual(r["distance_m"], 5*t[-1], places=5)
+        np.testing.assert_allclose(r["speed_kmh"][20:-20], 18, atol=1e-5)
+        self.assertTrue(np.isnan(r["speed_kmh"][[0, -1]]).all())
+
+    def test_neither_side_of_a_gap_changes_the_other_fit(self):
+        t = np.arange(201) / 25
+        xy = np.c_[t, 2*t]
+        xy[100] = np.nan
+        original = mv.analyse_track(t, xy)
+        xy[101:] *= 2.5
+        changed = mv.analyse_track(t, xy)
+        for metric in ("speed_kmh", "cumulative_distance_m"):
+            np.testing.assert_allclose(original[metric][:100], changed[metric][:100], equal_nan=True)
+            self.assertTrue(np.isnan(changed[metric][100]))
+        self.assertAlmostEqual(changed["cumulative_distance_m"][101], changed["cumulative_distance_m"][99])
+        self.assertEqual(changed["runs"], 2)
+
+    def test_sparse_run_does_not_invent_instantaneous_speeds(self):
+        t = np.arange(4) * .4
+        r = mv.analyse_track(t, np.c_[t, t * 0], mv.MovementConfig(min_observed_s=1))
+        self.assertAlmostEqual(r["distance_m"], 1.2)
+        self.assertIsNone(r["max_speed_kmh"])
+        self.assertTrue(np.isnan(r["speed_kmh"]).all())
+
+
 class Sprints(unittest.TestCase):
     def count(self, profile):
         n = len(profile)

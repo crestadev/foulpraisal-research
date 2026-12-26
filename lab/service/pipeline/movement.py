@@ -2,8 +2,8 @@
 
 Every statistic is computed from observed, trusted samples only. Distances are observed valid distances: gaps, discontinuities and
 untrusted projections contribute nothing, and nothing is extrapolated across them. A measured zero is 0.0. An unavailable measurement is None.
-Positions are fitted with a local linear regression over a time window, which is unbiased for constant velocity (including at run edges)
-and averages out detection jitter that would otherwise inflate path length.
+Each continuous run has one robust smoothing spline. Speed comes from the derivative and distance follows the fitted path
+at the observation times. Original projections stay available for inspection.
 """
 from __future__ import annotations
 
@@ -11,15 +11,18 @@ from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.interpolate import make_smoothing_spline
 
 from .calibration import EXTRAPOLATED, OK
+
+ESTIMATOR = "robust_spline_v1"
 
 
 @dataclass(frozen=True)
 class MovementConfig:
     max_speed_kmh: float = 43.0
-    window_s: float = 1.0                # local regression window for position and speed
-    distance_step_s: float = 0.5
+    window_s: float = 1.0                # support required for speed, also sets the smoothing time scale
+    distance_step_s: float = 0.5         # interval for stationary and implausible speed checks
     max_gap_s: float = 0.5
     min_run_s: float = 1.0
     outlier_m: float = 2.0               # distance from the local median above which a sample is rejected
@@ -123,20 +126,55 @@ def project_samples(frames, foot_px, camera, calibrations, include_extrapolated=
     return xy, reason
 
 
-def _local_fit(t, xy, half):
-    n = len(t)
-    pos, vel, full = np.empty((n, 2)), np.full((n, 2), np.nan), np.zeros(n, bool)
-    for i in range(n):
-        sel = np.abs(t - t[i]) <= half
-        tt, p = t[sel] - t[i], xy[sel]
-        tc = tt - tt.mean()
-        if sel.sum() < 5 or np.ptp(tt) < 0.5 * half:
-            pos[i] = p.mean(0)
-            continue
-        slope = tc @ (p - p.mean(0)) / (tc @ tc)
-        pos[i], vel[i], full[i] = p.mean(0) - slope * tt.mean(), slope, np.ptp(tt) >= 1.8 * half
-    vel[~full] = np.nan
+def _fit_run(t, xy, window_s):
+    """Smooth only this uninterrupted run. Both coordinates use the same robust weights."""
+    if len(t) < 5:
+        # Too sparse to fit a spline or report instantaneous speed.
+        return xy.copy(), np.full_like(xy, np.nan)
+    elapsed = t - t[0]
+    dt = np.diff(elapsed)
+    # Weight samples by their time spacing so denser sampling does not weaken
+    # the acceleration penalty. Its coefficient has units of seconds ** 4.
+    spacing = np.r_[dt[0], (dt[:-1] + dt[1:]) / 2, dt[-1]]
+    penalty = (window_s / 4) ** 4
+    weights = spacing
+    for iteration in range(3):
+        curve = make_smoothing_spline(elapsed, xy - xy[0], w=weights, lam=penalty)
+        pos = curve(elapsed) + xy[0]
+        if iteration < 2:
+            # Two Huber reweightings limit the effect of brief box-bottom errors.
+            # The floor keeps centimetre-scale variation from dominating a quiet run.
+            residual = np.linalg.norm(xy - pos, axis=1)
+            cutoff = max(0.05, 2 * np.median(residual))
+            weights = spacing * (cutoff / np.maximum(cutoff, residual))
+    vel = curve(elapsed, 1)
+    # Do not publish speed at edges or where a local window lacks support.
+    left = np.searchsorted(t, t - window_s / 2)
+    right = np.searchsorted(t, t + window_s / 2, side="right") - 1
+    vel[(right - left < 4) | (t[right] - t[left] < .9 * window_s)] = np.nan
     return pos, vel
+
+
+def _distance_profile(t, pos, cfg):
+    """Check speeds over intervals, retaining turns and pace changes within each interval."""
+    grid = np.arange(t[0], t[-1], cfg.distance_step_s)
+    if len(grid) > 1 and t[-1] - grid[-1] < .5 * cfg.distance_step_s:
+        grid = grid[:-1]
+    grid = np.append(grid, t[-1])
+    # Split the fitted polyline exactly at interval boundaries. Each piece
+    # belongs to one interval and no distance is spread uniformly across it.
+    knots = np.union1d(t, grid)
+    points = np.column_stack([np.interp(knots, t, coord) for coord in pos.T])
+    lengths = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    intervals = np.searchsorted(grid[1:-1], knots, side="right")
+    seconds = np.diff(grid)
+    metres = np.bincount(intervals[:-1], weights=lengths, minlength=len(seconds))
+    kmh = metres / seconds * 3.6
+    valid = kmh <= cfg.max_speed_kmh
+    moving = valid & (kmh >= cfg.stationary_kmh)
+    path = np.r_[0.0, np.cumsum(lengths * moving[intervals[:-1]])]
+    samples = np.searchsorted(knots, t)
+    return path[samples], valid[intervals[samples]], float(seconds[valid].sum()), int((~valid).sum())
 
 
 def detect_sprints(t, speed_kmh, cfg):
@@ -197,37 +235,28 @@ def analyse_track(t, xy, cfg=MovementConfig(), *, frames=None, segments=None):
     for run in runs:
         ii = np.array(run)
         tr = t[ii]
-        if tr[-1] - tr[0] < cfg.min_run_s:
+        if len(tr) < 2 or tr[-1] - tr[0] + 1e-9 < cfg.min_run_s:
             missing["short_run"] += len(ii)
             reasons[ii] = "short_run"
             continue
-        pos, vel = _local_fit(tr, xy[ii], cfg.window_s / 2)
+        pos, vel = _fit_run(tr, xy[ii], cfg.window_s)
         sp = np.linalg.norm(vel, axis=1) * 3.6
         too_fast = sp > cfg.max_speed_kmh
         sp[too_fast] = np.nan
-        grid = np.arange(tr[0], tr[-1], cfg.distance_step_s)
-        grid = np.append(grid[:-1], tr[-1]) if tr[-1] - grid[-1] < 0.5 * cfg.distance_step_s and len(grid) > 1 else np.append(grid, tr[-1])
-        P = np.c_[np.interp(grid, tr, pos[:, 0]), np.interp(grid, tr, pos[:, 1])]
-        steps, dts = np.linalg.norm(np.diff(P, axis=0), axis=1), np.diff(grid)
-        v = steps / dts * 3.6
-        valid = v <= cfg.max_speed_kmh
-        rejected_steps += int((~valid).sum())
-        # A stationary interval adds time but no distance. A rejected one adds neither.
-        increments = np.where(valid & (v >= cfg.stationary_kmh), steps, 0.0)
-        step = np.searchsorted(grid[1:-1], tr, side="right")
-        accepted = valid[step]
+        path, accepted, seconds, rejected = _distance_profile(tr, pos, cfg)
+        rejected_steps += rejected
         if not accepted.all():
             missing["rejected_speed"] += int((~accepted).sum())
             reasons[ii[~accepted]] = "rejected_speed"
-        if not valid.any():
+        if not accepted.any():
             continue
         speed[ii[accepted]] = sp[accepted]
         run_ids[ii[accepted]] = used_runs + 1
         reasons[ii[accepted & ~np.isfinite(sp)]] = "speed_window"
         reasons[ii[accepted & too_fast]] = "speed_limit"
-        cumulative[ii[accepted]] = distance + np.interp(tr[accepted], grid, np.r_[0.0, np.cumsum(increments)])
-        distance += float(increments.sum())
-        observed += float(dts[valid].sum())
+        cumulative[ii[accepted]] = distance + path[accepted]
+        distance += float(path[-1])
+        observed += seconds
         used += int(accepted.sum())
         used_runs += 1
     measured = observed > 0 and observed + 1e-9 >= cfg.min_observed_s

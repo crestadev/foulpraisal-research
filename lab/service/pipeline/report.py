@@ -144,7 +144,9 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
     segs = [dict(s, calibrated=s["id"] in calibrations) for s in camera.segments]
     return _clean(dict(
         schema_version=SCHEMA_VERSION, scope=SCOPE, frame_count=n, has_movement_data=bool(measured), pitch=[length, width],
-        movement_limits=dict(speed_window_s=cfg.window_s, min_observed_s=cfg.min_observed_s, max_speed_kmh=cfg.max_speed_kmh),
+        movement_limits=dict(estimator=mv.ESTIMATOR, speed_window_s=cfg.window_s,
+                             distance_step_s=cfg.distance_step_s, stationary_kmh=cfg.stationary_kmh,
+                             min_observed_s=cfg.min_observed_s, max_speed_kmh=cfg.max_speed_kmh),
         timing=dict(fps=timeline.fps, duration_s=clip, irregular=timeline.irregular, warnings=list(timeline.warnings)),
         camera=dict(state_counts=camera.state_counts(), segments=segs, usable_fraction=float(camera.usable.mean())),
         trusted_projection=dict(include_extrapolated=cfg.include_extrapolated),

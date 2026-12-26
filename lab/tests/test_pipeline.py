@@ -193,6 +193,8 @@ class Calibrated(unittest.TestCase):
 
     def test_provenance_separates_scripted_detections_from_model_inference(self):
         stages_ = self.manifest["stages"]
+        self.assertEqual(stages_["movement"], "robust_spline_v1")
+        self.assertEqual(self.report["movement_limits"]["estimator"], stages_["movement"])
         self.assertEqual(stages_["detector"]["kind"], "scripted_synthetic")
         self.assertEqual(stages_["appearance"]["kind"], "model")
         self.assertEqual(stages_["appearance"]["backbone"], "OSNet")

@@ -101,6 +101,16 @@ For an already confirmed pair, a short upper-body detection can trigger a final 
 
 Overview counts otherwise usable observations excluded for uncertain identity. In `tracks.csv` those rows have reason `identity_uncertain` and blank pitch and movement fields. Camera and calibration failures retain their original reason. Previous saved reports stay unchanged. See [tracking limitations](LIMITATIONS.md) for the conditions.
 
+### Individual speed and distance
+
+In **Player review**, compare measured time with time in view. The clip percentage uses measured time divided by the full clip duration. Average speed uses only the distance and time counted for that track. When a player disappears or their feet are hidden, the chart breaks. Accumulated distance resumes from the last measured total without charging for the gap.
+
+New reports record `robust_spline_v1` in `movement_limits.estimator` and the manifest's movement stage. Each uninterrupted sequence of trusted pitch positions gets its own cubic smoothing spline. Two rounds of weighting reduce the influence of brief position errors. Speed comes from the slope of the fitted path. Distance follows that path through the observation times, including turns within each half-second interval. The interval still determines whether to count movement, stationary time, or neither. The default speed check requires at least five samples spanning 0.9 s in a 1 s window. The original projected coordinates remain available in `tracks.csv`.
+
+For a like-for-like comparison, use a separate copy of the same saved tracks and calibration. Check the raw file hashes, timestamps, run boundaries and availability of each reading before comparing speeds or distances. A smoother trace can still be wrong. The movement tests cover known paths, including a curved run, irregular timestamps, partial observations and noisy boxes.
+
+### Comparing tracking runs
+
 To compare two local analyses, run `python compare_tracking.py OLD_OUT NEW_OUT` from `lab` with the two jobs' `out` directories. The script checks the recording, frame alignment and saved detections before counting gaps and jumps for all tracked people, including officials. It also checks ID changes between consecutive detections with confidence ≥0.40 in the same shot. Each link between detections and each match to both runs must have box intersection over union ≥0.50 with no alternative above 0.30 in either direction. This proxy misses many crowded crossings. Inspect the players before and after an overlap to check who kept each ID.
 
 Read `id_changes` alongside `changes_including_short_gaps`. The latter includes links spanning one or two intermediate frames where either run lacked a match. Every intermediate detector link must remain unambiguous, and both runs must match at both endpoints. This helps reveal handoffs hidden by a brief abstention. Neither count establishes identity accuracy without labelled video.

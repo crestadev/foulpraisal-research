@@ -161,6 +161,8 @@ class Api(unittest.TestCase):
         self.assertEqual(meta["derived_from"], job_id)
         self.assertTrue(meta["freshness"]["report_matches_calibration"])
         self.assertFalse(store_mod.read_json(out / "manifest.json")["processing"]["models_run"])
+        self.assertEqual(store_mod.read_json(out / "manifest.json")["stages"]["movement"], "robust_spline_v1")
+        self.assertEqual(store_mod.read_json(out / "report.json")["movement_limits"]["estimator"], "robust_spline_v1")
         for p in (out / "raw").iterdir():
             self.assertEqual(store_mod.sha256_file(p), before[source / "out" / "raw" / p.name])
         counts = store_mod.read_json(out / "report.json")["motion_coverage"]
