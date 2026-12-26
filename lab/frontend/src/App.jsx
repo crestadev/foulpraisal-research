@@ -40,7 +40,7 @@ function Sidebar({ dark, setDark }) {
             <label className="mb-1 block text-slate-400" htmlFor="active-analysis">Analysis shown</label>
             <select id="active-analysis" className="w-full rounded-lg border border-slate-700 bg-slate-800 px-2 py-1.5 text-xs text-slate-100" value={activeJobId || ""} onChange={(e) => setActiveJobId(e.target.value || null)}>
               {!activeJobId && <option value="">Choose an analysis</option>}
-              {done.map((j) => <option key={j.id} value={j.id}>{name(j).slice(0, 20)}{j.derived_from && " · Recalibrated"} · {(j.finished || "").slice(5, 16).replace("T", " ")}</option>)}
+              {done.map((j) => <option key={j.id} value={j.id}>{name(j).slice(0, 20)}{j.refinement ? " · Pitch and feet" : j.derived_from && " · Recalibrated"} · {(j.finished || "").slice(5, 16).replace("T", " ")}</option>)}
             </select>
           </div>
         )}

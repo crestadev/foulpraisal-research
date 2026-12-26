@@ -1,11 +1,22 @@
 import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
-import { Player, Summary } from "../src/pages/Overview.jsx";
+import { GeometryReview, Player, Summary } from "../src/pages/Overview.jsx";
 import { MovementSummary, ShirtCrop } from "../src/pages/PlayerReview.jsx";
 import { acceptedShirt, shirtDescription, shirtSummary } from "../src/lib/jersey.js";
 
 const render = (report) => renderToStaticMarkup(<StaticRouter><Summary report={report} /></StaticRouter>);
+it("offers a new copy only for current measurements and shows its evidence", () => {
+  const props = { report: { has_movement_data: true }, freshness: { report_matches_calibration: true, calibration_hash: "fit" } };
+  expect(renderToStaticMarkup(<GeometryReview {...props} />)).toContain("Refine pitch and feet");
+  expect(renderToStaticMarkup(<GeometryReview {...props} freshness={{}} />)).toBe("");
+  expect(renderToStaticMarkup(<GeometryReview {...props} report={{}} />)).toBe("");
+  const geometry = { refined_calibration_hash: "fit", landmarks_by_shot: { 0: [1, 3], 1: [2] }, boot_observations: 40 };
+  const copy = renderToStaticMarkup(<GeometryReview {...props} report={{...props.report, geometry}} />);
+  expect(copy).toContain("3 pitch landmarks adjusted");
+  expect(copy).toContain("40 observations");
+  expect(copy).not.toContain("Refine pitch and feet");
+});
 it("shows measured coverage and average speed without inventing missing values", () => {
   const player = { observed_seconds: 5, visible_seconds: 6, avg_speed_kmh: 7.2, observed_distance_m: 10, coverage_of_clip: .5 };
   const summary = renderToStaticMarkup(<MovementSummary player={player} />);

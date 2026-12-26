@@ -229,6 +229,24 @@ function Progress({ job, onCancel }) {
   );
 }
 
+export function GeometryReview({ report, freshness, busy, refine }) {
+  if (!report?.has_movement_data || !freshness?.report_matches_calibration) return null;
+  const evidence = report.geometry;
+  if (evidence) {
+    const count = Object.values(evidence.landmarks_by_shot).reduce((total, marks) => total + marks.length, 0);
+    return <div className="space-y-1 text-sm">
+      <strong>Pitch and feet · experimental</strong>
+      <p className="hint">{evidence.refined_calibration_hash === freshness.calibration_hash
+        ? `${count} pitch landmarks adjusted.` : "The calibration has changed since this copy was created."}{" "}
+        Visible boots helped locate the feet in {evidence.boot_observations.toLocaleString()} observations.</p>
+    </div>;
+  }
+  return <div className="space-y-1">
+    <button type="button" disabled={busy} className="btn w-full" onClick={refine}>Refine pitch and feet</button>
+    <p className="hint">Create an experimental copy using painted lines and visible boots. It keeps the same IDs and leaves this analysis intact.</p>
+  </div>;
+}
+
 export function Player({ job, video, freshness, onRedraw, redrawing }) {
   const annotated = freshness?.annotated;
   const has = job?.status === "succeeded" && annotated?.exists;
@@ -339,8 +357,8 @@ export default function Overview() {
   const videoJobs = useMemo(() => jobs.filter((j) => j.video_id === activeVideoId && j.type === "analysis"), [jobs, activeVideoId]);
   const tracked = jobs.find((j) => j.id === trackedId && j.video_id === activeVideoId);
   const shown = tracked || videoJobs.find((j) => ["queued", "running"].includes(j.status)) || videoJobs.find((j) => j.id === activeJobId) || videoJobs[0] || null;
-  const related = shown && videoJobs.find((j) => j.status === "succeeded" &&
-    (shown.derived_from ? j.id === shown.derived_from : j.derived_from === shown.id));
+  const parent = shown?.derived_from && videoJobs.find((j) => j.status === "succeeded" && j.id === shown.derived_from);
+  const child = shown && videoJobs.find((j) => j.status === "succeeded" && j.derived_from === shown.id);
   const running = shown && ["queued", "running"].includes(shown.status);
   const redrawing = jobs.some((j) => j.type === "annotate" && ["queued", "running"].includes(j.status) && j.parent_job === activeJobId);
   const mine = active?.video_id === activeVideoId;
@@ -400,6 +418,12 @@ export default function Overview() {
   });
   const redraw = wrap(async () => { await api.annotate(activeJobId, redrawLayers(freshness, active)); await lab.refreshJobs(); });
   const recalculate = wrap(async () => { await api.reanalyse(activeJobId); lab.reloadReport(); });
+  const refine = wrap(async () => {
+    const job = await api.refineGeometry(activeJobId);
+    setTracked(job.id);
+    setAgain(false);
+    await lab.refreshJobs();
+  });
 
   const showSettings = video && !running && (!shown || again || ["failed", "cancelled"].includes(shown.status));
   const results = mine && report && shown?.id === activeJobId && shown.status === "succeeded";
@@ -422,9 +446,10 @@ export default function Overview() {
       ) : (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="min-w-0 space-y-5">
-            {results && related && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <strong>{shown.derived_from ? "Recalibrated copy · saved tracks" : "Original analysis"}</strong>
-              <button className="btn btn-sm" onClick={() => setActiveJobId(related.id)}>{shown.derived_from ? "Show original analysis" : "Show recalibrated copy"}</button>
+            {results && (parent || child) && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <strong>{shown.refinement ? "Pitch and feet · saved tracks" : parent ? "Recalibrated copy · saved tracks" : "Original analysis"}</strong>
+              {parent && <button className="btn btn-sm" onClick={() => setActiveJobId(parent.id)}>Show source analysis</button>}
+              {child && <button className="btn btn-sm" onClick={() => setActiveJobId(child.id)}>{child.refinement ? "Show refined copy" : "Show recalibrated copy"}</button>}
             </div>}
             <Player job={mine ? active : null} video={video} freshness={mine ? freshness : null} onRedraw={redraw} redrawing={redrawing} />
             {results && (freshness?.report_matches_calibration === false
@@ -503,6 +528,7 @@ export default function Overview() {
                       {results && report.player_table.length > 0 && <Link to="/review" className="btn mt-3 w-full">Review a player</Link>}
                     </div>
                     <ModelSummary stages={results ? manifest?.stages : null} settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, visible_digits: shown.config.visible_digits, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
+                    {results && <GeometryReview report={report} freshness={freshness} busy={lab.busy || redrawing} refine={refine} />}
                     <button className="btn w-full" onClick={() => setAgain(true)}><RefreshCw size={14} />Analyse again with other settings</button>
                   </div>
                 )}
@@ -514,7 +540,7 @@ export default function Overview() {
                 <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-700">
                   {videoJobs.map((j) => (
                     <li key={j.id} className="flex items-center justify-between gap-2 py-2">
-                      <span className="tabular-nums text-slate-600 dark:text-slate-300">{(j.created || "").slice(0, 16).replace("T", " ")}{j.derived_from && " · Recalibrated"}{j.config.jersey ? " · shirt numbers" : ""}</span>
+                      <span className="tabular-nums text-slate-600 dark:text-slate-300">{(j.created || "").slice(0, 16).replace("T", " ")}{j.refinement ? " · Pitch and feet" : j.derived_from && " · Recalibrated"}{j.config.jersey ? " · shirt numbers" : ""}</span>
                       <span className="flex items-center gap-2">
                         <JobChip status={j.status} />
                         {j.status === "succeeded" && (j.id === activeJobId ? <Chip tone="blue">shown</Chip> : <button className="btn btn-sm" onClick={() => { setActiveJobId(j.id); setTracked(j.id); }}>Show</button>)}

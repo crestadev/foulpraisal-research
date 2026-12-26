@@ -84,6 +84,7 @@ export const api = {
   saveCalibration: (id, segment, body) => request(`/api/jobs/${id}/calibration/${segment}`, json("PUT", body)),
   deleteCalibration: (id, segment) => request(`/api/jobs/${id}/calibration/${segment}`, { method: "DELETE" }),
   reanalyse: (id) => request(`/api/jobs/${id}/reanalyse`, json("POST")),
+  refineGeometry: (id) => request(`/api/jobs/${id}/refine-geometry`, json("POST")),
   annotate: (id, layers) => request(`/api/jobs/${id}/annotate`, json("POST", { layers })),
   experiment: (id, body) => request(`/api/jobs/${id}/experiments`, json("POST", body)),
   experimentResult: (id) => request(`/api/experiments/${id}`),
