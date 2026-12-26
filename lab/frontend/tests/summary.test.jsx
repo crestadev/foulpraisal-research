@@ -16,6 +16,19 @@ it("offers a new copy only for current measurements and shows its evidence", () 
   expect(copy).toContain("3 pitch landmarks adjusted");
   expect(copy).toContain("40 observations");
   expect(copy).not.toContain("Refine pitch and feet");
+    expect(copy).toContain("Correct camera drift");
+  });
+  it("reports supported camera corrections and does not stack them", () => {
+    const renderPan = (pan) => renderToStaticMarkup(<GeometryReview report={{has_movement_data: true, frame_count: 120, pan}}
+      freshness={{report_matches_calibration: true}} />);
+    const summary = renderPan({ corrected_frames: 95, anchors: 15, before_px: 1.5, after_px: 1.2, skipped_shots: [] });
+    expect(summary).toContain("95 of 120 frames");
+    expect(summary).toContain("1.50 to 1.20 px");
+    expect(summary).not.toContain("Correct camera drift");
+    const missing = renderPan({ corrected_frames: 0, anchors: 0, skipped_shots: ["0"] });
+    expect(missing).toContain("original camera mapping");
+    expect(missing).toContain("Changed calibrations");
+    expect(missing).not.toContain("Mean line mismatch");
 });
 it("shows measured coverage and average speed without inventing missing values", () => {
   const player = { observed_seconds: 5, visible_seconds: 6, avg_speed_kmh: 7.2, observed_distance_m: 10, coverage_of_clip: .5 };

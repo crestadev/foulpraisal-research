@@ -3,6 +3,12 @@ export const MISSING = "—";
 
 export const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
+export function analysisKind(job) {
+  if (job.refinement === "pitch_pan_v1") return "Camera drift";
+  if (job.refinement) return "Pitch and feet";
+  return job.derived_from ? "Recalibrated" : "";
+}
+
 export function fmt(v, digits = 1, unit = "") {
   return isNum(v) ? `${v.toFixed(digits)}${unit ? ` ${unit}` : ""}` : MISSING;
 }

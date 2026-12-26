@@ -5,7 +5,7 @@ import { api } from "../lib/api.js";
 import Exports from "../components/Exports.jsx";
 import { useLab } from "../context/LabContext.jsx";
 import { Advanced, Card, Chip, ErrorBox, JobChip, Notice, PageHeader, ProgressBar, StageIcon, Stat, Tabs, Toggle } from "../components/ui.jsx";
-import { fmtBytes, fmtFraction, isNum } from "../lib/format.js";
+import { analysisKind, fmtBytes, fmtFraction, isNum } from "../lib/format.js";
 import { acceptedShirt, budgetLabel, shirtSummary } from "../lib/jersey.js";
 import { DEFAULT_LAYERS, STAGES, STEPS, fmtClock, redrawLayers, workflow } from "../lib/workflow.js";
 
@@ -229,21 +229,26 @@ function Progress({ job, onCancel }) {
   );
 }
 
-export function GeometryReview({ report, freshness, busy, refine }) {
+export function GeometryReview({ report, freshness, busy, refine, correctPan }) {
   if (!report?.has_movement_data || !freshness?.report_matches_calibration) return null;
   const evidence = report.geometry;
-  if (evidence) {
-    const count = Object.values(evidence.landmarks_by_shot).reduce((total, marks) => total + marks.length, 0);
-    return <div className="space-y-1 text-sm">
-      <strong>Pitch and feet · experimental</strong>
-      <p className="hint">{evidence.refined_calibration_hash === freshness.calibration_hash
-        ? `${count} pitch landmarks adjusted.` : "The calibration has changed since this copy was created."}{" "}
-        Visible boots helped locate the feet in {evidence.boot_observations.toLocaleString()} observations.</p>
-    </div>;
-  }
-  return <div className="space-y-1">
-    <button type="button" disabled={busy} className="btn w-full" onClick={refine}>Refine pitch and feet</button>
-    <p className="hint">Create an experimental copy using painted lines and visible boots. It keeps the same IDs and leaves this analysis intact.</p>
+  const pan = report.pan;
+  const count = evidence && Object.values(evidence.landmarks_by_shot).reduce((total, marks) => total + marks.length, 0);
+  return <div className="space-y-2 text-sm">
+    {evidence && <p className="hint">{evidence.refined_calibration_hash === freshness.calibration_hash
+      ? `${count} pitch landmarks adjusted.` : "The calibration has changed since this copy was created."}{" "}
+      Visible boots helped locate the feet in {evidence.boot_observations.toLocaleString()} observations.</p>}
+    {pan ? <>
+      <strong>Camera drift · experimental</strong>
+      <p className="hint">{pan.corrected_frames ? `Adjusted pitch projections on ${pan.corrected_frames.toLocaleString()} of ${report.frame_count.toLocaleString()} frames.`
+        : "No supported corrections. The original camera mapping is in use."}</p>
+      {pan.anchors > 0 && <p className="hint">Mean line mismatch fell from {pan.before_px.toFixed(2)} to {pan.after_px.toFixed(2)} px across {pan.anchors} sampled frames. This check caps errors at 3 px.</p>}
+      {pan.skipped_shots.length > 0 && <p className="hint">Changed calibrations disabled the correction on {pan.skipped_shots.length} shots.</p>}
+    </> : <>
+      {!evidence && <button type="button" disabled={busy} className="btn w-full" onClick={refine}>Refine pitch and feet</button>}
+      <button type="button" disabled={busy} className="btn w-full" onClick={correctPan}>Correct camera drift</button>
+      <p className="hint">Each option creates an experimental copy with the same IDs. Drift correction follows painted lines as the camera pans.</p>
+    </>}
   </div>;
 }
 
@@ -418,8 +423,8 @@ export default function Overview() {
   });
   const redraw = wrap(async () => { await api.annotate(activeJobId, redrawLayers(freshness, active)); await lab.refreshJobs(); });
   const recalculate = wrap(async () => { await api.reanalyse(activeJobId); lab.reloadReport(); });
-  const refine = wrap(async () => {
-    const job = await api.refineGeometry(activeJobId);
+  const makeCopy = (action) => wrap(async () => {
+    const job = await action(activeJobId);
     setTracked(job.id);
     setAgain(false);
     await lab.refreshJobs();
@@ -447,9 +452,9 @@ export default function Overview() {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="min-w-0 space-y-5">
             {results && (parent || child) && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <strong>{shown.refinement ? "Pitch and feet · saved tracks" : parent ? "Recalibrated copy · saved tracks" : "Original analysis"}</strong>
+              <strong>{parent ? `${analysisKind(shown)} · saved tracks` : "Original analysis"}</strong>
               {parent && <button className="btn btn-sm" onClick={() => setActiveJobId(parent.id)}>Show source analysis</button>}
-              {child && <button className="btn btn-sm" onClick={() => setActiveJobId(child.id)}>{child.refinement ? "Show refined copy" : "Show recalibrated copy"}</button>}
+              {child && <button className="btn btn-sm" onClick={() => setActiveJobId(child.id)}>{child.refinement === "pitch_pan_v1" ? "Show drift correction" : child.refinement ? "Show refined copy" : "Show recalibrated copy"}</button>}
             </div>}
             <Player job={mine ? active : null} video={video} freshness={mine ? freshness : null} onRedraw={redraw} redrawing={redrawing} />
             {results && (freshness?.report_matches_calibration === false
@@ -528,7 +533,8 @@ export default function Overview() {
                       {results && report.player_table.length > 0 && <Link to="/review" className="btn mt-3 w-full">Review a player</Link>}
                     </div>
                     <ModelSummary stages={results ? manifest?.stages : null} settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, visible_digits: shown.config.visible_digits, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
-                    {results && <GeometryReview report={report} freshness={freshness} busy={lab.busy || redrawing} refine={refine} />}
+                    {results && <GeometryReview report={report} freshness={freshness} busy={lab.busy || redrawing}
+                      refine={makeCopy(api.refineGeometry)} correctPan={makeCopy(api.correctPan)} />}
                     <button className="btn w-full" onClick={() => setAgain(true)}><RefreshCw size={14} />Analyse again with other settings</button>
                   </div>
                 )}
@@ -540,7 +546,7 @@ export default function Overview() {
                 <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-700">
                   {videoJobs.map((j) => (
                     <li key={j.id} className="flex items-center justify-between gap-2 py-2">
-                      <span className="tabular-nums text-slate-600 dark:text-slate-300">{(j.created || "").slice(0, 16).replace("T", " ")}{j.refinement ? " · Pitch and feet" : j.derived_from && " · Recalibrated"}{j.config.jersey ? " · shirt numbers" : ""}</span>
+                      <span className="tabular-nums text-slate-600 dark:text-slate-300">{(j.created || "").slice(0, 16).replace("T", " ")}{analysisKind(j) && ` · ${analysisKind(j)}`}{j.config.jersey ? " · shirt numbers" : ""}</span>
                       <span className="flex items-center gap-2">
                         <JobChip status={j.status} />
                         {j.status === "succeeded" && (j.id === activeJobId ? <Chip tone="blue">shown</Chip> : <button className="btn btn-sm" onClick={() => { setActiveJobId(j.id); setTracked(j.id); }}>Show</button>)}
