@@ -260,7 +260,8 @@ def load_raw(raw_dir):
     raw_dir = Path(raw_dir)
     teams = json.loads((raw_dir / "teams.json").read_text())
     segments = json.loads((raw_dir / "camera_segments.json").read_text())
-    tracks = {int(k): dict(cls=v["cls"], team=v["team"], team_status=v["status"], frames=array("l"), boxes=array("f"), conf=array("f"))
+    tracks = {int(k): dict(cls=v["cls"], team=v["team"], team_status=v["status"], frames=array("l"),
+                           boxes=array("f"), conf=array("f"), shared=array("b"))
               for k, v in teams.items()}
     offsets, states, events, segs, conf, inl, unc, mats = [], [], [], [], [], [], [], []
     ball_frames, ball_centres, width, height = [], [], 0, 0
@@ -273,9 +274,11 @@ def load_raw(raw_dir):
                 mats.append(np.full(9, np.nan) if c["h"] is None else c["h"])
             states.append(c["state"]); events.append(c["event"]); segs.append(c["segment"]); conf.append(c["confidence"] or 0.0)
             inl.append(c["inliers"]); unc.append(np.nan if c["uncertainty_px"] is None else c["uncertainty_px"])
+            disputed = {box["detection_index"] for box in r.get("shared_boxes", ())}
             for t in r["tracks"]:
                 tr = tracks[t["track_id"]]
                 tr["frames"].append(r["frame"])
+                tr["shared"].append(t.get("detection_index") in disputed)
                 tr["boxes"].extend(t["xyxy"])
                 tr["conf"].append(t["conf"] if t["conf"] is not None else float("nan"))
             if r["ball"]:
@@ -448,7 +451,8 @@ def _foot_points(boxes):
 
 def analyse_raw(raw, timeline, payloads, config, jersey=None):
     cals, info = build_calibrations(payloads, raw.camera)
-    tracks = {tid: dict(team=t["team"], frames=np.asarray(t["frames"], dtype=np.int64), foot_px=_foot_points(t["boxes"]))
+    tracks = {tid: dict(team=t["team"], frames=np.asarray(t["frames"], dtype=np.int64),
+                        foot_px=_foot_points(t["boxes"]), shared=t.get("shared"))
               for tid, t in raw.tracks.items() if t["cls"] in PEOPLE and len(t["frames"])}
     ball = dict(frames=np.array(raw.ball_frames, int), centre_px=np.array(raw.ball_centres, float).reshape(-1, 2)) if raw.ball_frames else None
     pitch = (next(iter(cals.values())).pitch.length, next(iter(cals.values())).pitch.width) if cals else config.pitch
@@ -465,6 +469,7 @@ def analyse_raw(raw, timeline, payloads, config, jersey=None):
         observations=sum(len(s["frames"]) for s in samples.values()),
         speeds=sum(int(np.isfinite(s["speed_kmh"]).sum()) for s in samples.values()),
         distances=sum(int(np.isfinite(s["cumulative_distance_m"]).sum()) for s in samples.values()),
+        identity_uncertain=sum(s["reason"].count("identity_uncertain") for s in samples.values()),
         extrapolated=sum(sum(reason == "extrapolated" for reason in s["reason"]) for s in samples.values()))
     if jersey:
         arm = primary_budget({a for track in jersey["tracks"].values() for a in track["arms"]})

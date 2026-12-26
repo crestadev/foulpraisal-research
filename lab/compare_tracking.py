@@ -22,11 +22,42 @@ def unique_pairs(left, right):
     return dict(zip(*np.nonzero((iou >= .50) & (possible.sum(1)[:, None] == 1) & (possible.sum(0) == 1))))
 
 
+class _ChangeAudit:
+    """Keep each run's original endpoints even when the other run withholds a box."""
+
+    def __init__(self):
+        self.last = {}
+        self.counts = Counter(links=0, changes=0, shared_endpoint=0, other_changed=0,
+                              other_stable=0, other_unmatched=0)
+
+    def observe(self, frame, links, own, other, shared):
+        current = {j: (frame, tid, other.get(j), j in shared) for j, tid in own.items()}
+        for i, j in links.items():
+            if i not in self.last:
+                continue
+            start, tid, counterpart, ambiguous = self.last[i]
+            if j not in own:
+                if frame-start <= 2:
+                    current[j] = self.last[i]
+                continue
+            self.counts["links"] += 1
+            if tid == own[j]:
+                continue
+            self.counts["changes"] += 1
+            self.counts["shared_endpoint"] += ambiguous or j in shared
+            if counterpart is None or j not in other:
+                self.counts["other_unmatched"] += 1
+            else:
+                self.counts["other_changed" if counterpart != other[j] else "other_stable"] += 1
+        self.last = current
+
+
 def compare_frames(before, after):
     stats = [Counter(tracks=0, observations=0, gaps=0, single_frame_gaps=0, jumps_50px=0,
                      adjacent_pairs=0, id_changes=0, recovered=0, reconnected=0, shared_boxes=0,
                      withheld_shared_boxes=0, changes_including_short_gaps=0) for _ in range(2)]
     histories = [{}, {}]
+    audits = [_ChangeAudit(), _ChangeAudit()]
     previous = None
     links = 0
     extended_links = 0
@@ -37,13 +68,16 @@ def compare_frames(before, after):
         frame = a["frame"]
         shots = (a["camera"]["segment"], b["camera"]["segment"])
         dets = [d for d in a["detections"] if d["cls"] != "ball" and d["conf"] >= .40]
-        matched = []
+        matched, disputed = [], []
         for row, history, counts in zip((a, b), histories, stats):
             tracks = row["tracks"]
             shared = row.get("shared_boxes", ())
             counts["shared_boxes"] += len(shared)
             counts["withheld_shared_boxes"] += sum(bool(d["withheld"]) for d in shared)
-            matched.append({i: tracks[j]["track_id"] for i, j in unique_pairs(dets, tracks).items()})
+            pairs = unique_pairs(dets, tracks)
+            marked = {d["detection_index"] for d in shared}
+            matched.append({i: tracks[j]["track_id"] for i, j in pairs.items()})
+            disputed.append({i for i, j in pairs.items() if tracks[j].get("detection_index") in marked})
             for track in tracks:
                 tid = track["track_id"]
                 x, y, right, bottom = track["xyxy"]
@@ -63,23 +97,27 @@ def compare_frames(before, after):
         # Keep the same two endpoints in both runs even if either tracker abstains
         # between them. Every intervening detector link must still be unique.
         current = {j: (frame, (matched[0][j], matched[1][j])) for j in matched[0].keys() & matched[1].keys()}
-        if previous and previous[0] == shots and frame == previous[2]+1:
-            for i, j in unique_pairs(previous[1], dets).items():
-                if i not in carried:
-                    continue
-                last, old = carried[i]
-                if j in current:
-                    extended_links += 1
-                    links += frame == last+1
-                    for tid, next_id, counts in zip(old, current[j][1], stats):
-                        counts["changes_including_short_gaps"] += tid != next_id
-                        counts["id_changes"] += frame == last+1 and tid != next_id
-                elif frame-last <= 2:
-                    current[j] = (last, old)
+        continuous = previous and previous[0] == shots and frame == previous[2]+1
+        detector_links = unique_pairs(previous[1], dets) if continuous else {}
+        for side, audit in enumerate(audits):
+            audit.observe(frame, detector_links, matched[side], matched[1-side], disputed[side])
+        for i, j in detector_links.items():
+            if i not in carried:
+                continue
+            last, old = carried[i]
+            if j in current:
+                extended_links += 1
+                links += frame == last+1
+                for tid, next_id, counts in zip(old, current[j][1], stats):
+                    counts["changes_including_short_gaps"] += tid != next_id
+                    counts["id_changes"] += frame == last+1 and tid != next_id
+            elif frame-last <= 2:
+                current[j] = (last, old)
         previous, carried = (shots, dets, frame), current
     for counts, history in zip(stats, histories):
         counts["tracks"] = len(history)
     return dict(before=stats[0], after=stats[1], shared_links=links, links_including_short_gaps=extended_links,
+                change_audit=dict(before=audits[0].counts, after=audits[1].counts),
                 scope="All tracked people including officials. ID changes on shared isolated links are a proxy only.")
 
 

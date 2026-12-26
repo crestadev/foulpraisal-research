@@ -47,6 +47,7 @@ export const REASON_LABELS = {
   behind_horizon: "above the pitch horizon",
   non_finite: "position could not be computed",
   no_foot_point: "no foot position",
+  identity_uncertain: "players overlapped and the box could belong to either player",
   implausible_displacement: "impossible jump in position",
   short_run: "seen too briefly without a break",
   rejected_speed: "movement exceeded the speed limit",

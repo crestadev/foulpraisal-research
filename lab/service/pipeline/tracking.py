@@ -115,11 +115,11 @@ class ByteTrackAssociator:
         self.fps = frame_rate
         self.max_gap = max(1, round(frame_rate * 1.2))
         self.trail_limit = max(self.max_gap, round(5*frame_rate))
-        self.dormant, self.shared = [], []
+        self.dormant, self.shared, self.previous_shared = [], [], {}
         self.weak_limit = max(1, round(frame_rate * .24))
         self.w_app = w_app / (w_iou + w_app) if w_iou + w_app else 0.
         self.app_thresh = app_thresh
-        self.provenance = dict(name="ByteTrack with camera compensation", policy="lab-2.4", frame_rate=frame_rate,
+        self.provenance = dict(name="ByteTrack with camera compensation", policy="lab-2.6", frame_rate=frame_rate,
                                w_iou=w_iou, w_app=w_app, cosine_distance_limit=app_thresh,
                                shirt_chroma="median Cr/Cb for nearby alternatives" if self.w_app else None,
                                max_gap_frames=self.max_gap, weak_limit_frames=self.weak_limit,
@@ -176,7 +176,13 @@ class ByteTrackAssociator:
 
     def _shared_boxes(self, tracks, candidates, allowed, overlap, missed, cost, colour_cost, foot_error):
         """Two established tracks, a single plausible box and distinct kit histories."""
-        close = allowed & (overlap >= .22) & (missed <= round(.6*self.fps))
+        recent = missed <= round(.6*self.fps)
+        # An unresolved pair may remain merged beyond the normal entry window.
+        # Both predictions still have to pass the spatial, role and appearance gates.
+        if self.previous_shared:
+            held = {tid for pair, withheld in self.previous_shared.items() if withheld for tid in pair}
+            recent |= np.array([t.track_id in held for t in tracks])[:, None]
+        close = allowed & (overlap >= .22) & recent
         for j in np.flatnonzero(close.sum(axis=0) == 2):
             d = candidates[j]
             pair = np.flatnonzero(close[:, j])
@@ -189,6 +195,13 @@ class ByteTrackAssociator:
             if separation < 24**2:
                 continue
             d.shared = sorted([tracks[a].track_id, tracks[b].track_id])
+            prior = self.previous_shared.get(tuple(d.shared))
+            if prior:
+                # A changing crop of the same merged box cannot resolve ownership.
+                # Leave both Kalman predictions running until separate evidence arrives.
+                d.contested = True
+                allowed[:, j] = False
+                continue
             # How far is the observed colour along the line between the two histories?
             fraction = (d.shirt-first) @ axis / separation
             near, far = (a, b) if fraction < .5 else (b, a)
@@ -204,9 +217,51 @@ class ByteTrackAssociator:
                 if 0 < abs(fraction-.5) < .30:
                     # An uncertain handover cannot update either identity or start a new one.
                     d.contested = True
-                    allowed[pair, j] = False
+                    allowed[:, j] = False
                     continue
             cost[far, j] += self.w_app * min(1., abs(fraction-.5)*4.)
+            if prior is False and missed[a, 0] != missed[b, 0]:
+                # Never transfer one continuously shared detection between IDs.
+                owner, other = sorted(pair, key=lambda i: missed[i, 0])
+                if missed[owner, 0] or cost[owner, j] > cost[other, j]:
+                    d.contested = True
+                    allowed[:, j] = False
+
+    def _crowded_matches(self, matches, missing):
+        """Check for an unobserved rival after both assignment passes, including three-way encounters."""
+        recent = [t for t in missing if t.is_activated and self.frame-t.frame_id <= 2]
+        if not matches or not recent:
+            return
+        boxes = np.array([d.tlbr for _, d in matches])
+        overlap = self.matching.ious(np.array([t.tlbr for t in recent]), boxes)
+        for t, scores in zip(recent, overlap):
+            # An unmatched prediction can explain at most one box. A separately
+            # recovered neighbour has its own measurement and is excluded above.
+            j = int(scores.argmax())
+            owner, d = matches[j]
+            if scores[j] < .40 or t.role != d.role or owner.role != d.role:
+                continue
+            d.shared = sorted(set(d.shared or ()) | {owner.track_id, t.track_id})
+            d.isolated = False
+
+    def _check_separation(self, matches):
+        """Two overlapping boxes can briefly appear inside an ongoing contact."""
+        if not self.previous_shared:
+            return
+        found = {t.track_id: d for t, d in matches}
+        for pair in self.previous_shared:
+            if len(pair) != 2 or not all(tid in found for tid in pair):
+                continue
+            a, b = (found[tid] for tid in pair)
+            if any(d.shared and tuple(d.shared) != pair for d in (a, b)):
+                continue
+            # Use the same overlap limit as the comparison's isolated-link check.
+            # Confidence that a person is present does not establish whose box it is.
+            overlap = self.matching.ious(np.array([a.tlbr]), np.array([b.tlbr]))[0, 0]
+            if overlap > .30:
+                for d in (a, b):
+                    d.isolated = False
+                    self.shared.append((d.index, list(pair), False))
 
     def _reconnect(self, pending, observed):
         """Reclaim a dormant ID only after two detections confirm a new track."""
@@ -286,6 +341,7 @@ class ByteTrackAssociator:
         """features is aligned with strong detections only. Return the exact matched row index."""
         self.frame += 1
         fresh = self._predict(camera)
+        self.previous_shared = {} if fresh else {tuple(ids): held for _, ids, held in self.shared}
         self.shared = []
         can_follow = image is not None and self.previous_h is not None and self.w_app > 0
         self.dormant = [t for t in self.dormant if can_follow and self.frame-t.frame_id <= self.trail_limit
@@ -320,6 +376,10 @@ class ByteTrackAssociator:
         pending, _, unused = self._match([t for t in self.tracks if not t.is_activated], unused)
         recoverable = [t for t in unmatched if self.frame - t.last_strong <= self.weak_limit]
         recovered, _, _ = self._match(recoverable, low, weak=True)
+        if unmatched:
+            found = {t.track_id for t, _ in recovered}
+            self._crowded_matches(matches, [t for t in unmatched if t.track_id not in found])
+        self._check_separation(matches + recovered)
         if self.dormant:
             # Do not let a drifting patch shadow an already identified player.
             self.dormant = [old for old in self.dormant if not any(

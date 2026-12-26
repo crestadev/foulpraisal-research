@@ -20,6 +20,12 @@ it("separates track counts and gap estimates from observed measurements", () => 
   expect(html).toContain("estimated box");
   expect(render(report)).not.toContain("estimated box");
 });
+it("explains excluded shared boxes only when the report records them", () => {
+  const report = { players: { 1: {} }, motion_coverage: { observations: 10, speeds: 5, distances: 8 } };
+  expect(render(report)).not.toContain("Movement excludes");
+  report.motion_coverage.identity_uncertain = 2;
+  expect(render(report)).toContain("Movement excludes 2 observations");
+});
 it("offers a first render on a recalibrated copy only after the measurements are current", () => {
   const show = (current, exists) => renderToStaticMarkup(<Player job={{ id: "copy", status: "succeeded" }}
     video={{ id: "recording" }} freshness={{ report_matches_calibration: current, annotated: { exists, fresh: true } }} />);

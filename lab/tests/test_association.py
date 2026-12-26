@@ -143,6 +143,45 @@ class Association(unittest.TestCase):
         self.assertEqual([(v["track_id"], v["detection"]) for v in after], [(1, 1), (2, 0)])
         self.assertFalse(t.shared)
 
+    def test_changing_torso_in_one_box_cannot_transfer_a_track_before_separation(self):
+        t = self.tracker
+        kits = [[100, 95], [118, 135]]
+
+        def observe(xs, colours, feats):
+            result = t.update([[x, 0, x+24, 80] for x in xs], [.9]*len(xs), np.float32(feats),
+                              [PLAYER]*len(xs), [True]*len(xs), {}, shirts=colours)
+            return [(d["track_id"], d["detection"]) for d in result]
+
+        for x in [55]*8 + [60, 64, 66, 67, 67]:
+            observe([x, 136-x], kits, np.eye(2))
+        self.assertEqual(observe([68], [kits[0]], [[1, 1]]), [(1, 0)])
+        # One box alternates between two clear colours beyond the entry window.
+        for i in range(18):
+            self.assertFalse(observe([68], [kits[1-i % 2]], [[1, 1]]))
+            self.assertEqual(t.shared, [(0, [1, 2], True)])
+        self.assertEqual(observe([60, 76], kits[::-1], np.eye(2)[::-1]), [(1, 1), (2, 0)])
+        self.assertFalse(t.shared)
+
+    def test_three_neighbours_with_two_boxes_flag_only_the_unresolved_pair(self):
+        t = self.tracker
+        for _ in range(6):
+            step(t, [person(48), person(62), person(76)])
+        for _ in range(2):
+            step(t, [person(50), person(61), person(72)])
+        two = step(t, [person(51), person(68)])
+        self.assertEqual([d["track_id"] for d in two], [1, 3])
+        self.assertEqual(t.shared, [(1, [2, 3], False)])
+        # An overlapping weak box helps prediction while the group stays uncertain.
+        split = step(t, [person(52), person(62, score=.25), person(72)])
+        self.assertEqual([d["track_id"] for d in split], [1, 2, 3])
+        self.assertEqual(sorted(t.shared), [(1, [2, 3], False), (2, [2, 3], False)])
+        step(t, [person(52), person(62), person(72)])
+        self.assertEqual(sorted(t.shared), [(1, [2, 3], False), (2, [2, 3], False)])
+        # A separate second-pass measurement can then resolve the group.
+        split = step(t, [person(50), person(61, score=.25), person(76)])
+        self.assertEqual([d["track_id"] for d in split], [1, 2, 3])
+        self.assertFalse(t.shared)
+
     def test_merged_shirt_cannot_steal_a_continuous_foot_position(self):
         t = self.tracker
         kits = [[100, 95], [118, 135]]
@@ -222,8 +261,17 @@ class Comparison(unittest.TestCase):
         self.assertEqual(report["after"]["withheld_shared_boxes"], 1)
         for name in ("before", "after"):
             self.assertEqual(report[name]["changes_including_short_gaps"], 1)
+        # The first endpoint of the old 1->2 change has no assignment in the new run.
+        audit = report["change_audit"]
+        self.assertEqual(audit["before"]["other_unmatched"], 1)
+        self.assertEqual(audit["before"]["other_stable"], 0)
+        self.assertEqual(audit["after"]["other_changed"], 1)
+        after[2]["shared_boxes"] = [dict(candidates=[5, 6], detection_index=0, withheld=False)]
+        after[2]["tracks"][0]["detection_index"] = 0
+        self.assertEqual(compare_frames(before, after)["change_audit"]["after"]["shared_endpoint"], 1)
         after[-1] = row(2, 6, shot=1)
         self.assertEqual(compare_frames(before, after)["links_including_short_gaps"], 0)
+        self.assertEqual(compare_frames(before, after)["change_audit"]["after"]["changes"], 0)
         long_gap = [row(i, tid) for i, tid in enumerate([1, None, None, None, 2])]
         self.assertEqual(compare_frames(long_gap, long_gap)["links_including_short_gaps"], 0)
 

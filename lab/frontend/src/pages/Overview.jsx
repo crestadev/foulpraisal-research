@@ -302,6 +302,7 @@ export function Summary({ report, manifest, job }) {
           {motion?.observations > 0 && <>
             <p className="font-medium tabular-nums">Speed {fmtFraction(motion.speeds / motion.observations, 1)} · Distance {fmtFraction(motion.distances / motion.observations, 1)}</p>
             <p className="hint">Share of {motion.observations.toLocaleString()} player observations with a measurement. Each visible player counts once per frame.</p>
+            {motion.identity_uncertain > 0 && <p className="hint">Movement excludes {motion.identity_uncertain.toLocaleString()} {motion.identity_uncertain === 1 ? "observation" : "observations"} where players shared a box. A question mark after the IDs flags uncertainty. Distance skips the gap.</p>}
           </>}
           {outside > 0 ? <p className="hint">{outside.toLocaleString()} observations fell outside the calibrated area. <Link to="/calibration" className="underline">Mark more widely spaced landmarks</Link> across the same shot.</p>
             : <p className="hint">Speed needs a continuous run of positions. Distance includes only measured movement.</p>}

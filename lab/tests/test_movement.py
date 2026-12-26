@@ -94,6 +94,28 @@ class SpeedDistanceAndMissing(unittest.TestCase):
         self.assertAlmostEqual(row["visible_seconds"], 180 / FPS, delta=0.01)
         self.assertAlmostEqual(row["total_distance"], 177 * 5 / FPS, delta=0.01)
 
+    def test_shared_box_splits_movement_before_fitting_even_with_valid_calibration(self):
+        n = 181
+        positions = path([18.] * n)
+        positions[90:, 0] += 1.5
+        person = track(positions, noise_px=0)
+        person["shared"] = np.arange(n) == 90
+        samples = {}
+        report = rp.analyse_match(timeline(n), {1: person}, cam.CameraMotion.static(n), {0: CAL},
+                                  samples_out=samples)
+        row, s = report["players"]["1"], samples[1]
+        self.assertEqual(row["runs"], 2)
+        self.assertEqual(row["detections"], n)
+        self.assertEqual(row["missing_by_reason"]["identity_uncertain"], 1)
+        self.assertEqual(s["reason"][90], "identity_uncertain")
+        for key in ("xy", "speed_kmh", "cumulative_distance_m"):
+            self.assertTrue(np.isnan(s[key][90]).all())
+        self.assertEqual(s["run_id"][89:92].tolist(), [1, 0, 2])
+        self.assertAlmostEqual(row["total_distance"], 178 * 5 / FPS, delta=.01)
+        self.assertAlmostEqual(row["avg_speed_kmh"], 18., delta=.01)
+        rp.analyse_match(timeline(n), {1: person}, cam.CameraMotion.static(n), {}, samples_out=samples)
+        self.assertEqual(samples[1]["reason"][90], "segment_not_calibrated")
+
     def test_short_track_has_no_frame_measurements(self):
         t = np.arange(46) / 30
         r = mv.analyse_track(t, np.c_[5 * t, t * 0])

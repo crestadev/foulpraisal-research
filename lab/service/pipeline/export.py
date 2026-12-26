@@ -378,16 +378,20 @@ def _visible_tracks(observations, candidates):
 
 
 def _display_people(row, estimates):
-    """Show an unresolved detection once, with no personal measurements or invented ID."""
+    """Draw one outline per unresolved group, even during a brief weak recovery."""
     shared = row.get("shared_boxes", ())
     shared_indices = {item["detection_index"] for item in shared}
     visible = [o for o in row["tracks"] if o.get("detection_index") not in shared_indices]
     occupied = {o["track_id"] for o in visible}
+    groups = {}
     for item in shared:
-        ids = item["candidates"]
+        ids = tuple(item["candidates"])
+        x, y, r, b = row["detections"][item["detection_index"]]["xyxy"]
+        left, top, right, bottom = groups.get(ids, (x, y, r, b))
+        groups[ids] = [min(left, x), min(top, y), max(right, r), max(bottom, b)]
+    for ids, box in groups.items():
         if occupied.isdisjoint(ids):
-            detection = row["detections"][item["detection_index"]]
-            visible.append(dict(candidates=ids, xyxy=detection["xyxy"]))
+            visible.append(dict(candidates=list(ids), xyxy=box))
         occupied.update(ids)
     return _visible_tracks(visible, [e for e in estimates if e["track_id"] not in occupied])
 

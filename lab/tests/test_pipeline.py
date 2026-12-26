@@ -166,6 +166,31 @@ class Calibrated(unittest.TestCase):
         self.assertEqual(self.manifest["input"]["frames"], N)
         self.assertEqual(len(read_csv(self.out / "camera.csv")), N)
 
+    def test_shared_detection_remains_a_tracking_record_but_cannot_supply_movement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "contact"
+            shutil.copytree(self.out, out)
+            frames = out / "raw" / "frames.jsonl"
+            records = [json.loads(line) for line in frames.read_text().splitlines()]
+            row = records[N // 2]
+            first, second = row["tracks"][:2]
+            row["shared_boxes"] = [dict(detection_index=first["detection_index"],
+                                         candidates=[first["track_id"], second["track_id"]], withheld=False)]
+            row["tracks"].remove(second)
+            records[0].pop("shared_boxes", None)  # older records remain readable
+            frames.write_text("".join(json.dumps(r) + "\n" for r in records))
+            report = run.reanalyse(out, {"0": self.scene.payload()})
+            self.assertEqual(report["motion_coverage"]["identity_uncertain"], 1)
+
+            def disputed(r):
+                return int(r["frame"]) == row["frame"] and int(r["track_id"]) == first["track_id"]
+
+            item, = filter(disputed, read_csv(out / "tracks.csv"))
+            self.assertEqual(item["movement_reason"], "identity_uncertain")
+            for field in ("pitch_x_m", "pitch_y_m", "speed_kmh", "cumulative_distance_m", "run_id"):
+                self.assertEqual(item[field], "")
+            self.assertFalse(any(map(disputed, read_csv(out / "movement_observations.csv"))))
+
     def test_provenance_separates_scripted_detections_from_model_inference(self):
         stages_ = self.manifest["stages"]
         self.assertEqual(stages_["detector"]["kind"], "scripted_synthetic")

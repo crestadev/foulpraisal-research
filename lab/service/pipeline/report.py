@@ -45,6 +45,14 @@ def analyse_match(timeline, tracks, camera, calibrations, ball=None, cfg=mv.Move
     for pid, tr in tracks.items():
         frames = np.asarray(tr["frames"], int)
         xy, reason = mv.project_samples(frames, tr["foot_px"], camera, calibrations, cfg.include_extrapolated)
+        # A box may keep the tracker alive without identifying whose feet are visible.
+        # Split the run here, before smoothing, distances, heatmaps and ball control.
+        if tr.get("shared") is not None:
+            mask = np.asarray(tr["shared"], dtype=bool)
+            xy[mask] = np.nan
+            for i in np.flatnonzero(mask):
+                # Retain any independent camera or calibration failure.
+                reason[i] = reason[i] or "identity_uncertain"
         res = mv.analyse_track(timeline.t[frames], xy, cfg, frames=frames, segments=camera.segment[frames])
         if samples_out is not None:
             samples_out[pid] = dict(frames=frames, t=timeline.t[frames], xy=xy, reason=reason, speed_kmh=res["speed_kmh"],

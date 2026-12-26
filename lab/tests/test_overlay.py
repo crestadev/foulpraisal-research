@@ -25,6 +25,14 @@ class Overlay(unittest.TestCase):
         self.assertEqual(export._display_people(row, []), [dict(candidates=[1, 2], xyxy=box)])
         self.assertEqual(export._display_people(dict(tracks=[one]), [estimate]), [one, estimate])
 
+    def test_overlapping_recovery_draws_one_group_and_leaves_raw_boxes_intact(self):
+        boxes = [[20, 30, 45, 90], [30, 25, 53, 87]]
+        row = dict(detections=[dict(xyxy=b) for b in boxes],
+                   tracks=[dict(track_id=i+1, detection_index=i, xyxy=b) for i, b in enumerate(boxes)],
+                   shared_boxes=[dict(detection_index=i, candidates=[1, 2]) for i in range(2)])
+        self.assertEqual(export._display_people(row, []), [dict(candidates=[1, 2], xyxy=[20, 25, 53, 90])])
+        self.assertEqual(boxes, [[20, 30, 45, 90], [30, 25, 53, 87]])
+
     def test_dense_and_edge_labels_stay_separate_and_above_controls(self):
         frame = np.zeros((360, 640, 3), np.uint8)
         boxes = [(-5, 0, 15, 65), (614, 300, 642, 362)] + [(300 + i, 220, 320 + i, 290) for i in range(8)]
