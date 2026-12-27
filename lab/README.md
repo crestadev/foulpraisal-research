@@ -331,6 +331,18 @@ The [evaluation guide](EVALUATION.md) describes the frozen event definition, mat
 
 ## Tests
 
+### Phase 6 verification
+
+The tracking and role update at [`bf38690`](https://github.com/crestadev/foulpraisal-research/commit/bf386905ca4e647e201dfd61ab278515dde3f65e) passed 279 Lab tests, 67 frontend tests and two repository safety checks. The frontend production build succeeded.
+
+| Working directory | Check |
+|---|---|
+| Repository root | `python -B -m unittest discover -s lab/tests` |
+| Repository root | `python -B -m unittest discover -s tests -p test_repository_safety.py` |
+| `lab/frontend` | `npm test` and `npm run build` |
+
+Two local recordings were processed with jersey recognition off. For each recording, the comparison checked the detector outputs, camera registration and calibration against the retained analysis. Both updated annotations decoded end to end. The [licensed recording comparison](FOOTAGE.md#referee-follow-up-on-the-same-segment) reports the role changes and remaining overlap flag. Validation of identity and physical movement on independent matches remains open.
+
 ### Phase 5 verification
 
 From the repository root, `python -B -m unittest discover -s lab/tests` passed 167 tests and `python -B -m unittest discover -s tests` passed 68. In `lab/frontend`, `npm test` passed 52 tests and `npm run build` succeeded. The [evaluation guide](EVALUATION.md#engineering-checks) distinguishes these checks from independent evaluation.
