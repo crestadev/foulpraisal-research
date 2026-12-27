@@ -160,6 +160,18 @@ The `switch_review` section lists each run's raw flags from `change_audit`, incl
 
 Check `needs_review` in each run. It includes both `remaining_flags` and separate `kit_exchange_alerts` for two players swapping apparent colours across a contact. A reciprocal exchange can escape the box comparison entirely. Without a source video all raw flags stay open and kit alerts are unavailable. These are review aids for this kit combination. They cannot verify a player's identity or establish a switch rate.
 
+### Comparing different match recordings
+
+Run `python compare_matches.py FIRST_OUT SECOND_OUT` from `lab` with two completed jobs' `out` directories. Use current calibrated copies with the same processing steps and both jersey options off. Confirm match identity from the source records. Different file hashes alone cannot distinguish two matches from two encodes of the same play.
+
+The command reads saved files, verifies checksums and compares model fingerprints, association settings, pitch dimensions and processing options. It prints aggregate JSON. Each recording keeps its own frame rate and track IDs. For a worked example, see the [Ajax v Utrecht movement check](FOOTAGE.md#ajax-v-utrecht-movement-check).
+
+- **Tracking** counts all tracked people. A gap means a track disappeared and returned within a shot. ID flags use isolated links between adjacent frames in the same shot, with the overlap and confidence rules above. Rates use 1,000 observations for gaps and 1,000 eligible links for flags. A change between a player and an official can split one person across two roles. Check the video for both this failure and contacts that the link test misses.
+- **Camera** reports usable frames, landmark fit, pitch coverage and supported adjustments. A tight fit over a small area gives little evidence about projection farther away.
+- **Movement** reports the fraction of player and goalkeeper observations with each metric. Pooled speed uses total observed distance divided by measured player-time, converted to km/h. Metres per measured player-minute use the same denominator. A missing denominator gives `null`. Different play, visibility and tracking errors all affect these values.
+
+### Interface examples
+
 The screenshots show the earlier five-section interface with a generated 120-frame clip. That run used scripted positions and detections, OSNet appearance matching and no jersey recognition. The metrics illustrate the interface only. All frames are synthetic.
 
 | | |
@@ -356,13 +368,13 @@ The table below preserves an earlier run. A subsequent calibration-only rerun pa
 | Frontend unit tests (`npm test`) | 17 | pass |
 | Repository suite (research code, safety) | 68 | passed in the earlier run; not recorded in the final run |
 
-Synthetic results against the original implementation are in `baseline/results/`: calibration and movement before and after, jersey inference parity (bit-identical on all ten checkpoints), and an integrated synthetic run. The real-footage smoke test is blocked on footage authorisation (see FOOTAGE.md).
+Synthetic results against the original implementation are in `baseline/results/`. They cover calibration and movement before and after, jersey inference parity (bit-identical on all ten checkpoints), and an integrated synthetic run. The [licensed recording check](FOOTAGE.md#ajax-v-utrecht-movement-check) covers tracking, calibration and movement with jersey recognition disabled. A broader real-footage evaluation remains pending.
 
 ## Limitations
 
 The full list is in [LIMITATIONS.md](LIMITATIONS.md) and the footage record in [FOOTAGE.md](FOOTAGE.md). In short:
 
-- **Footage.** Quantitative checks use synthetic scenes with known truth, and none is an accuracy benchmark. Two real clips were run locally to diagnose the camera and calibration code. Permission to process or publish them is not established, nothing derived from them is published, and they are not an evaluation.
+- **Footage.** Synthetic scenes have known truth. The licensed match clip has no reference trajectories or labelled identities. Earlier local diagnostics on two private clips remain unpublished.
 - **Calibration coverage.** Marking one penalty area covers about 5% of the pitch. Most players may then be outside the trusted area. Mark spread-out landmarks on several frames of the same shot. A low residual indicates consistency but cannot establish physical accuracy or detect every incorrect pairing.
 - **Camera compensation.** Each frame is registered to its shot by a homography, with measured uncertainty. Heavy motion blur, strong zoom, replays and cuts can end a shot, and a new shot needs its own calibration. The Lab withholds measurements when the camera position is unknown. Registration has not been checked against ground truth on real footage.
 - **Jersey generalisation.** The readers reach their published figures only on research crops of matches the historical model was fitted on. Cross-match accuracy was markedly lower and no independent validation exists. Predictions are advisory and never replace a tracker ID.
@@ -394,7 +406,7 @@ This table summarises licences for orientation. Check the terms of every compone
 - Ultralytics YOLO is AGPL-3.0. Distributing the Lab, or running a modified version for others over a network, carries source obligations unless a commercial licence is held.
 - `imageio-ffmpeg` bundles an FFmpeg executable with libx264 (GPL). Redistributing it carries GPL obligations.
 - SoccerNet data and the research checkpoints fitted on it are held privately under the dataset's access terms.
-- Permission to process or publish the candidate footage is not established ([FOOTAGE.md](FOOTAGE.md)).
+- The original application clips still lack documented permissions. Openly licensed sources are recorded separately in [FOOTAGE.md](FOOTAGE.md).
 
 Footage, survey data, model weights and credentials are never part of the repository. `tests/test_repository_safety.py` enforces this.
 
