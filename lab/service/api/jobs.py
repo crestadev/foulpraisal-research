@@ -13,7 +13,7 @@ import numpy as np
 
 from ..jersey import inference as jr
 from ..jersey.comparison import compare_budget, primary_budget
-from ..pipeline import export, geometry, pan, run, stages
+from ..pipeline import export, geometry, pan, run, stages, touchline
 from ..pipeline import movement as mv
 from . import evaluations, incidents, scans
 from .store import calibration_hash, now, new_id, read_json, sha256_file, write_json
@@ -266,8 +266,10 @@ def copy_verified_inputs(store, original, out, check=None):
         names.append("raw/jersey.json")
     if original.get("refinement") == geometry.METHOD or "raw/geometry.json" in expected:
         names.append("raw/geometry.json")
-    if original.get("refinement") == pan.METHOD or "raw/pan.json" in expected:
+    if original.get("refinement") in (pan.METHOD, touchline.METHOD) or "raw/pan.json" in expected:
         names.append("raw/pan.json")
+    if original.get("refinement") == touchline.METHOD or "raw/touchline.json" in expected:
+        names.append("raw/touchline.json")
     for name in names:
         if name not in expected or not (old / name).is_file():
             raise ValueError(f"Missing source file or checksum for {name}.")
@@ -291,16 +293,22 @@ def run_geometry(mgr, job, control):
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         out = Path(tmp) / "out"
         video = copy_verified_inputs(store, parent, out, control.check)
-        drift = job["refinement"] == pan.METHOD
+        method = job["refinement"]
+        stage, record = {geometry.METHOD: ("geometry", "refinement"),
+                         pan.METHOD: ("pan", "pan_correction"),
+                         touchline.METHOD: ("touchline", "touchline_correction")}[method]
         has_geometry = (out / "raw/geometry.json").exists()
-        if (out / "raw/pan.json").exists() or (has_geometry and not drift):
+        has_pan = (out / "raw/pan.json").exists()
+        if ((out / "raw/touchline.json").exists() or has_pan != (method == touchline.METHOD)
+                or (has_geometry and method == geometry.METHOD)):
             raise ValueError("Choose the source analysis to avoid repeating a correction.")
         control.report("analytics", 0, 1)
-        if drift:
+        if method in (pan.METHOD, touchline.METHOD):
             adjusted = payloads
             times = read_json(out / "manifest.json")["timeline"]["t"]
-            evidence = pan.measure(video, out / "raw", payloads, times, control)
-            write_json(out / "raw/pan.json", evidence)
+            measure = touchline.measure if method == touchline.METHOD else pan.measure
+            evidence = measure(video, out / "raw", payloads, times, control)
+            write_json(out / "raw" / f"{stage}.json", evidence)
         else:
             adjusted, evidence = geometry.refine_frames(video, out / "raw", payloads, control)
             evidence["source_calibration_hash"] = calibration_hash(payloads)
@@ -318,15 +326,17 @@ def run_geometry(mgr, job, control):
                                    run.build_calibrations(adjusted, records.camera)[0])
             write_json(out / "annotated_meta.json", overlay_metadata(meta, cfg.layers))
         manifest = read_json(out / "manifest.json")
-        manifest["stages"]["pan" if drift else "geometry"] = job["refinement"]
+        manifest["stages"][stage] = method
         reused = ["timeline", "camera", "tracks", "teams"]
         if job["config"].get("jersey"):
             reused.append("jersey")
-        if drift:
+        if method != geometry.METHOD:
             reused.append("calibration")
             if has_geometry:
                 reused.append("geometry")
-        manifest["pan_correction" if drift else "refinement"] = dict(
+            if has_pan:
+                reused.append("pan")
+        manifest[record] = dict(
             source_job=parent["id"], source_processing=manifest["processing"],
             source_checksums_sha256=sha256_file(source_dir / "out/checksums.json"), reused=reused)
         manifest["processing"] = dict(total_seconds=round(time.perf_counter()-started, 3), models_run=False)

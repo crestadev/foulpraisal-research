@@ -237,6 +237,28 @@ class Api(unittest.TestCase):
             self.assertFalse(saved["manifest"]["processing"]["models_run"])
             self.assertEqual(saved["report"]["pan"]["method"], "pitch_pan_v1")
             self.assertEqual(client.post(child+"/reanalyse").json()["report"]["pan"], saved["report"]["pan"])
+            self.assertEqual(client.post(url+"/refine-touchline").status_code, 409)
+            original_hashes = {p: store_mod.sha256_file(p) for p in directory.rglob("*") if p.is_file()}
+            response = client.post(child+"/refine-touchline")
+            self.assertEqual(response.status_code, 202, response.text)
+            edge = wait(client, response.json()["id"])
+            self.assertEqual(edge["status"], "succeeded", edge.get("error"))
+            self.assertTrue(edge["freshness"]["annotated"]["fresh"])
+            self.assertEqual(edge["derived_from"], corrected["id"])
+            edge_dir = store.job_dir(edge["id"])
+            self.assertTrue((edge_dir / "out/raw/touchline.json").is_file())
+            for p in (directory / "out/raw").iterdir():
+                self.assertEqual(store_mod.sha256_file(edge_dir / "out/raw" / p.name), original_hashes[p])
+            self.assertEqual(original_hashes, {p: store_mod.sha256_file(p) for p in directory.rglob("*") if p.is_file()})
+            path = f"/api/jobs/{edge['id']}"
+            for action in ("/correct-pan", "/refine-geometry", "/refine-touchline"):
+                self.assertEqual(client.post(path+action).status_code, 409)
+            final = client.get(path+"/report").json()
+            self.assertFalse(final["manifest"]["processing"]["models_run"])
+            self.assertIn("pan", final["manifest"]["touchline_correction"]["reused"])
+            self.assertEqual(final["manifest"]["pan_correction"], saved["manifest"]["pan_correction"])
+            self.assertEqual(final["report"]["pan"]["touchline"]["method"], "far_touchline_v1")
+            self.assertEqual(client.post(path+"/reanalyse").json()["report"]["pan"], final["report"]["pan"])
         self.assertEqual(before, {p: store_mod.sha256_file(p) for p in folder.rglob("*") if p.is_file()})
 
     def test_05_raw_inspector_pagination(self):

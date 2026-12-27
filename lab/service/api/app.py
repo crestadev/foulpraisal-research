@@ -25,7 +25,7 @@ from .. import evaluation, foul
 from ..jersey import inference as jr, visible
 from ..pipeline import calibration as cal
 from ..pipeline import camera as cam
-from ..pipeline import export, geometry, pan, run
+from ..pipeline import export, geometry, pan, run, touchline
 from ..pipeline.stages import DETECTOR_FLOOR
 from . import raw as rawmod
 from . import evaluations, incidents, research, scans
@@ -874,7 +874,11 @@ def create_app(settings=None):
         if mgr.busy(job_id):
             raise HTTPException(409, "A job is using this analysis")
         raw = out_dir(job_id) / "raw"
-        if (job.get("refinement") == pan.METHOD or (raw / "pan.json").exists()
+        has_pan = (raw / "pan.json").exists()
+        if method == touchline.METHOD and not has_pan:
+            raise HTTPException(409, "Choose a copy with camera drift correction first.")
+        if (job.get("refinement") == touchline.METHOD or (raw / "touchline.json").exists()
+                or (method != touchline.METHOD and (has_pan or job.get("refinement") == pan.METHOD))
                 or (method == geometry.METHOD and (job.get("refinement") or (raw / "geometry.json").exists()))):
             raise HTTPException(409, "Choose the source analysis to avoid repeating a correction.")
         payloads = read_json(store.job_dir(job_id) / "calibrations.json")
@@ -896,6 +900,11 @@ def create_app(settings=None):
     @locked(edit_lock)
     def correct_pan(job_id: str):
         return queue_refinement(job_id, pan.METHOD)
+
+    @app.post("/api/jobs/{job_id}/refine-touchline", status_code=202)
+    @locked(edit_lock)
+    def refine_touchline(job_id: str):
+        return queue_refinement(job_id, touchline.METHOD)
 
     # ------------------------------------------------------------ annotated video
     @app.post("/api/jobs/{job_id}/annotate", status_code=202)
@@ -953,7 +962,8 @@ def create_app(settings=None):
             if p.is_file() and p.suffix in (".csv", ".json", ".mp4") and not p.name.endswith(".tmp") and p.name not in ("annotated.partial.mp4",):
                 table[p.name] = p
         for name, rel in (("raw-frames.jsonl", "raw/frames.jsonl"), ("raw-jersey.json", "raw/jersey.json"), ("raw-teams.json", "raw/teams.json"),
-                          ("raw-camera-segments.json", "raw/camera_segments.json"), ("raw-pan.json", "raw/pan.json")):
+                          ("raw-camera-segments.json", "raw/camera_segments.json"), ("raw-pan.json", "raw/pan.json"),
+                          ("raw-touchline.json", "raw/touchline.json")):
             if (out / rel).is_file():
                 table[name] = out / rel
         return table
