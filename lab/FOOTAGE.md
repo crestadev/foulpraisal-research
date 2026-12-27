@@ -34,6 +34,27 @@ Run YOLO26 with OSNet and ByteTrack, the default confidence settings and both je
 
 Small player boxes (median height 25.5 px), intermittent detections and changes in role labels limit the interpretation. Counts are based on the saved assignments. There are no independent identity or movement labels. The next check should follow officials through role changes and players through overlaps, keeping all original flags visible. No match-level accuracy claim follows from this short view.
 
+### Referee follow-up on the same segment
+
+The retained run above provided the development case for `lab-2.11`. Both runs used the same source, full-frame detections, camera registration, calibration and movement settings with jersey recognition off. The comparison below uses saved outputs without altering the earlier run.
+
+| Diagnostic | Retained | Updated |
+|---|---:|---:|
+| People observed across all frames, including officials | 9,349 | 9,377 |
+| Gaps followed by the same ID returning | 62 | 43 |
+| ID changes on the 8,458 adjacent links available in both runs | 6 | 1 |
+| Of those, changes between player and official roles | 5 | 0 |
+| Player-labelled tracks with sufficient measured time | 23 of 37 | 22 of 31 |
+| Player observations with speed | 7,016 of 9,109 | 6,993 of 8,798 |
+| Player observations with distance | 7,931 of 9,109 | 7,835 of 8,798 |
+| Measured player-seconds | 263.15 | 260.05 |
+| Observed distance | 266.38 m | 262.41 m |
+| Pooled speed / peak speed | 3.64 / 22.45 km/h | 3.63 / 22.45 km/h |
+
+The central referee retained one ID over 408 observed frames. The five earlier role changes kept matched observations on both sides. The remaining flag involves two overlapping players. Their earlier IDs reappear after separation. For the assistant referee, the additional role check corrected two fragments while retaining five distinct IDs across gaps. Comparing the runs immediately before and after that check showed identical raw tracking rows.
+
+The updated player table excludes the official previously credited with 4.02 m. Other tracking changes also affect the total. The smaller denominator increases coverage percentages even though fewer observations have player measurements. This is a development check on footage used to diagnose the problem. Validation needs other matches with labelled officials, players and occlusions.
+
 ## Historical diagnostics of the two MP4 files
 
 Status on 6 December 2026. Two clips were run locally by the repository owner to diagnose the camera and calibration code: a 74 s clip at 1280×720 and a short clip at 1920×1080. Neither has an established source or permission to process, so the rows above are unchanged and nothing derived from the clips is published. The runs found problems (camera tracking lost during a fast pan, calibration covering a small part of the pitch) that are described in [LIMITATIONS.md](LIMITATIONS.md). They are not an accuracy evaluation, and no figure from them appears in this repository.

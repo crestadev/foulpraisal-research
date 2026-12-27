@@ -101,6 +101,14 @@ For an already confirmed pair, a short upper-body detection can trigger a final 
 
 Overview counts otherwise usable observations excluded for uncertain identity. In `tracks.csv` those rows have reason `identity_uncertain` and blank pitch and movement fields. Camera and calibration failures retain their original reason. Previous saved reports stay unchanged. See [tracking limitations](LIMITATIONS.md) for the conditions.
 
+### Checking referee and player labels
+
+New analyses resolve a single role for each track before assigning teams or computing movement. With appearance matching enabled, a recent, isolated track can keep its ID through a conflicting referee or player detection. The predicted position, shirt colour and appearance must agree. A weak detection can only continue a recent observation under tighter spatial limits. It cannot vote for a referee role.
+
+Open **Raw inference** and expand **Track role** for a disputed track. The row shows the role used for the overlay and analytics. An amber frame label shows a conflicting detector classification. The expanded row gives the primary detection counts and any supporting official tracks. The API exposes `frame_class`, `track_class`, `primary_votes`, `role_reason` and `supporting_official_tracks` in the raw frame response. Older analyses still show their saved labels.
+
+The Lab excludes officials from the player table, movement estimates and jersey reader. Check the underlying detections and the video on both sides of a gap. Several track IDs can still represent one official. The [role checks](LIMITATIONS.md) never insert a missing position or stitch IDs across an absence. To apply them to old footage, run a fresh analysis and keep the earlier copy for [comparison](#comparing-tracking-runs).
+
 ### Individual speed and distance
 
 In **Player review**, compare measured time with time in view. The clip percentage uses measured time divided by the full clip duration. Average speed uses only the distance and time counted for that track. When a player disappears or their feet are hidden, the chart breaks. Accumulated distance resumes from the last measured total without charging for the gap.
