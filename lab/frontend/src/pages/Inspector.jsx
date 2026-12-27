@@ -42,6 +42,26 @@ function FrameView({ jobId, frame, record }) {
   return <canvas ref={canvas} className="block h-auto w-full rounded-md border border-slate-300 bg-slate-100 dark:border-slate-700 dark:bg-slate-900" aria-label={`Frame ${frame}`} />;
 }
 
+export function TrackRole({ track }) {
+  const { track_class: role, frame_class: label, primary_votes: votes, role_reason: reason } = track;
+  const disagrees = label && role && label !== role;
+  const peers = track.supporting_official_tracks || [];
+  const summary = <>{role || MISSING}{disagrees && (
+    <span className="ml-1 text-amber-700 dark:text-amber-300">Frame · {label}</span>
+  )}</>;
+  if (!votes || (!disagrees && Object.keys(votes).length <= 1 && !peers.length)) return summary;
+  return (
+    <details>
+      <summary className="cursor-pointer whitespace-nowrap">{summary}</summary>
+      <div className="mt-1 w-52 whitespace-normal text-slate-600 dark:text-slate-300">
+        <div>Primary detections · {Object.entries(votes).map(([key, count]) => `${count} ${key}`).join(", ")}</div>
+        {reason === "repeated_referee_support" && <div>Repeated referee detections in separate time windows.</div>}
+        {peers.length > 0 && <div>Matching official tracks {peers.map(id => `#${id}`).join(", ")}. IDs remain separate.</div>}
+      </div>
+    </details>
+  );
+}
+
 function FrameDetail({ record }) {
   if (!record) return null;
   const c = record.camera;
@@ -61,14 +81,14 @@ function FrameDetail({ record }) {
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead><tr className="border-b border-slate-200 dark:border-slate-700">
-              {["Track", "Class", "Team", "Det. conf", "IoU", "Appearance cos.", "Pitch (m)", "Projection", "Jersey suggestion"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+              {["Track", "Track role", "Team", "Det. conf", "IoU", "Appearance cos.", "Pitch (m)", "Projection", "Jersey suggestion"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {record.tracks.map((t) => {
                 const budget = preferredBudget(t.jersey);
                 const j = t.jersey?.[budget];
                 return (
                   <tr key={t.track_id}>
-                    <td className="td font-medium">#{t.track_id}</td><td className="td">{t.track_class}</td>
+                    <td className="td font-medium">#{t.track_id}</td><td className="td"><TrackRole track={t} /></td>
                     <td className="td" title={t.team_status}><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: TEAM[t.team || 0]?.color }} />{t.team || "—"}</td>
                     <td className="td">{fmt(t.conf, 2)}</td><td className="td">{fmt(t.iou, 2)}</td><td className="td">{fmt(t.appearance_cosine, 3)}</td>
                     <td className="td">{t.projection?.x_m != null ? `${t.projection.x_m.toFixed(1)}, ${t.projection.y_m.toFixed(1)}` : MISSING}</td>
