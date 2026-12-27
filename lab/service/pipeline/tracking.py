@@ -160,7 +160,7 @@ class ByteTrackAssociator:
         self.weak_limit = max(1, round(frame_rate * .24))
         self.w_app = w_app / (w_iou + w_app) if w_iou + w_app else 0.
         self.app_thresh = app_thresh
-        self.provenance = dict(name="ByteTrack with camera compensation", policy="lab-2.10", frame_rate=frame_rate,
+        self.provenance = dict(name="ByteTrack with camera compensation", policy="lab-2.11", frame_rate=frame_rate,
                                w_iou=w_iou, w_app=w_app, cosine_distance_limit=app_thresh,
                                shirt_chroma="median Cr/Cb for nearby alternatives" if self.w_app else None,
                                max_gap_frames=self.max_gap, weak_limit_frames=self.weak_limit,

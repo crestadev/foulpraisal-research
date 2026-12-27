@@ -6,6 +6,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from service.pipeline.stages import ByteTrackAssociator, GOALKEEPER, PLAYER, REFEREE
+from service.pipeline.camera import CameraMotion
+from service.pipeline.role_support import RoleEndpoints, referee_support
 from service.pipeline.tracking import RoleVotes
 
 
@@ -46,7 +48,7 @@ class RoleContinuity(unittest.TestCase):
 
     def test_no_handoff_when_another_track_or_box_is_close(self):
         t = established()
-        result = t.update([[40, 50, 60, 110], [48, 50, 68, 110]], [.9, .9], np.ones((2, 2)),
+        result = t.update([[40, 50, 60, 110], [48, 50, 68, 110]], [.9, .9], np.float32([[1, 0]]*2),
                           [REFEREE, REFEREE], [True, True], {"segment": 0}, shirts=[[100, 135]]*2)
         self.assertEqual(result, [])
         t = ByteTrackAssociator(25)
@@ -91,3 +93,58 @@ class TrackRole(unittest.TestCase):
         for i in range(12):
             votes.observe(i, "referee" if i < 5 else "player", i < 5)
         self.assertEqual(votes.resolve(), ("referee", "primary_majority"))
+
+
+class OfficialFragments(unittest.TestCase):
+    def setUp(self):
+        n = 250
+        self.camera = CameraMotion(np.c_[np.arange(n), np.zeros(n)], ["ok"]*n, [None]*n,
+                                   np.zeros(n, int), np.ones(n), np.ones(n), np.zeros(n))
+        self.ends, self.votes = {}, {}
+        self.add(1, 0, 20, "referee")
+        self.add(2, 66, 84, "player")
+        self.add(3, 110, 130, "referee")
+
+    def add(self, tid, start, stop, label, dx=0, colour=(110, 122), feature=(1., 0.)):
+        self.ends[tid], self.votes[tid] = RoleEndpoints(), RoleVotes(25)
+        for f in range(start, stop):
+            self.votes[tid].observe(f, label, True)
+            x = 60 + f + dx
+            self.ends[tid].observe(f, [x, 30, x+14, 70], np.asarray(feature), colour)
+
+    def resolve(self):
+        return referee_support(self.ends, self.votes, self.camera, 25, .5)
+
+    def test_two_official_fragments_support_a_role_without_joining_tracks(self):
+        self.assertEqual(self.resolve(), {2: [1, 3]})
+        self.assertEqual(self.ends[2].start[0], 66)
+        self.assertEqual(self.ends[2].end[0], 83)
+        self.assertEqual(self.votes[2].primary, {"player": 18})
+        self.add(3, 110, 130, "player")
+        self.assertEqual(self.resolve(), {})
+
+    def test_reject_ambiguous_returns_across_a_pan(self):
+        self.add(4, 68, 82, "player", dx=2)
+        self.assertEqual(self.resolve(), {})
+
+    def test_no_support_across_a_cut_camera_loss_or_long_absence(self):
+        self.camera.state[50] = "unknown"
+        self.assertEqual(self.resolve(), {})
+        self.camera.state[50] = "ok"
+        self.camera.segment[100:] = 1
+        self.assertEqual(self.resolve(), {})
+        self.camera.segment[100:] = 0
+        self.add(3, 190, 210, "referee")
+        self.assertEqual(self.resolve(), {})
+
+    def test_reject_conflicting_position_appearance_and_goalkeeper_votes(self):
+        for change in [dict(dx=25), dict(colour=(135, 120)), dict(feature=(.6, .8)), dict(colour=None)]:
+            self.add(2, 66, 84, "player", **change)
+            self.assertEqual(self.resolve(), {})
+        self.add(2, 66, 84, "goalkeeper")
+        self.assertEqual(self.resolve(), {})
+
+    def test_brief_referee_votes_do_not_override_a_player(self):
+        self.add(1, 0, 4, "referee")
+        self.add(3, 110, 113, "referee")
+        self.assertEqual(self.resolve(), {})

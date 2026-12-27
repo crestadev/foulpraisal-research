@@ -75,6 +75,7 @@ def frames(out, offset, limit):
                 t["track_class"] = teams.get(tid, {}).get("cls")
                 t["role_reason"] = teams.get(tid, {}).get("role_reason")
                 t["primary_votes"] = teams.get(tid, {}).get("primary_votes")
+                t["supporting_official_tracks"] = teams.get(tid, {}).get("supporting_official_tracks", [])
                 t["team_status"] = teams.get(tid, {}).get("status")
                 t["projection"] = proj.get(r["frame"], {}).get(tid)
                 arms = (jersey.get(tid) or {}).get("arms", {})

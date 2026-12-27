@@ -29,6 +29,7 @@ from . import report as rp
 from . import stages as st
 from .camera import CameraConfig, CameraMotion, CameraTracker
 from .contacts import ContactResolver
+from .role_support import RoleEndpoints, referee_support
 from .tracking import RoleVotes, shirt_chroma
 
 SCHEMA = "foulpraisal-lab-output/1"
@@ -134,6 +135,7 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
         associator.provenance.update(contact_resolution=resolver.stats)
     camera = CameraTracker(config.camera)
     votes, colours, seen = defaultdict(lambda: RoleVotes(timeline.fps)), defaultdict(list), Counter()
+    endpoints = defaultdict(RoleEndpoints)
     width = height = None
     index = 0
     with (raw_dir / "frames.jsonl").open("w", encoding="utf-8") as out:
@@ -182,6 +184,12 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
                 j = o["detection"]
                 cls = st.CLASS_NAMES[int(d.cls[keep[j]])]
                 votes[o["track_id"]].observe(index, cls, strong[j])
+                if associator is not None and config.tracker_w_app > 0:
+                    # Primary boxes precede all weak boxes in keep. Never learn
+                    # an appearance from a recovery or an unresolved contact.
+                    clear = strong[j] and not any(j == ix for ix, _, _ in associator.shared)
+                    feature = feats[j] if clear and feats is not None else None
+                    endpoints[o["track_id"]].observe(index, o["xyxy"], feature, shirts[j])
                 if cls == "player" and strong[j]:
                     seen[o["track_id"]] += 1
                     if seen[o["track_id"]] % config.colour_every == 1 and len(colours[o["track_id"]]) < config.colour_max:
@@ -215,11 +223,16 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
         raise ValueError(f"Decoded {index} frames but the timeline has {timeline.n}")
     motion = camera.finish()
     decisions = {tid: v.resolve() for tid, v in votes.items()}
+    support = referee_support(endpoints, votes, motion, timeline.fps, config.tracker_app_thresh)
+    for tid in support:
+        decisions[tid] = ("referee", "matching_official_fragments")
     classes = {tid: cls for tid, (cls, _) in decisions.items()}
     teams = st.assign_teams(colours, classes)
     for tid, t in teams.items():
         t.update(cls=classes[tid], colour_samples=len(colours.get(tid, [])),
                  primary_votes=dict(votes[tid].primary), role_reason=decisions[tid][1])
+        if tid in support:
+            t["supporting_official_tracks"] = support[tid]
     (raw_dir / "teams.json").write_text(json.dumps({str(k): v for k, v in teams.items()}, indent=1, allow_nan=False))
     (raw_dir / "camera_segments.json").write_text(json.dumps(motion.segments, indent=1))
     return dict(frames=index, width=width, height=height, tracks=len(classes),
