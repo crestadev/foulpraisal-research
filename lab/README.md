@@ -134,6 +134,16 @@ The `pan` section of the report lists sampled and corrected frames, accepted che
 
 The copy stores the per-frame adjustments and check scores in `raw/pan.json`. The manifest records its source and the inputs it reused. Run `python -m unittest discover -s tests -p test_pan.py` from `lab` to test a known pan, missing markings, interruptions and recalibration without model inference.
 
+### Checking the far touchline
+
+Open a **Camera drift** copy with supported adjustments. Choose **Refine far touchline** in **Overview**. The Lab makes a new analysis and annotated video from the saved tracks, boots, camera estimates and jersey settings. Choose **Show source analysis** to compare them. A local client can use `POST /api/jobs/{job_id}/refine-touchline`.
+
+The Lab looks for paint on the distant sideline in the frames used for camera drift correction. It masks detections and tracks, groups the remaining pixels into strips and fits a shallow curve to the vertical offsets. It reserves one strip in three to check agreement. Adjacent frames must give consistent evidence. Missing support, camera gaps and shot boundaries break the adjustment.
+
+The curve adjusts the pitch overlay vertically by at most five pixels. The effect tapers to zero at a line 12 m infield. Movement calculations apply the inverse adjustment to measured pixels before projecting them onto the pitch. The video, tracked boxes, original foot pixels and midfield mapping stay unchanged. Speeds near the boundary of the adjusted area can also depend on neighbouring positions through the existing smoothing step.
+
+Check `pan.touchline` in the report for coverage and mean absolute vertical mismatch on the reserved strips. This score caps errors at three pixels and helps select adjustments. For a separate check, inspect other frames at the halfway-line crossing and several positions along the touchline. Check apparent movement of the same landmark across frames as well as its alignment. The local copy stores parameters and strip checks in `raw/touchline.json`. Run `python -m unittest discover -s tests -p test_touchline.py` from `lab` for synthetic checks of the correction and its inverse.
+
 ### Comparing tracking runs
 
 To compare two local analyses, run `python compare_tracking.py OLD_OUT NEW_OUT` from `lab` with the two jobs' `out` directories. The script checks the recording, frame alignment and saved detections before counting gaps and jumps for all tracked people, including officials. It also checks ID changes between consecutive detections with confidence ≥0.40 in the same shot. Each link between detections and each match to both runs must have box intersection over union ≥0.50 with no alternative above 0.30 in either direction. This proxy misses many crowded crossings. Inspect the players before and after an overlap to check who kept each ID.
