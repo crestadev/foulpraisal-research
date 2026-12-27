@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="292" viewBox="0 0 1000 292" role="img" aria-labelledby="title desc">
+<title id="title">Tracking through gaps and changes of role</title>
+<desc id="desc">Ajax v Utrecht   ·   14 seconds   ·   8,458 shared links for ID checks   ·   Jersey recognition off</desc>
+<rect x="1" y="1" width="998" height="290" rx="16" fill="#f8fbfd" stroke="#d2e0e9"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="34" y="45" fill="#112e47" font-size="29" font-weight="700" text-anchor="start">Tracking through gaps and changes of role</text>
+<text x="34" y="77" fill="#465e75" font-size="19" font-weight="400" text-anchor="start">Ajax v Utrecht   ·   14 seconds   ·   8,458 shared links for ID checks   ·   Jersey recognition off</text>
+<text x="34" y="127" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">Gaps before an ID returns</text>
+<text x="34" y="167" fill="#465e75" font-size="17" font-weight="400" text-anchor="start">Earlier</text>
+<rect x="116" y="150" width="153.00" height="20" rx="4" fill="#e5edf4"/>
+<rect x="116" y="150" width="153.00" height="20" rx="4" fill="#697f97"/>
+<text x="311" y="168" fill="#697f97" font-size="22" font-weight="700" text-anchor="end">62</text>
+<text x="34" y="212" fill="#465e75" font-size="17" font-weight="400" text-anchor="start">Updated</text>
+<rect x="116" y="195" width="153.00" height="20" rx="4" fill="#e5edf4"/>
+<rect x="116" y="195" width="106.11" height="20" rx="4" fill="#007565"/>
+<text x="311" y="213" fill="#007565" font-size="22" font-weight="700" text-anchor="end">43</text>
+<text x="354" y="127" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">ID change flags</text>
+<text x="354" y="167" fill="#465e75" font-size="17" font-weight="400" text-anchor="start">Earlier</text>
+<rect x="436" y="150" width="153.00" height="20" rx="4" fill="#e5edf4"/>
+<rect x="436" y="150" width="153.00" height="20" rx="4" fill="#697f97"/>
+<text x="631" y="168" fill="#697f97" font-size="22" font-weight="700" text-anchor="end">6</text>
+<text x="354" y="212" fill="#465e75" font-size="17" font-weight="400" text-anchor="start">Updated</text>
+<rect x="436" y="195" width="153.00" height="20" rx="4" fill="#e5edf4"/>
+<rect x="436" y="195" width="25.50" height="20" rx="4" fill="#007565"/>
+<text x="631" y="213" fill="#007565" font-size="22" font-weight="700" text-anchor="end">1</text>
+<text x="674" y="127" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">Player / official flags</text>
+<text x="674" y="167" fill="#465e75" font-size="17" font-weight="400" text-anchor="start">Earlier</text>
+<rect x="756" y="150" width="153.00" height="20" rx="4" fill="#e5edf4"/>
+<rect x="756" y="150" width="153.00" height="20" rx="4" fill="#697f97"/>
+<text x="951" y="168" fill="#697f97" font-size="22" font-weight="700" text-anchor="end">5</text>
+<text x="674" y="212" fill="#465e75" font-size="17" font-weight="400" text-anchor="start">Updated</text>
+<rect x="756" y="195" width="153.00" height="20" rx="4" fill="#e5edf4"/>
+<rect x="756" y="195" width="0.00" height="20" rx="4" fill="#007565"/>
+<text x="951" y="213" fill="#007565" font-size="22" font-weight="700" text-anchor="end">0</text>
+<text x="34" y="263" fill="#465e75" font-size="18" font-weight="400" text-anchor="start">Each pair has its own scale. Player / official flags are a subset of all ID change flags.</text>
+</g>
+</svg>

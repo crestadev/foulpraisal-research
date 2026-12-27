@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="342" viewBox="0 0 1000 342" role="img" aria-labelledby="title desc">
+<title id="title">Which objects does the detector miss?</title>
+<desc id="desc">YOLO26s   ·   38 validation images   ·   905 labelled boxes   ·   Bars span 0 to 100%</desc>
+<rect x="1" y="1" width="998" height="340" rx="16" fill="#f8fbfd" stroke="#d2e0e9"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="34" y="45" fill="#112e47" font-size="29" font-weight="700" text-anchor="start">Which objects does the detector miss?</text>
+<text x="34" y="77" fill="#465e75" font-size="19" font-weight="400" text-anchor="start">YOLO26s   ·   38 validation images   ·   905 labelled boxes   ·   Bars span 0 to 100%</text>
+<text x="34" y="124" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">Class</text>
+<text x="223" y="124" fill="#465e75" font-size="18" font-weight="400" text-anchor="end">Boxes</text>
+<text x="270" y="124" fill="#2a5bb2" font-size="20" font-weight="700" text-anchor="start">Precision</text>
+<text x="638" y="124" fill="#007565" font-size="20" font-weight="700" text-anchor="start">Recall</text>
+<text x="34" y="165" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">Player</text>
+<text x="223" y="165" fill="#465e75" font-size="19" font-weight="400" text-anchor="end">754</text>
+<rect x="270" y="149" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="270" y="149" width="226.54" height="18" rx="4" fill="#2a5bb2"/>
+<text x="595" y="165" fill="#2a5bb2" font-size="20" font-weight="700" text-anchor="end">97.2%</text>
+<rect x="638" y="149" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="638" y="149" width="226.51" height="18" rx="4" fill="#007565"/>
+<text x="963" y="165" fill="#007565" font-size="20" font-weight="700" text-anchor="end">97.2%</text>
+<text x="34" y="212" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">Goalkeeper</text>
+<text x="223" y="212" fill="#465e75" font-size="19" font-weight="400" text-anchor="end">27</text>
+<rect x="270" y="196" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="270" y="196" width="215.79" height="18" rx="4" fill="#2a5bb2"/>
+<text x="595" y="212" fill="#2a5bb2" font-size="20" font-weight="700" text-anchor="end">92.6%</text>
+<rect x="638" y="196" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="638" y="196" width="216.39" height="18" rx="4" fill="#007565"/>
+<text x="963" y="212" fill="#007565" font-size="20" font-weight="700" text-anchor="end">92.9%</text>
+<text x="34" y="259" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">Referee</text>
+<text x="223" y="259" fill="#465e75" font-size="19" font-weight="400" text-anchor="end">89</text>
+<rect x="270" y="243" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="270" y="243" width="213.12" height="18" rx="4" fill="#2a5bb2"/>
+<text x="595" y="259" fill="#2a5bb2" font-size="20" font-weight="700" text-anchor="end">91.5%</text>
+<rect x="638" y="243" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="638" y="243" width="206.82" height="18" rx="4" fill="#007565"/>
+<text x="963" y="259" fill="#007565" font-size="20" font-weight="700" text-anchor="end">88.8%</text>
+<text x="34" y="306" fill="#112e47" font-size="20" font-weight="700" text-anchor="start">Ball</text>
+<text x="223" y="306" fill="#465e75" font-size="19" font-weight="400" text-anchor="end">35</text>
+<rect x="270" y="290" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="270" y="290" width="226.32" height="18" rx="4" fill="#2a5bb2"/>
+<text x="595" y="306" fill="#2a5bb2" font-size="20" font-weight="700" text-anchor="end">97.1%</text>
+<rect x="638" y="290" width="233.00" height="18" rx="4" fill="#e5edf4"/>
+<rect x="638" y="290" width="106.51" height="18" rx="4" fill="#007565"/>
+<text x="963" y="306" fill="#007565" font-size="20" font-weight="700" text-anchor="end">45.7%</text>
+</g>
+</svg>

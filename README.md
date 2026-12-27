@@ -1,96 +1,161 @@
 # Foulpraisal Research
 
-Foulpraisal Research studies how reliably computer vision can follow players, measure movement and identify potential fouls in football broadcasts. The local Research Lab brings together object detection, multi-object tracking, player re-identification (ReID), jersey-number recognition and multi-view foul recognition.
+Foulpraisal studies how reliably computer vision can follow players, measure movement and flag possible fouls in football broadcasts. The local Research Lab brings five research streams into one interface.
 
-[Run the Lab](lab/README.md#start) · [Explore the research](#research-portfolio) · [Review the tracking comparison](#referee-tracking-check) · [Read the manuscripts](#manuscript) · [Reproduce the studies](#reproducibility)
+In the [jersey study](#jersey-number-recognition), three readers identified roughly **95%** of numbers on held-out tracks from familiar matches. When each match was held out in turn, pooled accuracy fell to **16–19%**.
 
-**Current status** · Phase 6 improves tracking through overlaps, separates officials from player statistics and adds checks for pitch alignment and camera drift. Phase 5 provides a frozen evaluation workflow for full-match foul spotting. Independent spotting results are still pending.
+**Phase 6 is on `main`.** The Lab can analyse player movement, scan a recording for possible fouls and review a play from up to four angles. Independent full-match spotting results and reference measurements of real player speed and distance are still pending.
 
-## Research portfolio
+[Run the Lab](#research-lab) · [See all nine screenshots](lab/README.md#interface-examples) · [Explore the studies](#research-portfolio) · [Read the drafts](#manuscript) · [Reproduce the figures](#reproducibility)
 
-| Stream | Technical contribution and evidence | Limitation or next evaluation |
-|---|---|---|
-| Object detection | Recovered the four-class YOLO26s configuration and replayed its validation partition: 0.599 mAP50–95 on 38 images and 905 boxes. [Audit](docs/detection-audit.md) | Match groups are unverified, so this is not evidence of match-independent generalisation. Small-object recall and downstream error propagation remain open. |
-| Multi-object tracking | Isolated motion-only ByteTrack association in a controlled 57-sequence test: 72.667% HOTA, 78.905% IDF1 and 2,100 identity switches. [Experiment](experiments/motion-control-002.md) | Input boxes match ground truth exactly; this measures association, not end-to-end tracking from video. |
-| Person re-identification | Recovered the OSNet x0.25 checkpoint and audited crop generation, game-level split leakage, and its appearance/confidence association path. The checkpoint's reported rank-1 of 87.1% is metadata, not an independent result. [Audit](docs/tracking-reid-audit.md) | All three source games occur on both sides of the historical split. Match-disjoint retrieval and tracker comparisons remain open. |
-| Jersey-number recognition | Compared whole-number, digit-compositional and colour-augmented readers with five-frame tracklet aggregation. The best development refit read 178/950 held-out tracklets (18.7%) and 66/475 unfamiliar-kit tracklets, below the registered target of 75/475. [Reports](experiments/jersey-lomo-001/results.md) · [Digit head](experiments/jersey-digit-001/results.md) · [Colour augmentation](experiments/jersey-colour-001/results.md) | These are three-match development comparisons, not independent validation. The focused investigation is described below. |
-| Multi-view foul recognition | Replayed the recovered four-head V7c ensemble on 411 validation incidents: 66.94% balanced accuracy, 0.7093 ROC-AUC and no-foul recall of 20/34. A historical dtype error was identified and corrected. [Analysis](experiments/validation-analysis-001.md) | Foul prevalence is 91.7%; the cohort is small and not established as match-independent. A paired VARS evaluation is blocked on authorised video and annotations. [Protocol](docs/vars-protocol.md) |
-| Camera motion compensation | Registers each shot and uses visible pitch markings to check drift during pans. [Drift correction](lab/README.md#checking-camera-drift-during-pans) | Registration can fail during blur, cuts or rapid zoom. Corrections require sufficient visible paint. |
-| Pitch calibration | Fits a pitch projection from manually paired landmarks and checks its consistency, coverage and alignment with painted lines. [Calibration and foot positions](lab/README.md#checking-pitch-alignment-and-foot-positions) | A small fitting error can coexist with poor alignment far outside the marked area. |
-| Movement analytics | Estimates speed and distance along trusted sections of a player's path. Reports measured time, sprints, heatmaps and estimated ball control. [Movement guide](lab/README.md#individual-speed-and-distance) | Real-match distance and speed still need reference trajectories. Ball control depends on which players and ball positions are visible. |
+| Tactical Analysis | Player review |
+|---|---|
+| ![Eight scripted players and their paths on the calibrated pitch.](lab/docs/screenshots/phase-6/tactical-analysis.png) | ![The selected player in the video and on the pitch, with cumulative distance at the selected frame.](lab/docs/screenshots/phase-6/player-review.png) |
 
-The diagram shows how the components fit together. Each study below evaluates a specific part of the system.
+*The Lab's generated demo supplies positions and track IDs. Select a player on the pitch to inspect the measurements behind a point on their path. [Try the same workflow](lab/README.md#try-the-demo).*
 
-```mermaid
-flowchart LR
-    V1["Broadcast video"] --> D["Object detection<br/>players, ball and officials"]
-    D --> C["Player crops"]
-    C --> R["Person ReID<br/>OSNet appearance embeddings"]
-    D --> T["Multi-object tracking<br/>ByteTrack association"]
-    R --> T
-    T --> Roles["Track role review<br/>players, goalkeepers and officials"]
-    Roles --> Tracks["Player and goalkeeper tracks"]
-    Tracks --> J["Optional jersey reader<br/>advisory identity evidence"]
-    V1 --> M["Camera motion compensation<br/>per-shot homographies"]
-    Tracks --> P["Pitch projection"]
-    M --> P
-    L["Pitch landmark pairs"] --> K["Pitch calibration<br/>homography and diagnostics"]
-    K --> P
-    P --> A["Movement analytics<br/>observed distance and speed"]
-    A --> Lab["Research Lab<br/>inspection and reporting"]
-    V1 --> S["Full-match scan<br/>experimental single-view spotting"]
-    Held["Reserved matches and<br/>blinded event labels"] --> EVAL["Lock cohort, run frozen scanner<br/>and score events"]
-    S --> F["Review candidates<br/>one to four camera views"]
-    V1 --> F
-    V2["Additional incident view(s)"] --> F
-```
+## Contents
+
+- **Use the Lab** · [Getting started](#research-lab) · [Phase 6 changes](#tracking-and-player-movement) · [Referee check](#referee-tracking-check) · [Foul review and evaluation](#full-match-foul-spotting)
+- **Explore the evidence** · [Jersey numbers](#jersey-number-recognition) · [Detection](#object-detection) · [Tracking](#multi-object-tracking) · [Re-identification](#player-re-identification) · [Foul recognition](#multi-view-foul-recognition)
+- **Assess the project** · [Compute costs](#computational-efficiency) · [Limitations](#limitations) · [Next steps](#next-steps) · [Manuscripts](#manuscript) · [Reproducibility](#reproducibility)
 
 ## Research Lab
 
-The [Research Lab](lab/README.md) runs locally. Start with the [requirements](lab/README.md#requirements) and [setup instructions](lab/README.md#install). Real-video analysis needs authorised footage and local model weights. The generated demo can exercise the interface without private footage.
+The [Lab](lab/README.md) runs a FastAPI service and a React interface on one machine. The public checkout includes the application, tests, protocols and aggregate results. Model weights and match footage stay outside Git.
 
-### Phase 6 · Tracking and player movement
+1. **Start locally.** Follow the [requirements](lab/README.md#requirements) and [installation guide](lab/README.md#install), then return to the repository root. On Windows, run `.\lab\start.cmd` and open [localhost on port 8765](http://127.0.0.1:8765/). See [Start](lab/README.md#start) for other systems.
+2. **Try the demo without private models.** Leave `FOULPRAISAL_ORIGINAL_AI` unset. Generate a clip, fill in its known pitch landmarks and analyse with scripted positions and shirt reading off. Open Match Analytics to compare the teams or inspect one track.
+3. **Use your own recording.** Confirm [permission](lab/FOOTAGE.md) and configure the [required local files](lab/README.md#requirements). Calibrate each camera shot for measurements in metres. Foul review runs independently of tracking and calibration. Reserve evaluation matches before any interactive scoring.
 
-| Capability | What changed |
+<details>
+<summary>How video, models and saved records fit together</summary>
+
+```mermaid
+flowchart TD
+    V["Football recording"] --> D["YOLO26s detections"]
+    D --> T["ByteTrack and OSNet<br/>track association and role checks"]
+    T --> J["Optional shirt suggestions"]
+    T --> P["Player positions on the pitch"]
+    V --> C["Camera registration<br/>and pitch landmarks"]
+    C --> P
+    P --> A["Speed, distance and tactical views"]
+    D --> B["Ball observations"]
+    B --> A
+    V --> S["Single-view match scan"]
+    S --> I["Review an incident<br/>with 1–4 views"]
+    X["Selected camera clips"] --> I
+    I --> F["V7c ensemble score"]
+    H["Reserved unseen matches"] --> E["Frozen scan and event matching"]
+    L["Blinded annotations"] --> E
+    E --> R["Full-match evaluation report"]
+```
+
+The Lab saves raw observations, calibration and analysis records separately. Reviewers can compare a revised projection with its source analysis without repeating detection. The [Lab architecture](lab/README.md#architecture) includes the local queue, data flow and export paths.
+
+</details>
+
+### Tracking and player movement
+
+Phase 6 separates what a viewer sees on screen from what counts as an observation. A smooth label can help someone follow the play even when the camera briefly loses the player. That interval contributes no measured distance.
+
+| When reviewing a recording | What to check |
 |---|---|
-| Annotated playback | Labels stay relative to their tracks. Short display-only gaps are marked with an asterisk. Speed and distance appear only when available. Jersey recognition can be switched off. |
-| Crowded encounters | The tracker checks closer views of overlapping players against position, appearance and kit colour. Unresolved contacts stay visible for review and are excluded from individual movement estimates. |
-| Officials | The Lab resolves roles across frames before assigning teams. [Raw inference](lab/README.md#checking-referee-and-player-labels) shows the detector label, final role and supporting evidence when they disagree. |
-| Camera and foot positions | Separate copies let reviewers refine pitch landmarks and visible boot positions, correct camera drift and [check the far touchline](lab/README.md#checking-the-far-touchline) without changing the original analysis. |
-| Comparison tools | [Compare tracking runs](lab/README.md#comparing-tracking-runs) on identical detections or [compare different recordings](lab/README.md#comparing-different-match-recordings) using coverage and rates within each clip. |
+| [Annotated playback](lab/README.md#reading-the-overlay) | Labels stay relative to each track. An asterisk marks a display-only box across a short gap. Missing speed or distance stays blank. A measured zero remains visible. |
+| [Crowded encounters](lab/README.md#comparing-tracking-runs) | The tracker can recheck a close crop against position, appearance and kit colour. Unresolved overlaps show the possible IDs together. Their uncertain positions are excluded from individual measurements. |
+| [Players and officials](lab/README.md#checking-referee-and-player-labels) | The Lab resolves roles across frames before assigning teams. Raw inference keeps the detector label alongside the final role. Officials are excluded from player totals. |
+| [Shirt suggestions](lab/README.md#shirt-numbers-and-track-labels) | Turn reading off or inspect supporting crops. `T` identifies a track and `~` marks an unverified number. A suggestion never replaces a track ID. |
+| [Feet and pitch lines](lab/README.md#checking-pitch-alignment-and-foot-positions) | Compare a separate copy with refined landmarks and visible boot positions. Inspect [drift during pans](lab/README.md#checking-camera-drift-during-pans) and [far touchline alignment](lab/README.md#checking-the-far-touchline) where there is enough visible paint. |
+
+**Read measured time alongside distance.** The Lab fits a separate smooth path to each uninterrupted sequence of trusted pitch positions. Speed follows the slope of the path. Distance accumulates along its turns and pauses at gaps. A player with less usable footage can have a smaller total even if they ran farther. [Measurement rules](lab/README.md#individual-speed-and-distance) · [Compare different recordings](lab/README.md#comparing-different-match-recordings)
 
 ### Referee tracking check
 
-The same 14-second [Ajax v Utrecht recording by FCUFAN](lab/FOOTAGE.md#ajax-v-utrecht-movement-check) was analysed before and after the role changes. Both runs used identical full-frame detections, camera registration and pitch calibration, with jersey recognition off.
+The comparison used the same 14 seconds of [Ajax v Utrecht by FCUFAN](lab/FOOTAGE.md#ajax-v-utrecht-movement-check) ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). Both runs used identical full-frame detections, camera registration and pitch calibration with jersey recognition off.
 
-| Diagnostic | Earlier run | Phase 6 update |
-|---|---:|---:|
-| Gaps followed by the same ID returning | 62 | 43 |
-| ID-change flags on 8,458 adjacent links available in both runs | 6 | 1 |
-| Flags involving a player and an official | 5 | 0 |
-| Player tracks with sufficient measured time | 23 of 37 | 22 of 31 |
+![Gaps fell from 62 to 43. Across 8,458 shared links, ID change flags fell from six to one, including a fall from five to zero involving officials.](docs/figures/phase-6-tracking.svg)
 
-The central referee kept one ID across 408 observed frames. The update removed an official's 4.02 m from the player statistics. The remaining flag involved two overlapping players whose earlier IDs reappeared after separation. **This clip was used for development.** The counts describe tracking behaviour on that clip. Independent identity labels are still needed to measure switch accuracy. [Comparison and limitations](lab/FOOTAGE.md#referee-follow-up-on-the-same-segment)
+The central referee kept one ID over 408 observed frames. The player table stopped counting 4.02 m previously assigned to an official. The remaining flag involved overlapping players whose earlier IDs returned after separation. The assistant referee still had five IDs across gaps.
 
-### Phase 5 · Full-match foul evaluation
+**These are development diagnostics.** A flag identifies a transition worth reviewing. Verifying an identity switch requires labelled identities. The number of player observations also changed. Speed coverage rose from 77.0% to 79.5% even though the number of measured observations fell from 7,016 to 6,993. [Counts, denominators and limitations](lab/FOOTAGE.md#referee-follow-up-on-the-same-segment)
 
-For exploratory review, [scan a recording](lab/README.md#full-match-scan) with the frozen V7c models, inspect ranked candidate clips and open [incident review](lab/README.md#foul-recognition) with up to four camera angles. These workflows run independently of player tracking and pitch calibration.
+### Full-match foul spotting
 
-For an independent study, **reserve unseen matches before using either interactive workflow**. The [evaluator](lab/EVALUATION.md) locks the cohort and blinded labels before scanning. It pairs alerts and reference events one to one, with a primary tolerance of ±3 seconds. It reports precision, recall, F1, false alerts per hour and uncertainty across matches. The 411-incident replay below covers preselected plays. Measuring missed events across entire broadcasts requires complete held-out matches and annotations.
+| [Scan a recording](lab/README.md#full-match-scan) | [Review one play](lab/README.md#foul-recognition) |
+|---|---|
+| ![Full-match scan setup with local V7c model availability and recording selection.](lab/docs/screenshots/phase-6/match-scan.png) | ![Incident review setup for adding camera angles of one play.](lab/docs/screenshots/phase-6/incident-review.png) |
+| The scanner scores three-second windows every 1.5 seconds. It ranks local peaks for human review. | Align one to four views of the same incident. Inspect the sampled frames, head scores and ensemble decision. |
 
-[Engineering checks](lab/README.md#phase-6-verification) · [Known limitations](lab/LIMITATIONS.md) · [Footage and permissions](lab/FOOTAGE.md)
+The [selection rule](lab/README.md#how-moments-are-selected) can miss events or flag replays. An empty timeline cannot rule out fouls. The model does not identify an offender or recommend a sanction.
 
-<img src="lab/baseline/results/screenshots/04-analytics.png" alt="Analytics view of the Research Lab for a generated demonstration scene" width="640">
+**Independent evaluation is implemented and awaiting data.** The [evaluator](lab/EVALUATION.md) locks unseen matches and blinded annotations before scanning. It pairs alerts and reference events one to one within ±3 seconds, then reports precision, recall, F1, false alerts per hour and uncertainty across matches. The [411-incident replay](#multi-view-foul-recognition) starts with selected plays and cannot measure missed events across a broadcast.
 
-*Earlier Lab interface showing generated video and scripted detections. The figures illustrate the analytics display.*
+## Research portfolio
+
+Each study answers a different question. The evaluation unit matters when interpreting a score.
+
+| Stream | Evidence available | What the result covers |
+|---|---|---|
+| [Jersey numbers](#jersey-number-recognition) | Historical reader on two independent matches. Three refits compared on 950 development tracklets. | Recognition from supplied player crops. The best refit read 18.7% across matches. |
+| [Object detection](#object-detection) | YOLO26s validation replay on 38 images and 905 boxes. | Four-class mAP50–95 of 0.599. Source matches remain unverified. |
+| [Multi-object tracking](#multi-object-tracking) | Motion-only ByteTrack control on 57 sequences. | Association with ground-truth boxes. IDF1 reached 78.905%. |
+| [Player re-identification](#player-re-identification) | OSNet training and split audit. | All three source games occur in both training and validation. |
+| [Multi-view foul recognition](#multi-view-foul-recognition) | Four frozen V7c heads replayed on 411 incidents. | Balanced accuracy of 66.94% on selected validation clips. |
+
+## Jersey number recognition
+
+**Can a shirt reader recognise numbers in a match it has never seen?** A tracklet is a sequence of crops of one player. The readers sample frames, score each crop with EfficientNet-B0 and average the probabilities into one decision.
+
+![Frame sampling, EfficientNet-B0 and either a whole-number or digit head produce one tracklet decision.](docs/figures/jersey-reader.svg)
+
+### Independent baseline and failure diagnosis
+
+The [independent baseline](experiments/jersey-independent-001/results.md) tested the historical reader on 128 tracklets from two held-out matches, including 48 labelled unreadable. The reported percentages weight matches equally and restore the proportion of unreadable cases in each match. An explicit unreadable prediction can be correct. Abstaining counts as an error in whole-cohort accuracy.
+
+| Frame policy | Weighted accuracy | Decision coverage | Median CPU time |
+|---|---:|---:|---:|
+| One midpoint | 18.14% | 78.30% | 18.2 ms |
+| Five uniform frames | 21.03% | 70.30% | 48.7 ms |
+| Full tracklet | 20.98% | 71.75% | 3,354 ms |
+
+Five frames cut processing time sharply, but coverage missed the 90% requirement. The one-sided 95% lower bound on the paired accuracy difference was −14.71 percentage points, below the registered −2 point limit. Similar point estimates were insufficient to establish non-inferiority.
+
+The [development diagnosis on game 8](experiments/jersey-game8-diagnosis-001/results.md) separated classification from confidence filtering. With five frames, the correct number ranked first on 120 of 321 readable tracklets. Using every frame raised that to 121. The historical 0.35 and 0.60 thresholds suppressed 58 of the 120 correct candidates. Temperature scaling and alternative decision rules missed the coverage requirements. Low confidence alone cannot tell us whether a shirt is readable.
+
+### Three-model development comparison
+
+Each recipe used one fitting seed and three folds. Each fold trained on two matches and held out the third. The metric here is the first-choice number on **known-number tracklets**. The earlier independent baseline included unreadable cases and used a different scoring rule.
+
+![Five-frame top-1 accuracy by held-out match, kit exposure and whether the number appeared in fitting.](results/jersey-colour-001/comparison.png)
+
+| Five-frame reader | Same-match holdouts | Held-out match | Unfamiliar kit, familiar number | Gains / losses vs previous row |
+|---|---:|---:|---:|---:|
+| [Whole number](experiments/jersey-lomo-001/results.md) | 267/282 | 152/950 (16.0%) | 35/475 | — |
+| [Tens and units](experiments/jersey-digit-001/results.md) | 269/282 | 172/950 (18.1%) | 51/475 | 53 / 33 |
+| [Tens and units with stronger colour augmentation](experiments/jersey-colour-001/results.md) | 269/282 | 178/950 (18.7%) | 66/475 | 61 / 55 |
+
+The same-match column counts fold observations. Each gain is a previously wrong reading corrected on the same held-out tracklet. A loss is the reverse. On game 9 both digit readers got 77 of 324 right, yet switching readers fixed 18 errors and introduced 18 others.
+
+The digit head missed its five-point improvement target. Colour augmentation fell nine readings short of the 75/475 unfamiliar-kit target. **All three readers scored 0/181 on numbers absent from fitting.** The strongest finding is the gap between familiar and unfamiliar matches. Kit, player and match identity overlap here, so the comparison cannot isolate a causal effect of colour. [Paired results](results/jersey-colour-001/verification.json) · [Frozen external protocol](experiments/jersey-external-001/protocol.md)
+
+## Object detection
+
+The recovered YOLO26s detector distinguishes players, goalkeepers, referees and the ball. Its [validation replay](docs/detection-audit.md) found a large difference between detecting people and detecting the ball.
+
+![Precision and recall by class. Player recall was 97.2%, goalkeeper recall 92.9%, referee recall 88.8% and ball recall 45.7%.](docs/figures/detection-by-class.svg)
+
+**Ball tracking remains a weak point.** All 35 labelled balls were small. A separate check at confidence 0.25 and IoU ≥0.50 matched 16 of them. The Lab rejects implausible jumps and can interpolate gaps of at most 0.4 seconds under continuity checks. Interpolation cannot recover evidence of who touched the ball. When the closest player cannot be established reliably, control stays unknown.
+
+All 12 validation filename prefixes also appeared in training. The archive lacks confirmed match groups, so the replay cannot establish generalisation to new fixtures. [Class metrics and size breakdown](results/detection-validation-001/aggregate.json) · [Ball-control limitations](lab/LIMITATIONS.md)
 
 ## Multi-object tracking
 
-The tracking work separates association from detection. A controlled motion-only ByteTrack replay on 57 sequences scored 72.667% HOTA and 78.905% IDF1, with 2,100 identity switches. Its 733,002 input boxes match the ground truth exactly. This isolates association performance. The [Phase 6 clip comparison](#referee-tracking-check) instead follows detections from video and uses unlabelled diagnostic flags. [Controlled experiment](experiments/motion-control-002.md)
+The [motion-only ByteTrack control](experiments/motion-control-002.md) isolated the task of linking boxes over time. All 733,002 input boxes matched ground truth exactly. Across 57 sequences the tracker scored **72.667% HOTA**, **78.905% IDF1** and **2,100 identity switches**. The result excludes detector errors. The [Phase 6 footage check](#referee-tracking-check) uses video detections and unlabelled flags, so the switch counts have different meanings.
 
-The recovered local tracker adds per-track appearance features and confidence-scaled fusion of spatial and appearance costs, with gating for dissimilar features. A separate postprocessor links nearby tracklets using overlap and velocity compatibility, then interpolates short gaps. These mechanisms target identity continuity through temporary occlusion and re-entry; they have not been validated as a complete system on independent match footage.
+<details>
+<summary>Historical tracking configurations and their limits</summary>
 
-The recovered tracking summaries are historical results from the 57-sequence training release, not a controlled detector-to-track evaluation:
+![Recovered tracking metrics at different appearance weights, before and after tracklet postprocessing.](results/tracking-audit-001/historical-sweep.png)
 
 | Recovered configuration | HOTA (%) | IDF1 (%) | MOTA (%) | ID switches |
 |---|---:|---:|---:|---:|
@@ -100,84 +165,95 @@ The recovered tracking summaries are historical results from the 57-sequence tra
 | Fine-tuned OSNet, 50:50 | 76.382 | 84.133 | 95.498 | 1,555 |
 | Fine-tuned OSNet, 50:50, postprocessed | 76.352 | 84.112 | 95.430 | 1,526 |
 
-At 60:40, fine-tuning coincided with 213 fewer switches and a 2.517-point higher IDF1 than the pretrained entry. At 50:50, postprocessing removed 29 switches while slightly lowering HOTA, IDF1 and MOTA. The run summaries lack complete per-run input digests, frame coverage and predictions; the arithmetic check supports consistency with this training release but not identical historical inputs. These scores are not comparable to the motion-only control above, and they do not establish that appearance caused the differences. [Audit and historical results](docs/tracking-reid-audit.md)
+At 50:50, postprocessing coincided with 29 fewer switches and slightly lower HOTA, IDF1 and MOTA. The historical summaries lack complete input hashes, frame coverage and predictions for each run. They cannot support a controlled comparison against the motion-only run or isolate the effect of appearance matching. [Audit](docs/tracking-reid-audit.md)
+
+</details>
 
 ## Player re-identification
 
-The ReID work recovers and audits the fine-tuned OSNet x0.25 crop and training pipeline, then traces how its embeddings enter ByteTrack's appearance/confidence association. The recipe uses identity-balanced metric-learning batches with triplet and classification losses. The checkpoint stores a rank-1 value of 0.8707483, but that is metadata rather than an independently reproduced retrieval result. The default split uses 47 fit and ten validation sequences; all three source games occur on both sides, and query/gallery crops can come from the same track. It therefore does not establish cross-camera or match-independent identity recognition. [Tracking and ReID audit](docs/tracking-reid-audit.md)
+The local tracker combines spatial overlap with appearance features from OSNet x0.25. A visually inconsistent match can be rejected even when the boxes overlap. The [ReID audit](docs/tracking-reid-audit.md) traced how the original player crops, identity labels and appearance features entered this process.
 
-![Historical tracking sweeps across nominal appearance weights, with and without tracklet postprocessing.](results/tracking-audit-001/historical-sweep.png)
+The checkpoint records **87.1% rank-1 retrieval** as historical metadata. All three source games occur on both sides of a split with 47 training sequences and ten validation sequences. Query and gallery images can even come from the same track. An independent test needs separate fixtures and a controlled tracker comparison using identical detections.
 
-*Recovered historical association summaries. Incomplete per-run provenance means these curves cannot isolate the causal effect of fine-tuned ReID or establish an independent optimum.*
+## Multi-view foul recognition
 
-The historical sweep above is an association result, not a standalone ReID retrieval benchmark. The audit documents the engineering changes and their limits; OSNet, metric learning and ByteTrack are prior methods, not novel contributions of this repository. A match-disjoint retrieval study and controlled appearance ablation remain open.
+The [reference replay](experiments/validation-replay-001.md) scores a selected incident by averaging four V7c foul scores at a threshold of 0.50. A historical input-type error appeared on all 29 four-view cases. Padding had promoted shorter inputs to float32. Explicit conversion to float32 allowed the same code path to score all 411 incidents.
 
-## Multi-view foul recognition and action understanding
+![Of 377 fouls, 283 were correctly identified and 94 missed. Of 34 no-foul incidents, 20 were correct and 14 flagged as fouls.](docs/figures/foul-replay.svg)
 
-The foul study treats an incident across multiple broadcast views as a classification example. The recovered four-head V7c ensemble averages its foul scores and uses a 0.50 reference threshold. On the accepted 411-incident replay, balanced accuracy was 0.6694, ROC-AUC 0.7093 and macro F1 0.5550. The cohort contains 377 fouls and 34 no-foul incidents: no-foul recall was 20/34 (0.588), while 94 fouls were missed. Foul prevalence was 91.7%; the score is not calibrated on an independent cohort. [Validation analysis](experiments/validation-analysis-001.md)
+**Balanced accuracy was 66.94%, ROC-AUC 0.7093 and macro F1 0.5550.** The [95% bootstrap interval](results/validation-replay-001/uncertainty.json) for balanced accuracy was 58.27–75.24%. Resampling incidents within each class cannot account for dependence between plays from the same match.
 
-![ROC curve for the recovered foul ensemble on the accepted validation replay.](results/validation-analysis-001/roc.png)
+Fouls made up 91.7% of the cohort. Of 114 predictions of no foul, 94 were actually fouls. This imbalance makes overall accuracy a poor guide to performance on the minority class.
 
-*The ROC curve summarizes the imbalanced validation replay. Performance on new matches and the Lab's raw-video workflow remains unverified. The comparison with VARS still requires authorized video and annotations.*
+The four heads disagreed on 181 incidents. Errors occurred in 68 of those cases and in 40 of the 230 unanimous decisions. Six predictions with confidence of at least 0.90 were wrong. The [validation analysis](experiments/validation-analysis-001.md) also compares camera counts and thresholds. The view groups contain different plays, and threshold exploration reused the validation labels.
 
-This is incident-level foul classification, not a general action-recognition benchmark. The existing analysis also reports head disagreement and performance by view count, but those groups contain different incidents and class mixes; they do not measure the causal benefit of adding a camera. Visual error causes and match independence remain unverified.
+<details>
+<summary>Validation curves, error counts and confidence distributions</summary>
 
-## Player movement and tactical analysis
+| ROC curve | Precision and recall |
+|---|---|
+| ![ROC curve from the 411-incident V7c replay.](results/validation-analysis-001/roc.png) | ![Precision–recall curves for both classes with their prevalence levels.](results/validation-analysis-001/precision-recall.png) |
+| **Confusion matrix** | **Score distributions** |
+| ![Counts of correct and incorrect decisions at 0.50.](results/validation-analysis-001/confusion-matrix.png) | ![Distribution of ensemble scores for correct and incorrect decisions.](results/validation-analysis-001/score-distributions.png) |
 
-The Lab registers frames within each shot using chained homographies. Manual landmark pairs define the pitch projection. Leave-one-out errors and the area covered by landmarks help reviewers judge where the fit is supported. Visible paint can refine the projection during pans. The Lab keeps the previous mapping where evidence is insufficient.
+[Per-class report](results/validation-analysis-001/classification-report.csv) · [Aggregate analysis](results/validation-analysis-001/analysis.json) · [Exploratory thresholds](results/validation-analysis-001/validation-thresholds.csv)
 
-For each uninterrupted run of trusted positions, the Lab fits a smoothing spline. Speed follows the slope of the path and distance follows its turns. A gap breaks the run. **Measured player-time** tells the reader how much of the clip contributed to each estimate. Real-match speed and distance accuracy remain unverified. [Measurement rules](lab/README.md#individual-speed-and-distance)
+</details>
 
-Ball control uses trusted distances from players to the ball. The Lab rejects implausible jumps, interpolates short gaps of at most 0.4 seconds under continuity checks and reports an unknown share when control is unclear. The archived [detector audit](docs/detection-audit.md) measured 45.7% ball recall on only 35 labelled balls. Distant ball detection remains an open problem. [Lab limitations](lab/LIMITATIONS.md)
-
-## Focused investigation: jersey number recognition
-
-This focused investigation asks whether a model that reads shirt numbers well in one match can do so in another. A jersey reader here takes cropped tracklets of a player, samples up to five frames, scores each with an EfficientNet-B0 and averages the probabilities into one decision.
-
-<img src="docs/figures/jersey-reader.svg" alt="Player crops pass through uniform frame sampling, an EfficientNet-B0 backbone and a whole-number or digit head. Frame probabilities are averaged into one tracklet decision." width="760">
-
-The first study tested the recovered reader on two held-out matches. Five frames cut median crop-to-decision time on a CPU from 3,354 ms to 48.7 ms, but accuracy and coverage fell short of the registered criteria. [Report](experiments/jersey-independent-001/results.md) A diagnosis on a reserved third match showed why. The correct number was ranked first on 120 of 321 readable tracklets, so the decision thresholds were not the main problem. They did suppress 58 correct candidates, and confidence separated unreadable tracklets from misread ones only weakly. [Report](experiments/jersey-game8-diagnosis-001/results.md)
-
-The next step was to refit the historical recipe three times from ImageNet weights, each time holding out one of the three matches in the original training release, and then to change one component at a time.
-
-![Five-frame top-1 accuracy of three jersey readers by held-out match and by exposure of the kit and number in fitting.](results/jersey-colour-001/comparison.png)
-
-All three readers identified about 95% of tracklets from a match they had been fitted on and 16–19% of tracklets from a held-out match. Replacing the 100-way output with separate tens and units predictions raised held-out accuracy from 152 to 172 of 950 tracklets, short of the registered five-point improvement. Stronger colour augmentation raised it to 178 and read 66 of 475 tracklets in an unseen kit against a registered target of 75. The paired gain was 61 tracklets against 55 losses. None of the readers ranked an absent number first on any of 181 opportunities. Accuracy depended heavily on whether the same kit and number had been seen together in fitting. [Whole-number refits](experiments/jersey-lomo-001/results.md) · [Digit head](experiments/jersey-digit-001/results.md) · [Colour augmentation](experiments/jersey-colour-001/results.md)
-
-These three matches belong to the release the original classifier was fitted on, so this is development evidence, not independent validation. A frozen protocol for the independent test fixes the checkpoints, decision rules and paired endpoints before any new match is scored. [Protocol](experiments/jersey-external-001/protocol.md)
-
-## Manuscript
-
-The main report is *Robust and Resource-Efficient Computer Vision for Player Tracking, Identity Preservation and Action Recognition in Football Videos*, a preliminary technical report covering the full research portfolio and its component-level evidence. It distinguishes historical results, controlled evaluations and synthetic engineering checks; it does not claim an end-to-end evaluation. [Read the comprehensive report](docs/manuscripts/robust-resource-efficient-computer-vision.md)
-
-The companion manuscript, *Beyond Within-Match Accuracy*, remains a focused investigation of jersey-number recognition and cross-match generalization. It is a working draft and has not been peer reviewed. [Read the jersey study](docs/manuscripts/jersey-cross-match.md)
+The historical VARS scores lack incident identifiers. A [paired comparison](docs/vars-protocol.md) requires authorised videos, a consistent binary mapping and both sets of predictions joined by ID with complete coverage of all 411 incidents.
 
 ## Computational efficiency
 
-Efficiency evidence is component-specific; there is no end-to-end throughput or latency benchmark for detection, tracking, camera compensation and foul recognition together. The controlled motion-only ByteTrack run updated 42,750 frames in 36.30 seconds (0.849 ms per frame) on its recorded CPU, excluding video decoding, detection, feature extraction and evaluation. [Experiment](experiments/motion-control-002.md)
+The timings below measure different operations on their recorded systems. Adding them together would give a misleading estimate of full-video throughput.
 
-For jersey recognition, five uniform frames needed 640 JPEG reads in place of 62,983 for the 128 tracklets of the independent study, which is where the 3,354 ms to 48.7 ms reduction comes from. A serial confidence stop that ended reading early saved only 3.1% of median time against a 20% target. Of the refits, the digit head has 102,480 fewer parameters than the whole-number head, but fitting took 88.7 minutes against 64.7 on one laptop GPU. Because the runs shared a machine, that difference should not be attributed to the method. Inference latency of the refits has not been measured.
+| Component | Recorded cost | Scope |
+|---|---:|---|
+| [YOLO26s](docs/detection-audit.md) | 51.14 ms/image | CPU inference at batch size 32. Excludes video decoding and tracking. |
+| [Motion-only tracking](experiments/motion-control-002.md) | 0.849 ms/frame | 42,750 CPU updates in 36.30 seconds. Excludes detection, feature extraction and evaluation. |
+| [Historical shirt reader](experiments/jersey-independent-001/results.md) | 48.7 ms/tracklet | Five-frame median CPU service time, including crop reads. The full policy read 62,983 JPEGs across 128 tracklets. Five frames needed 640. |
 
-![Weighted accuracy, coverage and unreadable recall of the historical reader beside its measured service time for one, five and all frames.](results/jersey-independent-001/accuracy-and-latency.png)
+![Weighted jersey accuracy, decision coverage and unreadable recall alongside measured service times.](results/jersey-independent-001/accuracy-and-latency.png)
+
+A serial confidence stop saved 3.1% of median time against its 20% target. The [digit refits](experiments/jersey-colour-001/results.md) used 4,033,168 parameters each, down from 4,135,648. Total fitting time across folds was 64.7 minutes for the whole-number reader, 88.7 for the digit reader and 65.7 with stronger colour augmentation. The GPU was shared, and refit inference latency remains unmeasured.
 
 ## Limitations
 
-The refit comparisons use three matches, six squads and one fitting seed per recipe, and tracklets from the same player are correlated. They are reported as counts without intervals. Kit exposure was assessed by eye on sampled crops, and its overlap with player identity cannot be separated here. Every jersey experiment starts from supplied crops, so errors from upstream detection and tracking are not included. Detection match groups are unverified; the tracking control uses ground-truth boxes; historical ReID splits include the same source games on both sides; and the foul cohort is heavily imbalanced and not established as match-independent. Camera compensation, calibration and movement checks use synthetic truth, not real-match accuracy labels. The VARS comparison is blocked on video access. Source footage, model weights and per-tracklet predictions are licensed or private and are not published. The repository has no licence file yet, and the Research Lab depends on components whose terms are still to be resolved ([notices](lab/README.md#third-party-notices-and-licensing)).
+- **Identity and movement.** Occlusions, camera cuts, poor landmark coverage and hidden feet can interrupt a track. Better pitch-line agreement alone cannot establish physical accuracy. [Lab limitations](lab/LIMITATIONS.md)
+- **Generalisation.** The three jersey refits use three matches, six squads and one fitting seed per recipe. Several tracklets can belong to one player. The detector, ReID and foul archives also have unresolved split or provenance limits.
+- **Deployment.** The Lab is a local, single-worker research tool without accounts. It has no verified end-to-end accuracy or real-time throughput claim.
+- **Access and reuse.** Private footage, model weights and individual predictions are excluded. The repository has no top-level licence file. Check the [third-party notices](lab/README.md#third-party-notices-and-licensing) and [footage record](lab/FOOTAGE.md) before reuse.
 
 ## Next steps
 
-- **Foul spotting** needs unseen, fully annotated matches for the [frozen full-match evaluation](lab/EVALUATION.md). The separate [paired VARS comparison](docs/vars-protocol.md) needs authorised video and incident IDs for all 411 cases.
-- **Tracking and movement** need independent player and official identities, labelled occlusions and reference trajectories. [The tracking audit](docs/tracking-reid-audit.md) describes the limitations of the earlier splits.
-- **Ball detection** needs recall by object size and distance, with visible detections scored separately from interpolated positions.
-- **Jersey recognition** has a [frozen independent protocol](experiments/jersey-external-001/protocol.md) and a [seed-variability plan](experiments/jersey-seeds-001/plan.md). Both remain pending.
+The next scientific milestone is to **secure independent matches and freeze the evaluation cohort before scoring**. Each task needs its own reference labels.
 
-See the [research roadmap](ROADMAP.md) for the experimental plans.
+| Question | Evidence still needed |
+|---|---|
+| Does the scanner find incidents in continuous play? | [Unseen full matches](lab/EVALUATION.md), independently reviewed from start to finish, including negative passages. The [VARS comparison](docs/vars-protocol.md) is a separate study of selected incidents. |
+| Are identities and distances reliable? | Label players, officials and occlusions across fixtures. Compare against reference trajectories, reporting errors alongside measured time. |
+| Is the ball consistently visible to the system? | Score visible detections by size and distance. Count interpolated positions separately and verify control against annotated events. |
+| Do the jersey results transfer? | The [frozen protocol](experiments/jersey-external-001/protocol.md) targets 144 new fixtures with readable and unreadable examples. The [seed-variability plan](experiments/jersey-seeds-001/plan.md) remains unexecuted. |
+
+The [research roadmap](ROADMAP.md) records the longer-term study plans.
+
+## Manuscript
+
+Both manuscripts are preliminary research drafts. Their conclusions are limited to the evidence in the linked studies.
+
+- [Robust and Resource-Efficient Computer Vision for Player Tracking, Identity Preservation and Action Recognition in Football Videos](docs/manuscripts/robust-resource-efficient-computer-vision.md) covers the broader system, recovered experiments and engineering checks.
+- [Beyond Within-Match Accuracy](docs/manuscripts/jersey-cross-match.md) examines cross-match generalisation in jersey recognition, including unsuccessful hypotheses.
 
 ## Reproducibility
 
-Experimental protocols and reports are in [experiments](experiments), aggregate results and figures in [results](results), and the scripts that produced them in [scripts](scripts). Audits of the recovered code and assets are in [docs](docs), together with a [literature matrix](docs/literature-matrix.md) that records the related work behind each study. The recovery, replay and audit work in the early streams was not preregistered. The jersey studies that followed each have a protocol committed before the relevant fitting or scoring, and a report that keeps failed criteria visible. Only the baseline study scored matches outside the original release, and the refit comparisons are development evidence.
+[Protocols and reports](experiments/) · [Aggregate results](results/) · [Scripts](scripts/) · [Recovery inventory](docs/recovery.json) · [Reference preservation](docs/reference-preservation.md) · [Literature matrix](docs/literature-matrix.md)
 
-The repository needs Python 3.12. The CPU wheels used for the audits and analyses can be installed as follows. The jersey refits used PyTorch 2.7.0 and torchvision 0.22.0 built for CUDA 12.8.
+**Verify the three README charts** from the repository root with Python 3.12. This uses only the standard library and the published tracking, detection and foul records. Omit `--check` to regenerate just those three SVGs.
+
+```sh
+python scripts/render_readme_charts.py --check
+```
+
+**Run the research tests** in a separate Python 3.12 environment. The commands below use the CPU wheels from the analysis environment. The original jersey refits used PyTorch 2.7.0 and torchvision 0.22.0 with CUDA 12.8.
 
 ```sh
 python -m pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cpu
@@ -185,8 +261,6 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Most tests run from a clean checkout. The checks that verify sealed predictions and tracklet-level results need the private archive and source data. [Recovery inventory](docs/recovery.json) · [Reference preservation](docs/reference-preservation.md)
+Checks against sealed predictions and individual tracklets require the private archive. The Lab has [separate backend and frontend checks](lab/README.md#tests) and a [Phase 6 verification record](lab/README.md#phase-6-verification). Early recovery work was retrospective. The jersey studies recorded their protocols before fitting or scoring.
 
-The Research Lab has its own installation, startup and test instructions in [lab/README.md](lab/README.md).
-
-The upstream application is [Foulpraisal](https://github.com/crestadev/Foulpraisal). Citation details are in [CITATION.cff](CITATION.cff).
+[Original Foulpraisal application](https://github.com/crestadev/Foulpraisal) · [Citation details](CITATION.cff)

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="263" viewBox="0 0 1000 263" role="img" aria-labelledby="title desc">
+<title id="title">How often did the ensemble recognise each class?</title>
+<desc id="desc">V7c   ·   411 selected incidents   ·   Threshold 0.50   ·   Each bar covers one reference class</desc>
+<rect x="1" y="1" width="998" height="261" rx="16" fill="#f8fbfd" stroke="#d2e0e9"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="34" y="45" fill="#112e47" font-size="29" font-weight="700" text-anchor="start">How often did the ensemble recognise each class?</text>
+<text x="34" y="77" fill="#465e75" font-size="19" font-weight="400" text-anchor="start">V7c   ·   411 selected incidents   ·   Threshold 0.50   ·   Each bar covers one reference class</text>
+<text x="34" y="122" fill="#112e47" font-size="19" font-weight="700" text-anchor="start">Reference label</text>
+<text x="680" y="122" fill="#007565" font-size="19" font-weight="700" text-anchor="end">Correct</text>
+<text x="817" y="122" fill="#b84b20" font-size="19" font-weight="700" text-anchor="end">Incorrect</text>
+<text x="958" y="122" fill="#112e47" font-size="19" font-weight="700" text-anchor="end">Recall</text>
+<text x="34" y="228" fill="#112e47" font-size="21" font-weight="700" text-anchor="start">No foul (34)</text>
+<rect x="205" y="207" width="224.00" height="28" rx="4" fill="#007565"/>
+<rect x="429" y="207" width="156.00" height="28" rx="4" fill="#b84b20"/>
+<text x="680" y="228" fill="#007565" font-size="22" font-weight="700" text-anchor="end">20</text>
+<text x="817" y="228" fill="#b84b20" font-size="22" font-weight="700" text-anchor="end">14</text>
+<text x="958" y="228" fill="#112e47" font-size="22" font-weight="700" text-anchor="end">58.8%</text>
+<text x="34" y="168" fill="#112e47" font-size="21" font-weight="700" text-anchor="start">Foul (377)</text>
+<rect x="205" y="147" width="285.00" height="28" rx="4" fill="#007565"/>
+<rect x="490" y="147" width="95.00" height="28" rx="4" fill="#b84b20"/>
+<text x="680" y="168" fill="#007565" font-size="22" font-weight="700" text-anchor="end">283</text>
+<text x="817" y="168" fill="#b84b20" font-size="22" font-weight="700" text-anchor="end">94</text>
+<text x="958" y="168" fill="#112e47" font-size="22" font-weight="700" text-anchor="end">75.1%</text>
+</g>
+</svg>

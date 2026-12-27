@@ -1,4 +1,4 @@
-﻿# Foulpraisal Research Lab
+# Foulpraisal Research Lab
 
 Use the Lab to follow a player through a recording, check where a speed or distance estimate came from, or review a possible foul across camera angles. The React interface and FastAPI service run locally. The [research overview](../README.md) explains which results have been measured and which still need independent validation.
 
@@ -217,7 +217,7 @@ These screenshots show the seven-section Lab at [Phase 6](https://github.com/cre
 
 ## Requirements
 
-- Windows or Linux, Python 3.12, Node.js and npm for the frontend build. An NVIDIA GPU is recommended for model inference. CPU execution is slower.
+- Windows or Linux with Python 3.12. An NVIDIA GPU is recommended for model inference. CPU execution is slower.
 - Match analysis uses the detector, ReID model and ByteTrack components from the **read-only original application**. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. The Lab applies its own association rules in [tracking.py](service/pipeline/tracking.py). The original application remains unchanged.
 - To explore the generated demo without private weights, leave `FOULPRAISAL_ORIGINAL_AI` unset. Create a synthetic clip, select **Calibrate pitch**, fill in the known points, save and analyse with shirt reading off. Positions and track IDs come from the generator. The Lab still computes camera registration, calibrated movement, charts and exports. This path provides no evidence about detector or tracker performance.
 - **Private checkpoints** (never committed):
@@ -231,7 +231,7 @@ These screenshots show the seven-section Lab at [Phase 6](https://github.com/cre
   | Nine research checkpoints `weights-epoch-15.pt` (whole-number, digit head, colour-augmented digit head, folds 4, 6, 9) | `runs/jersey-lomo-001`, `jersey-digit-001`, `jersey-colour-001` under `run/fold-N/` |
 
   Each checkpoint is verified against a published SHA-256 before it is loaded. A missing file disables that model and the interface says so.
-- Node.js 22 for the frontend build. A user-level install is enough; none is required to run a prebuilt `frontend/dist`.
+- Node.js 22 and npm for the frontend build. A prebuilt `frontend/dist` can run without Node.js.
 
 ## Install
 
