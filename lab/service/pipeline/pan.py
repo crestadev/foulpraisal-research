@@ -7,7 +7,7 @@ import json
 import cv2
 import numpy as np
 
-from . import calibration as cal, camera, geometry
+from . import calibration as cal, camera, geometry, touchline
 
 METHOD = "pitch_pan_v1"
 INTERVAL_S = .24
@@ -298,4 +298,7 @@ def for_pitch(motion, evidence, fits):
                    anchors=len(checks), skipped_shots=skipped)
     for stage in ("before_px", "after_px"):
         summary[stage] = float(np.mean([v[stage] for v in checks])) if checks else None
-    return replace(motion, matrix=matrix), summary
+    edge = None
+    if "touchline" in evidence:
+        edge, summary["touchline"] = touchline.restore(motion, evidence, skipped)
+    return replace(motion, matrix=matrix, touchline=edge), summary

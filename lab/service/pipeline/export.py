@@ -495,7 +495,8 @@ def annotated_video(video, out, raw, timeline, jersey, report, layers=("boxes", 
                     to_frame = pitch_camera.from_reference(r["frame"])
                     if to_frame is not None:
                         for line in markings_in_image(calibrations[c["segment"]], to_frame, (w, h)):
-                            cv2.polylines(frame, [np.int32(np.round(line)).reshape(-1, 1, 2)], False, (255, 0, 255), 1, cv2.LINE_AA)
+                            pixels = pitch_camera.image_pixels(r["frame"], line)
+                            cv2.polylines(frame, [np.int32(np.round(pixels)).reshape(-1, 1, 2)], False, (255, 0, 255), 1, cv2.LINE_AA)
                 if "camera" in layers:
                     known = c["state"] in ("ok", "reference")
                     banner = (f"frame {r['frame']}  t={r['t']:.2f}s  shot {c['segment'] + 1}: {'calibrated' if c['segment'] in calibrated else 'not calibrated'}"

@@ -22,9 +22,13 @@ never inherits the calibration of an earlier one.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
+
+if TYPE_CHECKING:
+    from .touchline import EdgeMapping
 
 REFERENCE = "reference"
 OK = "ok"
@@ -80,6 +84,7 @@ class CameraMotion:
     uncertainty_px: np.ndarray
     segments: list = field(default_factory=list)
     matrix: np.ndarray = None     # (T, 3, 3) frame image coordinates to shot reference image coordinates, NaN when unknown
+    touchline: EdgeMapping | None = None
 
     def __post_init__(self):
         if self.matrix is None:   # records written by the earlier translation-only model
@@ -92,19 +97,24 @@ class CameraMotion:
         return np.array([s in USABLE_STATES for s in self.state]) & np.isfinite(self.matrix).all(axis=(1, 2))
 
     def to_reference(self, frame, point):
-        return _apply(self.matrix[frame], np.asarray(point, float).reshape(1, 2))[0]
+        return self.map_to_reference([frame], [point])[0]
 
     def map_to_reference(self, frames, points):
         """Vectorised: image points of the given frames in the reference image coordinates of their shots."""
         pts = np.asarray(points, float).reshape(-1, 2)
+        if self.touchline is not None:
+            pts = self.touchline.undo(np.asarray(frames, int), pts)
         p = np.einsum("nij,nj->ni", self.matrix[np.asarray(frames, int)], np.c_[pts, np.ones(len(pts))])
         with np.errstate(divide="ignore", invalid="ignore"):
             return p[:, :2] / p[:, 2:3]
 
     def from_reference(self, frame):
-        """3x3 matrix from the shot reference image coordinates to this frame, or None when the frame is unusable."""
+        """Projective part only. Use image_pixels after projection for any local touchline adjustment."""
         m = self.matrix[frame]
         return np.linalg.inv(m) if np.isfinite(m).all() and self.state[frame] in USABLE_STATES else None
+
+    def image_pixels(self, frame, pixels):
+        return pixels if self.touchline is None else self.touchline.to_image(frame, pixels)
 
     def state_counts(self):
         return {s: self.state.count(s) for s in sorted(set(self.state))}

@@ -170,12 +170,14 @@ def _view(camera, segment, frame, size, clicked, frames, c=None):
         if f == frame:
             points.append([float(p[0]), float(p[1])])
         elif 0 <= f < n and camera.usable[f] and camera.segment[f] == camera.segment[frame]:
-            points.append(cam._apply(to_frame, camera.map_to_reference([f], [p]))[0].tolist())
+            mapped = cam._apply(to_frame, camera.map_to_reference([f], [p]))
+            points.append(camera.image_pixels(frame, mapped)[0].tolist())
         else:
             points.append(None)
+    markings = cal.markings_in_image(c, to_frame, size) if c is not None else []
     return dict(frame=frame, usable=True, state=camera.state[frame], points=points,
-                markings=cal.markings_in_image(c, to_frame, size) if c is not None else [],
-                trusted_region=cam._apply(to_frame, c.hull).tolist() if c is not None else None)
+                markings=[np.asarray(camera.image_pixels(frame, line)).tolist() for line in markings],
+                trusted_region=camera.image_pixels(frame, cam._apply(to_frame, c.hull)).tolist() if c is not None else None)
 
 
 def calibration_diagnostics(payload, camera=None, segment=None, size=None, pan_evidence=None):

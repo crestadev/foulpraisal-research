@@ -312,6 +312,11 @@ def load_raw(raw_dir):
             track["boot_y"] = np.array([observations.get(str(f), np.nan) for f in track["frames"]])
     drift = raw_dir / "pan.json"
     evidence = json.loads(drift.read_text(encoding="utf-8")) if drift.is_file() else None
+    edge = raw_dir / "touchline.json"
+    if edge.is_file():
+        if evidence is None:
+            raise ValueError("Touchline refinement needs the saved camera drift correction.")
+        evidence["touchline"] = json.loads(edge.read_text(encoding="utf-8"))
     return Raw(len(states), width, height, motion, tracks, ball_frames, ball_centres, geometry, evidence)
 
 
