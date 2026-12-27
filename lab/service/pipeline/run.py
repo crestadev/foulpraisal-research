@@ -29,7 +29,7 @@ from . import report as rp
 from . import stages as st
 from .camera import CameraConfig, CameraMotion, CameraTracker
 from .contacts import ContactResolver
-from .tracking import shirt_chroma
+from .tracking import RoleVotes, shirt_chroma
 
 SCHEMA = "foulpraisal-lab-output/1"
 PEOPLE = ("player", "goalkeeper")
@@ -131,9 +131,9 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
     resolver = None
     if isinstance(detector, st.YoloDetector) and associator is not None and config.tracker_w_app > 0:
         resolver = ContactResolver(detector, embedder, config.player_conf, config.tracker_app_thresh)
-        associator.provenance.update(policy="lab-2.9", contact_resolution=resolver.stats)
+        associator.provenance.update(contact_resolution=resolver.stats)
     camera = CameraTracker(config.camera)
-    votes, colours, seen = defaultdict(Counter), defaultdict(list), Counter()
+    votes, colours, seen = defaultdict(lambda: RoleVotes(timeline.fps)), defaultdict(list), Counter()
     width = height = None
     index = 0
     with (raw_dir / "frames.jsonl").open("w", encoding="utf-8") as out:
@@ -181,7 +181,7 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
             for o in outputs:
                 j = o["detection"]
                 cls = st.CLASS_NAMES[int(d.cls[keep[j]])]
-                votes[o["track_id"]][cls] += 1
+                votes[o["track_id"]].observe(index, cls, strong[j])
                 if cls == "player" and strong[j]:
                     seen[o["track_id"]] += 1
                     if seen[o["track_id"]] % config.colour_every == 1 and len(colours[o["track_id"]]) < config.colour_max:
@@ -214,12 +214,12 @@ def detect_and_track(video, raw_dir, timeline, detector, embedder, config, timer
     if index != timeline.n:
         raise ValueError(f"Decoded {index} frames but the timeline has {timeline.n}")
     motion = camera.finish()
-    classes = {}
-    for tid, v in votes.items():
-        classes[tid] = "referee" if v["referee"] > v["player"] + v["goalkeeper"] else ("goalkeeper" if v["goalkeeper"] > v["player"] else "player")
+    decisions = {tid: v.resolve() for tid, v in votes.items()}
+    classes = {tid: cls for tid, (cls, _) in decisions.items()}
     teams = st.assign_teams(colours, classes)
     for tid, t in teams.items():
-        t.update(cls=classes[tid], colour_samples=len(colours.get(tid, [])))
+        t.update(cls=classes[tid], colour_samples=len(colours.get(tid, [])),
+                 primary_votes=dict(votes[tid].primary), role_reason=decisions[tid][1])
     (raw_dir / "teams.json").write_text(json.dumps({str(k): v for k, v in teams.items()}, indent=1, allow_nan=False))
     (raw_dir / "camera_segments.json").write_text(json.dumps(motion.segments, indent=1))
     return dict(frames=index, width=width, height=height, tracks=len(classes),

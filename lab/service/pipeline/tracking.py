@@ -5,12 +5,52 @@ may continue an existing identity but cannot create one or change its appearance
 """
 from __future__ import annotations
 
-from collections import deque
+from collections import Counter, deque
 
 import cv2
 import numpy as np
 
 from .camera import USABLE_STATES
+
+
+class RoleVotes:
+    """Resolve one role per identity while retaining the detector's individual labels."""
+
+    def __init__(self, fps):
+        self.second = max(1, round(fps))
+        self.primary = Counter()
+        self.labels = Counter()
+        self.recent_refs = deque(maxlen=max(2, round(.25 * fps)))
+        self.first_burst_end = None
+        self.recurrent = False
+
+    def observe(self, frame, label, strong):
+        self.labels[label] += 1
+        if not strong:
+            return
+        self.primary[label] += 1
+        if label != "referee":
+            return
+        self.recent_refs.append(frame)
+        if len(self.recent_refs) == self.recent_refs.maxlen and frame - self.recent_refs[0] < self.second / 2:
+            if self.first_burst_end is None:
+                self.first_burst_end = frame
+            elif self.recent_refs[0] - self.first_burst_end >= self.second:
+                self.recurrent = True
+
+    def resolve(self):
+        officials = self.primary["referee"]
+        total = sum(self.primary.values())
+        # Officials can spend long stretches labelled as outfield players. Require
+        # repeated strong support across time before overriding a player majority.
+        if 2 * officials > total:
+            return "referee", "primary_majority"
+        if (self.recurrent and officials >= self.second and 3 * officials >= total
+                and not self.primary["goalkeeper"]):
+            return "referee", "repeated_referee_support"
+        if self.labels["goalkeeper"] > self.labels["player"]:
+            return "goalkeeper", "player_role_vote"
+        return "player", "player_role_vote"
 
 
 def shirt_chroma(crop):
@@ -102,12 +142,13 @@ class ByteTrackAssociator:
     """Two-stage association with a spatial veto independent of appearance similarity."""
 
     def __init__(self, frame_rate, w_iou=0.50, w_app=0.50, app_thresh=0.50):
-        from .stages import GOALKEEPER, PLAYER, original_modules_on_path
+        from .stages import GOALKEEPER, PLAYER, REFEREE, original_modules_on_path
         original_modules_on_path()
         from yolox.tracker.byte_tracker import STrack, KalmanFilter, matching
 
         self.kalman, self.matching = KalmanFilter(), matching
         self.player_roles = (PLAYER, GOALKEEPER)
+        self.field_roles = (PLAYER, REFEREE)
         self.track_type = STrack
         self.frame, self.serial = 0, 0
         self.tracks = []
@@ -119,7 +160,7 @@ class ByteTrackAssociator:
         self.weak_limit = max(1, round(frame_rate * .24))
         self.w_app = w_app / (w_iou + w_app) if w_iou + w_app else 0.
         self.app_thresh = app_thresh
-        self.provenance = dict(name="ByteTrack with camera compensation", policy="lab-2.6", frame_rate=frame_rate,
+        self.provenance = dict(name="ByteTrack with camera compensation", policy="lab-2.10", frame_rate=frame_rate,
                                w_iou=w_iou, w_app=w_app, cosine_distance_limit=app_thresh,
                                shirt_chroma="median Cr/Cb for nearby alternatives" if self.w_app else None,
                                max_gap_frames=self.max_gap, weak_limit_frames=self.weak_limit,
@@ -173,6 +214,34 @@ class ByteTrackAssociator:
             if len(owner) == 1 and recent[owner[0]].role == d.role:
                 kept[kept.index(i)] = j
         return [ordered[j] for j in kept]
+
+    def _role_continuity(self, candidates):
+        """Allow a conflicting label only on an isolated continuation of one observed person."""
+        if not self.w_app or not candidates or not self.tracks:
+            return
+        # Include pending tracks and weak alternatives in the ambiguity check, before
+        # either assignment pass can remove a competing box.
+        overlap = self.matching.ious(np.array([t.tlbr for t in self.tracks]),
+                                     np.array([d.tlbr for d in candidates]))
+        possible = overlap > .30
+        isolated = (possible.sum(1)[:, None] == 1) & (possible.sum(0) == 1)
+        for i, j in zip(*np.nonzero(isolated & (overlap >= .60))):
+            t, d = self.tracks[i], candidates[j]
+            if (t.role == d.role or t.role not in self.field_roles or d.role not in self.field_roles
+                    or not t.is_activated or self.frame - t.frame_id > 3
+                    or t.smooth_feat is None or len(t.shirts) < 4 or d.shirt is None
+                    or any(t.track_id in pair for pair in self.previous_shared)):
+                continue
+            if np.linalg.norm(d.shirt - np.median(t.shirts, axis=0)) > 22:
+                continue
+            if d.curr_feat is None:
+                # Only an immediately adjacent weak box, under the existing weak
+                # recovery budget. It cannot teach a new role or appearance.
+                if d.primary or self.frame - t.frame_id != 1 or overlap[i, j] < .70:
+                    continue
+            elif 1 - t.smooth_feat @ d.curr_feat > min(.25, self.app_thresh):
+                continue
+            d.role_owner = t.track_id
 
     def _shared_boxes(self, tracks, candidates, allowed, overlap, missed, cost, colour_cost, foot_error):
         """Two established tracks, a single plausible box and distinct kit histories."""
@@ -303,11 +372,13 @@ class ByteTrackAssociator:
         radius = 5. + height * np.minimum(1.6, .16 + (5 + 2 * missed) / self.fps)
         allowed = (residual <= radius) & (ratio >= .57) & (ratio <= 1.75)
         # Goalkeeper versus outfield classification can oscillate for the same person.
-        # Require direct spatial support for a change. Never link a referee to a player.
+        # Referee/player disagreements require independent evidence of continuity.
         roles = np.array([t.role for t in tracks])[:, None]
         detected = np.array([d.role for d in candidates])
         same = roles == detected
-        allowed &= same | (np.isin(roles, self.player_roles) & np.isin(detected, self.player_roles) & (overlap >= .30))
+        player_pair = np.isin(roles, self.player_roles) & np.isin(detected, self.player_roles)
+        supported = np.array([t.track_id for t in tracks])[:, None] == np.array([d.role_owner for d in candidates])
+        allowed &= same | (player_pair & (overlap >= .30)) | supported
         spatial = .65 * (1 - overlap) + .35 * np.minimum(residual / radius, 1.)
         cost = spatial.copy()
         if weak:
@@ -353,6 +424,7 @@ class ByteTrackAssociator:
         for j, (box, score, role, primary) in enumerate(zip(boxes, scores, roles, strong, strict=True)):
             d = self.track_type(self.track_type.tlbr_to_tlwh(np.asarray(box, float)), float(score))
             d.role, d.index = int(role), j
+            d.primary, d.role_owner = bool(primary), -1
             d.shirt = shirts[j] if shirts is not None else None
             d.isolated = True
             d.trail, d.shared, d.contested, d.reconnected = None, None, False, False
@@ -369,6 +441,7 @@ class ByteTrackAssociator:
 
         # Cross-class duplicates must not both update IDs for the same person.
         distinct = self._deduplicate(high, low)
+        self._role_continuity(distinct)
         high = [d for d in distinct if strong[d.index]]
         low = [d for d in distinct if not strong[d.index]]
         matches, unmatched, unused = self._match([t for t in self.tracks if t.is_activated], high)
