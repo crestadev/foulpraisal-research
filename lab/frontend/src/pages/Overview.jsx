@@ -229,7 +229,23 @@ function Progress({ job, onCancel }) {
   );
 }
 
-export function GeometryReview({ report, freshness, busy, refine, correctPan }) {
+function TouchlineReview({ pan, busy, refineTouchline }) {
+  const edge = pan.touchline;
+  if (!edge && !pan.corrected_frames) return null;
+  if (!edge) return <>
+    <button type="button" disabled={busy} className="btn w-full" onClick={refineTouchline}>Refine far touchline</button>
+    <p className="hint">Check the distant sideline against the paint in a new copy. The correction fades toward midfield.</p>
+  </>;
+  return <div className="space-y-1">
+    <strong>Far touchline · experimental</strong>
+    <p className="hint">{edge.corrected_frames
+      ? `Adjusted ${edge.corrected_frames.toLocaleString()} frames within ${edge.band_m} m of the far touchline.`
+      : "No supported touchline adjustment. The previous mapping is in use."}</p>
+    {edge.anchors > 0 && <p className="hint">Mean vertical mismatch on the checked strips changed from {edge.before_px.toFixed(2)} to {edge.after_px.toFixed(2)} px across {edge.anchors} sampled frames. Errors are capped at 3 px.</p>}
+  </div>;
+}
+
+export function GeometryReview({ report, freshness, busy, refine, correctPan, refineTouchline }) {
   if (!report?.has_movement_data || !freshness?.report_matches_calibration) return null;
   const evidence = report.geometry;
   const pan = report.pan;
@@ -244,6 +260,7 @@ export function GeometryReview({ report, freshness, busy, refine, correctPan }) 
         : "No supported corrections. The original camera mapping is in use."}</p>
       {pan.anchors > 0 && <p className="hint">Mean line mismatch fell from {pan.before_px.toFixed(2)} to {pan.after_px.toFixed(2)} px across {pan.anchors} sampled frames. This check caps errors at 3 px.</p>}
       {pan.skipped_shots.length > 0 && <p className="hint">Changed calibrations disabled the correction on {pan.skipped_shots.length} shots.</p>}
+      <TouchlineReview pan={pan} busy={busy} refineTouchline={refineTouchline} />
     </> : <>
       {!evidence && <button type="button" disabled={busy} className="btn w-full" onClick={refine}>Refine pitch and feet</button>}
       <button type="button" disabled={busy} className="btn w-full" onClick={correctPan}>Correct camera drift</button>
@@ -454,7 +471,7 @@ export default function Overview() {
             {results && (parent || child) && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <strong>{parent ? `${analysisKind(shown)} · saved tracks` : "Original analysis"}</strong>
               {parent && <button className="btn btn-sm" onClick={() => setActiveJobId(parent.id)}>Show source analysis</button>}
-              {child && <button className="btn btn-sm" onClick={() => setActiveJobId(child.id)}>{child.refinement === "pitch_pan_v1" ? "Show drift correction" : child.refinement ? "Show refined copy" : "Show recalibrated copy"}</button>}
+              {child && <button className="btn btn-sm" onClick={() => setActiveJobId(child.id)}>Show {analysisKind(child).toLowerCase()} copy</button>}
             </div>}
             <Player job={mine ? active : null} video={video} freshness={mine ? freshness : null} onRedraw={redraw} redrawing={redrawing} />
             {results && (freshness?.report_matches_calibration === false
@@ -534,7 +551,8 @@ export default function Overview() {
                     </div>
                     <ModelSummary stages={results ? manifest?.stages : null} settings={{ detector: shown.config.detector, jersey: !!shown.config.jersey, visible_digits: shown.config.visible_digits, recipe: shown.config.jersey?.recipe, fold: shown.config.jersey?.fold }} synthetic={synthetic} />
                     {results && <GeometryReview report={report} freshness={freshness} busy={lab.busy || redrawing}
-                      refine={makeCopy(api.refineGeometry)} correctPan={makeCopy(api.correctPan)} />}
+                      refine={makeCopy(api.refineGeometry)} correctPan={makeCopy(api.correctPan)}
+                      refineTouchline={makeCopy(api.refineTouchline)} />}
                     <button className="btn w-full" onClick={() => setAgain(true)}><RefreshCw size={14} />Analyse again with other settings</button>
                   </div>
                 )}

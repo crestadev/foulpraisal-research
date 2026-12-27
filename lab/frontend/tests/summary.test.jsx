@@ -25,10 +25,24 @@ it("offers a new copy only for current measurements and shows its evidence", () 
     expect(summary).toContain("95 of 120 frames");
     expect(summary).toContain("1.50 to 1.20 px");
     expect(summary).not.toContain("Correct camera drift");
+    expect(summary).toContain("Refine far touchline");
     const missing = renderPan({ corrected_frames: 0, anchors: 0, skipped_shots: ["0"] });
     expect(missing).toContain("original camera mapping");
     expect(missing).toContain("Changed calibrations");
     expect(missing).not.toContain("Mean line mismatch");
+    expect(missing).not.toContain("Refine far touchline");
+  });
+  it("keeps the touchline evidence distinct from the earlier camera check", () => {
+    const renderEdge = (touchline) => renderToStaticMarkup(<GeometryReview
+      report={{has_movement_data: true, frame_count: 120, pan: {corrected_frames: 120, anchors: 0, skipped_shots: [], touchline}}}
+      freshness={{report_matches_calibration: true}} />);
+    const summary = renderEdge({corrected_frames: 80, anchors: 12, band_m: 12, before_px: 1.2, after_px: .3});
+    expect(summary).toContain("80 frames within 12 m");
+    expect(summary).toContain("1.20 to 0.30 px");
+    expect(summary).not.toContain("Refine far touchline");
+    const fallback = renderEdge({corrected_frames: 0, anchors: 0});
+    expect(fallback).toContain("previous mapping");
+    expect(fallback).not.toContain("Mean vertical mismatch");
 });
 it("shows measured coverage and average speed without inventing missing values", () => {
   const player = { observed_seconds: 5, visible_seconds: 6, avg_speed_kmh: 7.2, observed_distance_m: 10, coverage_of_clip: .5 };

@@ -86,6 +86,7 @@ export const api = {
   reanalyse: (id) => request(`/api/jobs/${id}/reanalyse`, json("POST")),
   refineGeometry: (id) => request(`/api/jobs/${id}/refine-geometry`, json("POST")),
   correctPan: (id) => request(`/api/jobs/${id}/correct-pan`, json("POST")),
+  refineTouchline: (id) => request(`/api/jobs/${id}/refine-touchline`, json("POST")),
   annotate: (id, layers) => request(`/api/jobs/${id}/annotate`, json("POST", { layers })),
   experiment: (id, body) => request(`/api/jobs/${id}/experiments`, json("POST", body)),
   experimentResult: (id) => request(`/api/experiments/${id}`),

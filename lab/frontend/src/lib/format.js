@@ -4,6 +4,7 @@ export const MISSING = "—";
 export const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
 export function analysisKind(job) {
+  if (job.refinement === "far_touchline_v1") return "Far touchline";
   if (job.refinement === "pitch_pan_v1") return "Camera drift";
   if (job.refinement) return "Pitch and feet";
   return job.derived_from ? "Recalibrated" : "";
