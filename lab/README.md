@@ -1,10 +1,21 @@
 ﻿# Foulpraisal Research Lab
 
-A local demonstration of the Foulpraisal football analysis pipeline, built on the corrected components from this research repository. It runs detection, tracking, appearance matching, camera compensation, pitch calibration, movement statistics, estimated ball control, advisory jersey recognition and foul recognition on one machine. The Lab also supports [independent full-match evaluation](EVALUATION.md).
+Use the Lab to follow a player through a recording, check where a speed or distance estimate came from, or review a possible foul across camera angles. The React interface and FastAPI service run locally. The [research overview](../README.md) explains which results have been measured and which still need independent validation.
 
-It is a demonstration and an inspection tool, not a research result and not a product. The findings of the project are in the experiments and reports of the parent repository. Here, physical measurements are only as good as the calibration, jersey readers are development evidence, and nothing is an accuracy benchmark. See [Limitations](#limitations).
+[Install](#install) · [Start](#start) · [Try the demo](#try-the-demo) · [Screenshots](#interface-examples) · [Workflow](#workflow) · [Tests](#tests) · [Limitations](#limitations)
 
-![Current Match Analytics view showing clearly labelled synthetic demonstration output](baseline/results/screenshots/04-analytics.png)
+![Match Analytics shows measured players, the unknown share of ball control, team comparisons and per-track coverage.](docs/screenshots/phase-6/match-analytics.png)
+
+*The generated scene has eight scripted tracks. The Lab sees a ball in every frame but cannot assign control to either team. The unknown share is 100%.*
+
+## Try the demo
+
+1. Follow [Install](#install) and [Start](#start). Leave `FOULPRAISAL_ORIGINAL_AI` unset for a demo without private weights.
+2. In **Overview and Analysis**, create a synthetic demonstration clip. Choose **Calibrate pitch**, fill in the known points and save them.
+3. Use scripted positions, leave shirt reading off and run the analysis. In **Match Analytics**, select a player. Switch to **Distance** and move the time cursor to compare the video, pitch and chart.
+4. Open **Research Lab → Raw inference** to inspect the frame behind a value. The demo supplies detections and IDs. The Lab computes camera registration, projection, movement and exports.
+
+For real footage, check [permissions](FOOTAGE.md) and [local model requirements](#requirements) first. Reserve unseen evaluation matches **before** interactive review. [Scanning](#full-match-scan), [incident review](#foul-recognition) and [independent evaluation](#independent-evaluation) run separately from player analysis.
 
 ## Architecture
 
@@ -28,11 +39,13 @@ flowchart LR
     D --> T["Multi-object tracking<br/>ByteTrack"]
     D --> E["Person ReID<br/>OSNet appearance embeddings"]
     E --> T
-    T --> J["Jersey readers<br/>advisory tracklet comparison"]
+    T --> Roles["Resolve track roles<br/>retain frame labels"]
+    Roles --> Players["Players and goalkeepers"]
+    Players --> J["Optional jersey readers<br/>advisory suggestions"]
     P --> C["Camera motion compensation<br/>chained homographies per shot"]
     L["Manual pitch landmarks"] --> K["Pitch calibration<br/>homography and diagnostics"]
     D --> R[("Raw inference records<br/>JSONL, CSV, JSON")]
-    T --> R
+    Roles --> R
     J --> R
     C --> R
     K --> R
@@ -48,7 +61,7 @@ flowchart LR
     CK[("Private research checkpoints<br/>runs/")] -.-> J
 ```
 
-Stages write to disk, not memory: frames are decoded one at a time and the analytics read the saved raw records. A camera shot can therefore be recalibrated, and every statistic recomputed, without repeating any inference.
+The pipeline decodes frames one at a time and saves intermediate records to disk. Recalibration can recompute movement from those records without running the detector or tracker again. The Lab marks the previous video as stale until the overlay is redrawn.
 
 ## Features
 
@@ -64,7 +77,9 @@ The interface has seven sections.
 | Foul recognition | Scan a match for possible fouls, review a play across camera angles or evaluate a held-out cohort against blinded event annotations |
 | Research Lab | Raw inference inspector (frame records, tracks, camera registration, projection status, jersey candidates), comparison of the four jersey readers on the same tracklets (agreement, never accuracy), and the repository's figures, protocols and reports, read only |
 
-In new annotated videos, `T` identifies a track and `~` marks an unverified shirt suggestion. Only accepted numbers appear. A low classifier score alone cannot establish whether a human could read the shirt.
+### Shirt numbers and track labels
+
+Shirt reading is optional. In annotated videos, `T` identifies a track and `~` marks an unverified shirt suggestion. Only accepted numbers appear. A low classifier score alone cannot establish whether a human could read the shirt.
 
 **Visible digits** is an experimental option for dark numbers on bright shirts. On machines with the existing Windows Impact font, the interface enables it for new non-demo analyses using the historical reader. Turn it off to display the classifier decisions. Open a suggestion in Overview to step through its supporting frames and inspect an enlarged source crop in Player review. Repeated views can share the same error.
 
@@ -87,7 +102,9 @@ On the 750-frame development clip, the saved reader suggested four numbers acros
 
 Mean absolute green-channel differences from the center patch fell from 16.76 to 8.25 and from 19.48 to 9.18 on a 0–255 scale. This measures agreement on the same pixels used for registration. Groups also reduce the number of votes available. The clip lacks verified labels, so these counts only describe coverage. The Lab continues to use the original per-frame method.
 
-Older videos used N/A for missing speed or distance. New overlays omit unavailable fields and count measurements per frame. A measured zero remains visible. Overview counts each player or goalkeeper track once per visible frame, including positions outside the calibration. The projected observations export excludes those positions. Distance covers measured movement only. Gaps are never filled with the previous value.
+### Reading the overlay
+
+New overlays omit unavailable speed and distance fields. A measured zero remains visible. Overview counts each player or goalkeeper track once per visible frame, including positions outside the calibration. The projected observations export excludes those positions. Distance covers measured movement only. Gaps are never filled with the previous value.
 
 Labels keep a position relative to each track, move around nearby players and reset at shot boundaries. An asterisk and corner marks flag a display-only box in a short gap. Those boxes never enter the raw tracks, shirt reader, movement estimates or coverage totals. A redraw can update presentation on an old job. Run a new analysis to apply tracking changes and retain the earlier job for comparison.
 
@@ -180,19 +197,27 @@ The command reads saved files, verifies checksums and compares model fingerprint
 
 ### Interface examples
 
-The screenshots show the earlier five-section interface with a generated 120-frame clip. That run used scripted positions and detections, OSNet appearance matching and no jersey recognition. The metrics illustrate the interface only. All frames are synthetic.
+These screenshots show the seven-section Lab at [Phase 6](https://github.com/crestadev/foulpraisal-research/commit/8f584a3). The 180-frame synthetic clip supplies positions, detections and IDs. Tracking, appearance matching and shirt reading were off. The figures illustrate the interface. Open any image for the full-size view.
 
-| | |
+| [Overview and Analysis](#reading-the-overlay) | [Pitch Calibration](#checking-pitch-alignment-and-foot-positions) |
 |---|---|
-| ![Workspace](baseline/results/screenshots/01-workspace.png) | ![Calibration](baseline/results/screenshots/03-calibration-reanalysed.png) |
-| ![Tactical analysis](baseline/results/screenshots/05-tactical.png) | ![Raw inference inspector](baseline/results/screenshots/06-inspector.png) |
-| ![Research experiment interface](baseline/results/screenshots/07-experiments.png) | |
+| ![Annotated demo with track labels, visible measurements and options to refine the camera geometry.](docs/screenshots/phase-6/overview.png) | ![Six known landmarks and projected pitch markings on a generated frame.](docs/screenshots/phase-6/pitch-calibration.png) |
+| **[Tactical Analysis](#workflow)** | **[Player review](#individual-speed-and-distance)** |
+| ![Paths of eight scripted tracks on the calibrated pitch.](docs/screenshots/phase-6/tactical-analysis.png) | ![Track 1 in the video and on the pitch with the time cursor on the cumulative distance curve.](docs/screenshots/phase-6/player-review.png) |
+| **[Match Analytics](#individual-speed-and-distance)** | **[Research Lab · Raw inference](#checking-referee-and-player-labels)** |
+| ![Speed, distance, measurement coverage and unknown ball control.](docs/screenshots/phase-6/match-analytics.png) | ![Frame inspector with track roles, team assignments and projection status.](docs/screenshots/phase-6/track-roles.png) |
 
-Match analysis, full-match scanning, incident review and independent evaluation run as separate jobs. Reserve evaluation footage before using either interactive foul tool.
+**Foul recognition** has three entry points. The screenshots below show the setup screens with the local V7c files available. No match was scanned and no assessment was produced for this walkthrough.
+
+| [Scan a recording](#full-match-scan) | [Review one incident](#foul-recognition) | [Evaluate unseen matches](#independent-evaluation) |
+|---|---|---|
+| ![Choose a recording for a full-match scan.](docs/screenshots/phase-6/match-scan.png) | ![Add one to four camera angles for the same incident.](docs/screenshots/phase-6/incident-review.png) | ![Choose unseen recordings and register blinded event annotations.](docs/screenshots/phase-6/independent-evaluation.png) |
+
+[Earlier interface screenshots](baseline/results/screenshots/) · [Phase 6 engineering checks](#phase-6-verification) · [Evaluation protocol](EVALUATION.md)
 
 ## Requirements
 
-- Windows or Linux, Python 3.12, and an NVIDIA GPU is recommended (CPU works but is slow). Developed on an RTX 5070 Ti with CUDA 12.8.
+- Windows or Linux, Python 3.12, Node.js and npm for the frontend build. An NVIDIA GPU is recommended for model inference. CPU execution is slower.
 - Match analysis uses the detector, ReID model and ByteTrack components from the **read-only original application**. Point `FOULPRAISAL_ORIGINAL_AI` at its `ai` directory. The Lab applies its own association rules in [tracking.py](service/pipeline/tracking.py). The original application remains unchanged.
 - To explore the generated demo without private weights, leave `FOULPRAISAL_ORIGINAL_AI` unset. Create a synthetic clip, select **Calibrate pitch**, fill in the known points, save and analyse with shirt reading off. Positions and track IDs come from the generator. The Lab still computes camera registration, calibrated movement, charts and exports. This path provides no evidence about detector or tracker performance.
 - **Private checkpoints** (never committed):
@@ -221,7 +246,9 @@ npm run build
 
 ## Start
 
-Set `FOULPRAISAL_ORIGINAL_AI` to the `ai` folder of the original application, then run the launcher from the repository root.
+After building the frontend, return to the repository root. For the [generated demo](#try-the-demo), run `lab\start.cmd` in Command Prompt or `.\lab\start.cmd` in PowerShell. The startup warning about missing original models applies to uploaded footage. Open <http://127.0.0.1:8765/>.
+
+For real footage with the required local files, set `FOULPRAISAL_ORIGINAL_AI` to the original application's `ai` folder before starting.
 
 Command Prompt:
 
@@ -397,7 +424,8 @@ The full list is in [LIMITATIONS.md](LIMITATIONS.md) and the footage record in [
 - **Footage.** Synthetic scenes have known truth. The licensed match clip has no reference trajectories or labelled identities. Earlier local diagnostics on two private clips remain unpublished.
 - **Calibration coverage.** Marking one penalty area covers about 5% of the pitch. Most players may then be outside the trusted area. Mark spread-out landmarks on several frames of the same shot. A low residual indicates consistency but cannot establish physical accuracy or detect every incorrect pairing.
 - **Camera compensation.** Each frame is registered to its shot by a homography, with measured uncertainty. Heavy motion blur, strong zoom, replays and cuts can end a shot, and a new shot needs its own calibration. The Lab withholds measurements when the camera position is unknown. Registration has not been checked against ground truth on real footage.
-- **Jersey generalisation.** The readers reach their published figures only on research crops of matches the historical model was fitted on. Cross-match accuracy was markedly lower and no independent validation exists. Predictions are advisory and never replace a tracker ID.
+- **Jersey generalisation.** The [historical reader](../experiments/jersey-independent-001/results.md) missed its requirements on two independent matches. The [three development refits](../experiments/jersey-colour-001/results.md) still await independent validation. Suggestions never replace a tracker ID.
+- **Foul review.** Scores depend on the selected views and timing. A candidate requires human review. An empty timeline can miss incidents. The [full-match evaluation](EVALUATION.md) still needs authorised, independently labelled matches.
 - **Team assignment** is two-colour clustering; team numbers are arbitrary.
 - **Local service.** No authentication, one job at a time, not hardened for network exposure.
 
