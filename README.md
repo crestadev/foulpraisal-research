@@ -2,11 +2,13 @@
 
 Foulpraisal studies how reliably computer vision can follow players, measure movement and flag possible fouls in football broadcasts. The local Research Lab brings five research streams into one interface.
 
-In the [jersey study](#jersey-number-recognition), three readers identified roughly **95%** of numbers on held-out tracks from familiar matches. When each match was held out in turn, pooled accuracy fell to **16–19%**.
+The [standalone jersey study](https://github.com/crestadev/foulpraisal-jersey-study) scored the same 141 player tracks with and without training examples from their match. On the 110 tracks whose numbers appeared in every training set, the digit readers were **64.09–77.73 percentage points more accurate** when the match was familiar.
+
+[Revision 5 manuscript (PDF)](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/paper/jersey-recognition-r5.pdf) · [Supplement (PDF)](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/paper/supplement/jersey-supplement-r5.pdf) · [Three-seed results](#three-seed-results) · [Reproduce the study](https://github.com/crestadev/foulpraisal-jersey-study#reproduce-the-results)
 
 **Phase 6 is on `main`.** The Lab can analyse player movement, scan a recording for possible fouls and review a play from up to four angles. Independent full-match spotting results and reference measurements of real player speed and distance are still pending.
 
-[Run the Lab](#research-lab) · [See all nine screenshots](lab/README.md#interface-examples) · [Explore the studies](#research-portfolio) · [Read the drafts](#manuscript) · [Reproduce the figures](#reproducibility)
+[Run the Lab](#research-lab) · [See all nine screenshots](lab/README.md#interface-examples) · [Explore the studies](#research-portfolio) · [Manuscripts](#manuscript) · [Reproducibility](#reproducibility)
 
 | Tactical Analysis | Player review |
 |---|---|
@@ -96,7 +98,7 @@ Each study answers a different question. The evaluation unit matters when interp
 
 | Stream | Evidence available | What the result covers |
 |---|---|---|
-| [Jersey numbers](#jersey-number-recognition) | Historical reader on two independent matches. Three refits compared on 950 development tracklets. | Recognition from supplied player crops. The best refit read 18.7% across matches. |
+| [Jersey numbers](#jersey-number-recognition) | Two digit readers, three seeds and three development matches. | On 950 known tracks, stronger colour augmentation improved the first guess but reduced correct numbers issued from 5.54% to 3.05%. |
 | [Object detection](#object-detection) | YOLO26s validation replay on 38 images and 905 boxes. | Four-class mAP50–95 of 0.599. Source matches remain unverified. |
 | [Multi-object tracking](#multi-object-tracking) | Motion-only ByteTrack control on 57 sequences. | Association with ground-truth boxes. IDF1 reached 78.905%. |
 | [Player re-identification](#player-re-identification) | OSNet training and split audit. | All three source games occur in both training and validation. |
@@ -107,6 +109,25 @@ Each study answers a different question. The evaluation unit matters when interp
 **Can a shirt reader recognise numbers in a match it has never seen?** A tracklet is a sequence of crops of one player. The readers sample frames, score each crop with EfficientNet-B0 and average the probabilities into one decision.
 
 ![Frame sampling, EfficientNet-B0 and either a whole-number or digit head produce one tracklet decision.](docs/figures/jersey-reader.svg)
+
+### Three-seed results
+
+We repeated the [planned comparison](experiments/jersey-seeds-001/plan.md) of the two digit readers at seeds 42, 43 and 44. Each time, the readers trained on two matches and scored the third, rotating through games 4, 6 and 9.
+
+**Stronger colour augmentation improved the first guess but produced fewer correct numbers after confidence filtering.** This happened at all three seeds with the same thresholds.
+
+| Outcome | Standard digits | Stronger colour | Always unreadable |
+|---|---:|---:|---:|
+| Correct first choice on 950 known tracks | 18.14% | 20.88% | — |
+| Any number issued on 950 known tracks | 7.51% | 4.18% | 0% |
+| Correct number issued on 950 known tracks | 5.54% | 3.05% | 0% |
+| Exact answer on all 1,224 tracks | 19.44% | 18.36% | 22.39% |
+
+The two trained readers’ scores are three-seed means. The post-hoc rule that always answered *unreadable* scored highest overall by correctly labelling the 274 unreadable tracks. It never issued a number.
+
+The colour comparison met its criteria at seeds 43 and 44 and missed them at seed 42. The plan specified no combined pass rule.
+
+[Matched tracklets](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/results/jersey-manuscript-v4/matched.csv) · [Paired results](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/results/jersey-seeds-001-v1/paired.csv) · [Decision counts](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/results/jersey-manuscript-v4/operations.csv) · [Always-unreadable baseline](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/results/jersey-manuscript-v5/operational-reference.csv)
 
 ### Independent baseline and failure diagnosis
 
@@ -124,7 +145,7 @@ The [development diagnosis on game 8](experiments/jersey-game8-diagnosis-001/res
 
 ### Three-model development comparison
 
-Each recipe used one fitting seed and three folds. Each fold trained on two matches and held out the third. The metric here is the first-choice number on **known-number tracklets**. The earlier independent baseline included unreadable cases and used a different scoring rule.
+This original comparison used **seed 42** for all three readers, including the whole-number reader. Each fold trained on two matches and held out the third. The table reports the first-choice number on **known-number tracklets**. The historical independent baseline included unreadable cases and used a different scoring rule.
 
 ![Five-frame top-1 accuracy by held-out match, kit exposure and whether the number appeared in fitting.](results/jersey-colour-001/comparison.png)
 
@@ -136,7 +157,9 @@ Each recipe used one fitting seed and three folds. Each fold trained on two matc
 
 The same-match column counts fold observations. Each gain is a previously wrong reading corrected on the same held-out tracklet. A loss is the reverse. On game 9 both digit readers got 77 of 324 right, yet switching readers fixed 18 errors and introduced 18 others.
 
-The digit head missed its five-point improvement target. Colour augmentation fell nine readings short of the 75/475 unfamiliar-kit target. **All three readers scored 0/181 on numbers absent from fitting.** The strongest finding is the gap between familiar and unfamiliar matches. Kit, player and match identity overlap here, so the comparison cannot isolate a causal effect of colour. [Paired results](results/jersey-colour-001/verification.json) · [Frozen external protocol](experiments/jersey-external-001/protocol.md)
+At seed 42, the digit head missed its five-point improvement target. Colour augmentation fell nine readings short of the 75/475 unfamiliar-kit target. **All three readers scored 0/181 on numbers absent from training in that comparison.** Kit, player and match identity overlap here, so the comparison cannot isolate a causal effect of colour. [Paired results](results/jersey-colour-001/verification.json) · [Frozen external protocol](experiments/jersey-external-001/protocol.md)
+
+The [Revision 5 supplement](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/paper/supplement/jersey-supplement-r5.pdf) corrects a historical double count. Fourteen tracks belonged to both the absent-number group and the group with a familiar kit but an unseen kit–number pairing. The two groups contain **252 distinct tracks** (181 + 71).
 
 ## Object detection
 
@@ -214,12 +237,14 @@ The timings below measure different operations on their recorded systems. Adding
 
 ![Weighted jersey accuracy, decision coverage and unreadable recall alongside measured service times.](results/jersey-independent-001/accuracy-and-latency.png)
 
-A serial confidence stop saved 3.1% of median time against its 20% target. The [digit refits](experiments/jersey-colour-001/results.md) used 4,033,168 parameters each, down from 4,135,648. Total fitting time across folds was 64.7 minutes for the whole-number reader, 88.7 for the digit reader and 65.7 with stronger colour augmentation. The GPU was shared, and refit inference latency remains unmeasured.
+A serial confidence stop saved 3.1% of median time against its 20% target. The [digit refits](experiments/jersey-colour-001/results.md) used 4,033,168 parameters each, down from 4,135,648. At seed 42, total fitting time across folds was 64.7 minutes for the whole-number reader, 88.7 for the digit reader and 65.7 with stronger colour augmentation. The runs shared a GPU.
+
+A [separate timing study](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/paper/supplement/jersey-supplement-r5.pdf) measured the nine original checkpoints on an RTX 5070 Ti Laptop GPU. Across the three readers, median time per track was **10.39–11.87 ms for five frames** and **395.61–442.42 ms for all frames**. Each setting used 18 distinct tracks with three repetitions. Timing began with stored player crops and ended with pooled scores. Detection and tracking were outside the measurement.
 
 ## Limitations
 
 - **Identity and movement.** Occlusions, camera cuts, poor landmark coverage and hidden feet can interrupt a track. Better pitch-line agreement alone cannot establish physical accuracy. [Lab limitations](lab/LIMITATIONS.md)
-- **Generalisation.** The three jersey refits use three matches, six squads and one fitting seed per recipe. Several tracklets can belong to one player. The detector, ReID and foul archives also have unresolved split or provenance limits.
+- **Generalisation.** All three jersey seeds reuse the same three development matches and six squads. The whole-number reader used only seed 42. Several tracklets can belong to one player, and familiar tracks share clips with training examples. The detector, ReID and foul archives also have unresolved split or provenance limits.
 - **Deployment.** The Lab is a local, single-worker research tool without accounts. It has no verified end-to-end accuracy or real-time throughput claim.
 - **Access and reuse.** Private footage, model weights and individual predictions are excluded. The repository has no top-level licence file. Check the [third-party notices](lab/README.md#third-party-notices-and-licensing) and [footage record](lab/FOOTAGE.md) before reuse.
 
@@ -232,20 +257,22 @@ The next scientific milestone is to **secure independent matches and freeze the 
 | Does the scanner find incidents in continuous play? | [Unseen full matches](lab/EVALUATION.md), independently reviewed from start to finish, including negative passages. The [VARS comparison](docs/vars-protocol.md) is a separate study of selected incidents. |
 | Are identities and distances reliable? | Label players, officials and occlusions across fixtures. Compare against reference trajectories, reporting errors alongside measured time. |
 | Is the ball consistently visible to the system? | Score visible detections by size and distance. Count interpolated positions separately and verify control against annotated events. |
-| Do the jersey results transfer? | The [frozen protocol](experiments/jersey-external-001/protocol.md) targets 144 new fixtures with readable and unreadable examples. The [seed-variability plan](experiments/jersey-seeds-001/plan.md) remains unexecuted. |
+| Do the jersey results transfer? | The [three-seed comparison](#three-seed-results) is complete. Independent evaluation under the [frozen protocol](experiments/jersey-external-001/protocol.md) still requires 144 new fixtures with readable and unreadable examples. |
 
-The [research roadmap](ROADMAP.md) records the longer-term study plans.
+The [research roadmap](ROADMAP.md) records the original plans. For the current jersey results, see the [standalone study](https://github.com/crestadev/foulpraisal-jersey-study).
 
 ## Manuscript
 
-Both manuscripts are preliminary research drafts. Their conclusions are limited to the evidence in the linked studies.
+**[Beyond Within-Match Accuracy](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/paper/jersey-recognition-r5.pdf)** is the current unpublished jersey manuscript (Revision 5, 1 January 2027). The [standalone repository](https://github.com/crestadev/foulpraisal-jersey-study) includes the [supplement](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/paper/supplement/jersey-supplement-r5.pdf), [aggregate results](https://github.com/crestadev/foulpraisal-jersey-study/tree/main/results) and [citation metadata](https://github.com/crestadev/foulpraisal-jersey-study/blob/main/CITATION.cff).
 
-- [Robust and Resource-Efficient Computer Vision for Player Tracking, Identity Preservation and Action Recognition in Football Videos](docs/manuscripts/robust-resource-efficient-computer-vision.md) covers the broader system, recovered experiments and engineering checks.
-- [Beyond Within-Match Accuracy](docs/manuscripts/jersey-cross-match.md) examines cross-match generalisation in jersey recognition, including unsuccessful hypotheses.
+- [Robust and Resource-Efficient Computer Vision for Player Tracking, Identity Preservation and Action Recognition in Football Videos](docs/manuscripts/robust-resource-efficient-computer-vision.md) is the broader draft covering the system, recovered experiments and engineering checks.
+- The [earlier jersey draft](docs/manuscripts/jersey-cross-match.md) preserves the original single-seed comparison for reference.
 
 ## Reproducibility
 
-[Protocols and reports](experiments/) · [Aggregate results](results/) · [Scripts](scripts/) · [Recovery inventory](docs/recovery.json) · [Reference preservation](docs/reference-preservation.md) · [Literature matrix](docs/literature-matrix.md)
+**Jersey study.** Follow the [Revision 5 reproduction instructions](https://github.com/crestadev/foulpraisal-jersey-study#reproduce-the-results) in the standalone repository to rebuild the tables and figures from aggregate records.
+
+**Broader project.** [Protocols and reports](experiments/) · [Aggregate results](results/) · [Scripts](scripts/) · [Recovery inventory](docs/recovery.json) · [Reference preservation](docs/reference-preservation.md) · [Literature matrix](docs/literature-matrix.md)
 
 **Verify the three README charts** from the repository root with Python 3.12. This uses only the standard library and the published tracking, detection and foul records. Omit `--check` to regenerate just those three SVGs.
 
@@ -261,6 +288,6 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Checks against sealed predictions and individual tracklets require the private archive. The Lab has [separate backend and frontend checks](lab/README.md#tests) and a [Phase 6 verification record](lab/README.md#phase-6-verification). Early recovery work was retrospective. The jersey studies recorded their protocols before fitting or scoring.
+Checks against sealed predictions and individual tracklets require the private archive. The Lab has [separate backend and frontend checks](lab/README.md#tests) and a [Phase 6 verification record](lab/README.md#phase-6-verification). Early recovery work was retrospective. The original jersey comparisons followed recorded protocols. Revision 5 identifies the always-unreadable comparison as post hoc.
 
 [Original Foulpraisal application](https://github.com/crestadev/Foulpraisal) · [Citation details](CITATION.cff)
